@@ -3,6 +3,7 @@ import type { RcFile, UploadFile } from 'antd/es/upload/interface';
 import { UploadProps } from 'antd/lib';
 import dayjs from 'dayjs';
 import { MEDIA_TAGS, MediaSchema, MediaEnum } from 'src/app/api/Api';
+import { normalizeUploadUrl } from './normalizeUploadUrl';
 
 export const clearMask = (val: string) => {
   return val
@@ -189,24 +190,10 @@ export const getLatestCreatedImg = (
   const rawUrl = profileImages?.[0]?.url || null;
   if (!rawUrl) return null;
   try {
-    const current = window.location.origin;
-    if (rawUrl.startsWith('/uploads/')) {
-      return `${current}${rawUrl}`;
-    }
-    if (rawUrl.includes('/uploads/')) {
-      const parsed = new URL(rawUrl, current);
-      if (
-        parsed.hostname === 'localhost' &&
-        window.location.hostname !== 'localhost' &&
-        window.location.hostname !== '127.0.0.1'
-      ) {
-        return `${current}${parsed.pathname}`;
-      }
-    }
+    return normalizeUploadUrl(rawUrl, window.location.origin);
   } catch {
     return rawUrl;
   }
-  return rawUrl;
 };
 
 export const getLatestVideo = (media: MediaSchema[], mediaTag: MEDIA_TAGS) => {
