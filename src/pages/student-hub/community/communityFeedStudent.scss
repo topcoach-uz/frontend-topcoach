@@ -493,4 +493,35 @@
       padding: 0 10px;
     }
   }
+
+  // "Pinned by …": a blush glass pill with the pin in a small brand disc,
+  // normal-case text, no rule on the left.
+  .cf__pinned-strip {
+    gap: 8px;
+    margin: 0 0 14px;
+    padding: 4px 12px 4px 4px;
+    border: 0;
+    border-radius: var(--tc-radius-pill);
+    @include lg.lg-blush;
+    color: var(--tc-brand);
+    font-size: var(--tc-text-caption);
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .cf__pinned-strip-icon {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--tc-brand);
+    color: var(--tc-on-brand);
+
+    svg {
+      color: var(--tc-on-brand) !important;
+      stroke: currentColor;
+    }
+  }
+
 }
