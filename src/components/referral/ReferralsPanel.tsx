@@ -48,7 +48,7 @@ export default function ReferralsPanel() {
     useGetReferralHistoryQuery();
 
   const code = codeData?.code ?? '';
-  const shareUrl = code ? `https://topcoach.uz/?ref=${code}` : '';
+  const shareUrl = code ? `https://topcoachuni.com/?ref=${code}` : '';
   const shareText = t(
     'settings.referrals.shareText',
     `Get ${REFERRAL_DEFAULT_PERCENT}% off at TopCoach with my referral code: ${code}`,
