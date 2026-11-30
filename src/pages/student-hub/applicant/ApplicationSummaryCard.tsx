@@ -2,7 +2,7 @@ import { planningDeadlineState } from "./applicationPlanning";
 import { useGetUniversityDetailQuery } from "src/app/services/universities";
 import { getTranslation } from "src/lib/i18n/translationUtils";
 import { Button, Checkbox, Dropdown, Progress, Tag } from "antd";
-import { MoreHorizontal } from "lucide-react";
+import { Archive, MoreHorizontal } from "lucide-react";
 import { Link } from "react-router-dom";
 import type {
   ApplicationTask,
@@ -223,8 +223,10 @@ export default function ApplicationSummaryCard({
         ) : null}
         <Dropdown
           trigger={["click"]}
+          overlayClassName="application-card-menu"
+          placement="bottomRight"
           menu={{
-            items: [{ key: "archive", label: "Archive application" }],
+            items: [{ key: "archive", label: "Archive application", icon: <Archive size={15} aria-hidden /> }],
             onClick: onArchive,
           }}
         >

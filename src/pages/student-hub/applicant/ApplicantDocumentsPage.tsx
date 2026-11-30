@@ -226,7 +226,7 @@ export default function ApplicantDocumentsPage() {
           onChange={(event) => setSearch(event.target.value)}
           allowClear
         />
-        <SearchButton type="submit" size={38} className="applicant-glass-search__btn" />
+        <SearchButton type="submit" size={36} className="applicant-glass-search__btn" />
       </form>
       <div ref={tabsThumb.ref} data-lens={tabsThumb.lens} className="applicant-tabs" role="tablist" aria-label="Document filters">
         <SegmentThumb style={tabsThumb.style} />

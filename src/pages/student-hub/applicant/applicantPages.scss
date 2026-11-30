@@ -3167,7 +3167,14 @@ form.applicant-glass-search {
 
   > .applicant-tabs {
     flex: none;
+    box-sizing: border-box;
+    height: 44px;
     margin: 0;
+    align-items: stretch;
+  }
+  > .applicant-tabs > button {
+    display: inline-flex;
+    align-items: center;
   }
   @media (max-width: 900px) {
     flex-direction: column;
@@ -3182,10 +3189,18 @@ form.applicant-glass-search {
   flex-direction: column;
   min-width: 0;
 }
-// A compact glass search on Documents: 48px instead of the 60px page search.
+// A compact glass search on Documents. Search and filter are exactly the same
+// height (44px), so their tops and bottoms line up; the search's drop shadow
+// is shallow and centred so it doesn't make the bar look lower than the filter.
 .applicant-shell form.applicant-glass-search.applicant-document-search-bar {
-  min-height: 48px;
-  padding: 4px 5px 4px 6px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 3px 3px 3px 6px;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.95),
+    0 4px 14px -8px rgba(48, 43, 40, 0.28),
+    0 0 0 1px rgba(48, 43, 40, 0.04);
 
   .ant-input-affix-wrapper,
   .ant-input {
@@ -3928,67 +3943,343 @@ form.applicant-glass-search {
   &:focus-visible { outline: 2px solid #8b0000; outline-offset: 2px; background: #f8f6f2; }
 }
 
-// ---------- Application row card: sizing and alignment only ----------
-// Keeps the card's look. The facts column gets a bounded width so each label
-// sits near its value; label/value pairs share one right edge; facts text is
-// one step closer to the 16px title; the menu column no longer reserves
-// empty width.
-@media (min-width: 768px) {
-  .application-dashboard .application-summary-card {
-    grid-template-columns: minmax(0, 1fr) minmax(240px, 320px) auto;
-    gap: 12px 40px;
-    padding: 14px 16px 14px 20px;
-  }
-  .application-dashboard .application-summary-card footer {
-    min-width: 0;
-    justify-content: flex-end;
+// ---------- Application row card (Apple-style) ----------
+// One calm glass row: the school and its status on the left, two facts as
+// label-over-value stats in the middle, the menu as a round button. Values
+// share a weight; labels are small and quiet; a slim progress bar sits under
+// the facts when requirements exist. Markup is dev's; this is layout and finish.
+.application-dashboard .application-summary-card {
+  position: relative;
+  padding: 18px 20px 18px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: var(--tc-radius-lg);
+  @include lg.lg-regular;
+  transition:
+    background-color var(--tc-dur-2) var(--tc-ease-fade),
+    box-shadow var(--tc-dur-2) var(--tc-ease-fade);
+
+  // The original hover: a faint warm fill and a firmer border.
+  @media (hover: hover) {
+    &:hover {
+      border-color: #cfc2b8;
+      background: #fcfaf8;
+    }
   }
 }
-.application-dashboard .application-summary-card__facts {
+.application-dashboard .application-summary-card header h2 {
+  font-size: var(--tc-text-h3);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+
+  a {
+    color: var(--tc-ink);
+    transition: color var(--tc-dur-2) var(--tc-ease-fade);
+  }
+  a:hover { color: var(--tc-brand); }
+}
+.application-dashboard .application-summary-card__meta {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--tc-muted);
   font-size: var(--tc-text-small);
-  line-height: 1.4;
+
+  .ant-tag {
+    padding: 2px 10px;
+    border-radius: var(--tc-radius-pill);
+    font-size: var(--tc-text-caption);
+    font-weight: 600;
+    line-height: 1.5;
+  }
+}
+
+// Facts: two stats side by side, each a small label over its value.
+.application-dashboard .application-summary-card__facts {
+  display: grid;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(120px, max-content);
+  column-gap: 36px;
+  row-gap: 10px;
+  align-items: start;
 }
 .application-dashboard .application-summary-card__facts > div:not(.ant-progress) {
-  align-self: stretch;
-  width: 100%;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: auto;
+  grid-column: auto;
 
-  > :last-child {
-    justify-self: end;
-    min-width: 0;
-    text-align: right;
+  > :first-child {
+    color: var(--tc-subtle);
+    font-size: var(--tc-text-micro);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  > :last-child,
+  > :last-child strong {
+    justify-self: start;
+    white-space: nowrap;
+    color: var(--tc-ink);
+    font-size: var(--tc-text-body-sm);
+    font-weight: 500;
+    text-align: left;
   }
 }
 .application-dashboard .application-summary-card__deadline {
-  align-items: flex-end;
+  justify-content: flex-start;
+  text-align: left;
+  align-items: flex-start;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 2px 8px;
 }
-.application-dashboard .application-summary-card__title {
-  row-gap: 6px;
+.application-dashboard .application-summary-card__facts .ant-progress {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: 0;
+
+  .ant-progress-inner { height: 4px; border-radius: var(--tc-radius-pill); background: var(--tc-surface-sunk); }
+  .ant-progress-bg { height: 4px !important; border-radius: var(--tc-radius-pill); }
 }
-.application-dashboard .application-summary-card__meta {
-  margin-top: 6px;
+
+// Menu: a round button that lights on hover.
+.application-dashboard .application-summary-card footer {
+  justify-content: flex-end;
+  min-width: 0;
+
+  .ant-btn {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: none;
+    color: var(--tc-muted);
+
+    &:hover { background: rgba(48, 43, 40, 0.06); color: var(--tc-ink); }
+  }
 }
-// Phones: the card is a single column, so the menu moves to the top-right
-// corner instead of taking a row of its own; the title leaves room for it.
+
+@media (min-width: 768px) {
+  .application-dashboard .application-summary-card {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 12px 40px;
+  }
+}
+// Phones: one column, menu in the top-right corner.
 @media (max-width: 767px) {
   .application-dashboard .application-summary-card {
-    position: relative;
+    padding: 16px;
   }
   .application-dashboard .application-summary-card header {
-    padding-right: 44px;
+    padding-right: 40px;
+  }
+  .application-dashboard .application-summary-card__facts {
+    column-gap: 24px;
   }
   .application-dashboard .application-summary-card footer {
     position: absolute;
-    top: 6px;
-    right: 6px;
+    top: 8px;
+    right: 8px;
     margin: 0;
     padding: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .application-dashboard .application-summary-card { transition: none; }
+}
+
+// ---------- Workspace dialogs (.applicant-modal): new design system ----------
+// Every workspace dialog (New draft, Add document, Edit scholarship, …):
+// a roomier frosted sheet over a dimmed, softly blurred page; DM Sans title;
+// 48px fields with the token focus ring; a round close button; pill actions
+// (quiet glass Cancel, red primary with the liquid-glass hover).
+.applicant-modal {
+  .ant-modal-mask {
+    background: rgba(34, 29, 26, 0.32);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  // Default-width dialogs (antd's 520px) grow to 640px; dialogs that set their
+  // own width keep it.
+  .ant-modal[style*='width: 520px'] {
+    width: min(640px, calc(100vw - 32px)) !important;
+  }
+  .ant-modal-content {
+    padding: 30px 32px 26px;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 28px;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(30px) saturate(180%);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 1),
+      0 40px 80px -36px rgba(34, 29, 26, 0.45),
+      0 2px 8px rgba(34, 29, 26, 0.06);
+  }
+  .ant-modal-header {
+    margin-bottom: 22px;
+    background: transparent;
+  }
+  .ant-modal-title {
+    color: var(--tc-ink);
+    font-family: inherit;
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  .ant-modal-close {
+    top: 22px;
+    right: 22px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    color: var(--tc-muted);
+    transition: background-color var(--tc-dur-2) var(--tc-ease-fade), color var(--tc-dur-2) var(--tc-ease-fade);
+
+    &:hover { background: rgba(48, 43, 40, 0.07); color: var(--tc-ink); }
+  }
+
+  // Fields
+  .ant-form-item { margin-bottom: 20px; }
+  .ant-form-item-label > label {
+    color: var(--tc-text);
+    font-size: var(--tc-text-small);
+    font-weight: 600;
+  }
+  .ant-form-item-required::before { color: var(--tc-brand) !important; }
+  .ant-input,
+  .ant-input-affix-wrapper,
+  .ant-input-number,
+  .ant-picker,
+  .ant-select:not(.ant-select-customize-input) .ant-select-selector {
+    min-height: 48px;
+    border-color: var(--tc-line-strong) !important;
+    border-radius: var(--tc-radius-sm) !important;
+    background: rgba(255, 255, 255, 0.9) !important;
+    font-size: var(--tc-text-body);
+  }
+  .ant-select-single .ant-select-selector {
+    align-items: center;
+    padding: 0 14px !important;
+  }
+  .ant-input { padding: 11px 14px; }
+  textarea.ant-input { min-height: 96px; line-height: 1.55; }
+  .ant-input:focus,
+  .ant-input-focused,
+  .ant-input-affix-wrapper-focused,
+  .ant-picker-focused,
+  .ant-select-focused .ant-select-selector {
+    border-color: var(--tc-brand) !important;
+    box-shadow: var(--tc-focus-ring) !important;
+  }
+  .ant-upload-wrapper .ant-upload-drag {
+    border-radius: var(--tc-radius-lg);
+    border-color: rgba(139, 0, 0, 0.25);
+    background: rgba(247, 230, 228, 0.3);
+  }
+
+  // Actions
+  .applicant-actions,
+  .ant-modal-footer {
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .applicant-actions .ant-btn,
+  .ant-modal-footer .ant-btn {
+    min-width: 0;
+    height: 46px;
+    min-height: 46px;
+    padding: 0 22px;
+    border-radius: var(--tc-radius-pill);
+    font-size: var(--tc-text-body-sm);
+    font-weight: 600;
+    transition:
+      background-color var(--tc-dur-2) var(--tc-ease-fade),
+      box-shadow var(--tc-dur-2) var(--tc-ease-fade),
+      transform var(--tc-dur-1) var(--tc-ease);
+
+    &:active:not(:disabled) { transform: scale(0.97); }
+  }
+  .applicant-actions .ant-btn-default,
+  .ant-modal-footer .ant-btn-default {
+    border: 0;
+    @include lg.lg-thin;
+    color: var(--tc-ink);
+
+    &:hover:not(:disabled) { background: rgba(255, 255, 255, 1) !important; color: var(--tc-ink) !important; }
+  }
+  .applicant-actions .ant-btn-primary:not(:disabled),
+  .ant-modal-footer .ant-btn-primary:not(:disabled) {
+    border: 1px solid transparent;
+    background: var(--tc-brand);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 8px 20px -14px rgba(139, 0, 0, 0.55);
+
+    &:hover {
+      background: rgba(139, 0, 0, 0.86) !important;
+      border-color: rgba(255, 255, 255, 0.28) !important;
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.5),
+        inset 0 -8px 14px -10px rgba(60, 0, 0, 0.45),
+        0 14px 28px -16px rgba(139, 0, 0, 0.7);
+    }
+  }
+  .applicant-actions .ant-btn-primary:disabled,
+  .ant-modal-footer .ant-btn-primary:disabled {
+    border: 0;
+    background: var(--tc-surface-sunk);
+    color: var(--tc-subtle);
+    box-shadow: none;
+  }
+
+  @media (max-width: 600px) {
+    .ant-modal-content { padding: 22px 18px 18px; border-radius: 24px; }
+    .ant-modal-title { font-size: 20px; }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .ant-modal-content { background: var(--tc-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .ant-modal-mask { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  }
+}
+
+// Application card menu (portal): a solid, clearly separate panel so
+// "Archive application" doesn't blend into the glass card behind it.
+.application-card-menu .ant-dropdown-menu {
+  min-width: 200px;
+  padding: 6px;
+  border: 1px solid var(--tc-line);
+  border-radius: var(--tc-radius-md);
+  background: var(--tc-surface);
+  box-shadow:
+    0 18px 40px -16px rgba(34, 29, 26, 0.32),
+    0 2px 6px rgba(34, 29, 26, 0.08);
+}
+.application-card-menu .ant-dropdown-menu-item {
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 12px !important;
+  border-radius: var(--tc-radius-sm) !important;
+  color: var(--tc-ink) !important;
+  font-size: var(--tc-text-body-sm);
+  font-weight: 500;
+
+  .ant-dropdown-menu-item-icon { color: var(--tc-muted); margin-inline-end: 0 !important; }
+  &:hover,
+  &.ant-dropdown-menu-item-active {
+    background: var(--tc-blush) !important;
+    color: var(--tc-brand) !important;
+
+    .ant-dropdown-menu-item-icon { color: var(--tc-brand); }
   }
 }

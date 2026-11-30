@@ -493,4 +493,116 @@
       padding: 0 10px;
     }
   }
+
+  // "Pinned by …": a blush glass pill with the pin in a small brand disc,
+  // normal-case text, no rule on the left.
+  .cf__pinned-strip {
+    gap: 8px;
+    margin: 0 0 14px;
+    padding: 4px 12px 4px 4px;
+    border: 0;
+    border-radius: var(--tc-radius-pill);
+    @include lg.lg-blush;
+    color: var(--tc-brand);
+    font-size: var(--tc-text-caption);
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .cf__pinned-strip-icon {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--tc-brand);
+    color: var(--tc-on-brand);
+
+    svg {
+      color: var(--tc-on-brand) !important;
+      stroke: currentColor;
+    }
+  }
+
+
+  // ---- Responsive ----
+  // A photo that fails to load shows a blush circle, not its alt text.
+  .cf__mentor-avatar {
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--tc-blush);
+    color: transparent;
+    font-size: 0;
+    object-fit: cover;
+  }
+
+  @media (max-width: 1023px) {
+    // Categories: one scrolling line that runs to the content edges.
+    .cf__category-row {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      margin-inline: calc(-1 * var(--applicant-gutter, 24px));
+      padding: 2px var(--applicant-gutter, 24px) 6px;
+      scroll-padding-inline: var(--applicant-gutter, 24px);
+      scrollbar-width: none;
+
+      &::-webkit-scrollbar { display: none; }
+    }
+    .cf__category-pill { flex-shrink: 0; }
+    // When the toolbar wraps, coins + Post stay on the right.
+    .cf__composer-actions { margin-left: auto; }
+  }
+
+  @media (max-width: 760px) {
+    .cf__category-row { --applicant-gutter: 16px; }
+  }
+
+  @media (max-width: 640px) {
+    // Composer toolbar: tools on one scrolling line, then coins left / Post right.
+    .cf__composer-toolbar {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
+    .cf__composer-tools {
+      flex: none;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      margin: 0 -16px;
+      padding: 2px 16px 4px;
+      scrollbar-width: none;
+
+      &::-webkit-scrollbar { display: none; }
+      > * { flex-shrink: 0; }
+    }
+    .cf__composer-actions {
+      flex: none;
+      width: 100%;
+      margin-left: 0;
+      justify-content: space-between;
+    }
+    // "Post as": the two voices share the row evenly, one line each.
+    .cf__persona-chip {
+      font-size: var(--tc-text-caption);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    // Post header: the name gets the full width; the category moves under
+    // it; the menu stays top-right.
+    .cf__post-head {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      row-gap: 6px;
+      align-items: start;
+
+      > .cf__avatar { grid-row: 1 / span 2; }
+    }
+    .cf__post-head-right { display: contents; }
+    .cf__post-menu-wrap { grid-column: 3; grid-row: 1; }
+    .cf__cat-tag { grid-column: 2; grid-row: 2; justify-self: start; }
+    .cf__kind-tag { grid-column: 2; grid-row: 3; justify-self: start; }
+    .cf__post-author-name { overflow-wrap: anywhere; }
+  }
+
 }

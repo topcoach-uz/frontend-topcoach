@@ -1312,7 +1312,8 @@ const CommunityFeedEditorialView: React.FC<Props> = ({
                 <article key={post.id} className="cf__post">
                   {post.pinned && (
                     <div className="cf__pinned-strip">
-                      <Pin size={12} /> PINNED BY {post.pinnedBy?.toUpperCase()}
+                      <span className="cf__pinned-strip-icon" aria-hidden><Pin size={11} /></span>
+                      Pinned by {post.pinnedBy}
                     </div>
                   )}
 
