@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Avatar, Button, Card, Input, Pagination, Segmented, Space, Spin, Tag, Tabs, Typography, message } from 'antd';
-import { UserPlus, X } from 'lucide-react';
+import { UserPlus, X, Search } from 'lucide-react';
 import {
   useStudyBuddyAcceptRequestMutation,
   useStudyBuddyCancelRequestMutation,
@@ -14,7 +14,6 @@ import StudyBuddyPreferencesPanel from './StudyBuddyPreferencesPanel';
 import { ApplicantPage } from '../applicant/ApplicantPage';
 import styles from './communityHubMock.module.scss';
 
-import SearchButton from 'src/components/common/searchButton';
 const PAGE_SIZE = 6;
 
 const { Paragraph } = Typography;
@@ -329,7 +328,7 @@ export default function StudyBuddyHubSection({ onOpenChat, readOnly = false }: S
           allowClear={{
             clearIcon: <X size={14} aria-label="Clear search" />,
           }}
-          suffix={<SearchButton size={30} />}
+          prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
           placeholder="Search by name or @handle"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}

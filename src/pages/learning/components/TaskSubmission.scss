@@ -1,351 +1,429 @@
-@import 'src/styles/editorial-tokens';
+@use '/src/styles/liquid-glass' as lg;
 
-// Editorial practice-question runner.
-// Replaces the previous card-on-card design with a typographic page:
-// each question is a Q.NN heading + serif body + lettered options
-// using thin rules + glyphs for state, no tinted backgrounds.
+// Practice quiz — "focus card".
+// One question at a time on a calm card: a thin segmented progress bar, the
+// question set large, answers as a grid of tiles. It sits inside the lesson's
+// glass panel, so it uses the nested (inset) material — never glass on glass.
+// Feedback lands on press; the next step is always the one obvious button.
+
+$wash: rgba(48, 43, 40, 0.05);
+$wash-strong: rgba(48, 43, 40, 0.09);
+$line: rgba(48, 43, 40, 0.1);
+$brand-line: rgba(139, 0, 0, 0.32);
+$picked-bg: rgba(247, 230, 228, 0.62);
 
 .ts-shell {
-  @include column;
-  margin-top: 32px;
-  margin-bottom: 48px;
-  font-family: $serif;
-  color: $ink;
+  @include lg.lg-inset;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 20px;
+  max-width: 880px;
+  margin: 24px auto 0;
+  padding: 24px 28px 20px;
+  border-radius: var(--tc-radius-xl);
+  color: var(--tc-text);
+  font-family: var(--tc-font);
 }
 
-// ─────────────── Header ───────────────
-
-.ts-header {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-
-  &__eyebrow {
-    @include eyebrow;
-  }
-
-  &__title {
-    font-family: $serif;
-    font-weight: 600;
-    font-size: $display-lg;
-    line-height: 1.1;
-    color: $ink;
-    margin: 0;
-    letter-spacing: -0.01em;
-  }
-
-  &__summary {
-    font-family: $sans;
-    font-size: 0.85rem;
-    color: $ink-soft;
-    margin-top: 6px;
-
-    strong {
-      font-weight: 600;
-      color: $ink;
-    }
-  }
-
-  &__dot {
-    color: $muted-2;
-    margin: 0 4px;
-  }
-}
-
-.ts-progress-rule {
-  height: 1px;
-  background: $hairline;
-  position: relative;
-  margin-top: 10px;
-  overflow: hidden;
-
-  > span {
-    position: absolute;
-    inset: 0 auto 0 0;
-    height: 1px;
-    background: $brand;
-    transition: width 240ms ease;
-  }
-}
-
-// ─────────────── Question body ───────────────
-
-.ts-question {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-top: 6px;
-
-  &__text {
-    font-family: $serif;
-    font-size: 1.125rem;
-    line-height: 1.6;
-    color: $ink;
-    margin: 0;
-    overflow-wrap: break-word;
-  }
-}
-
-// ─────────────── Options ───────────────
-
-.ts-options {
-  list-style: none;
-  margin: 14px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.ts-option {
-  position: relative;
-  padding-left: 12px;
-
-  // The 2px maroon LEFT RULE for wrong answers + picked state.
-  // Sits flush at the row edge via pseudo-element.
-  &::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 12px;
-    bottom: 12px;
-    width: 2px;
-    background: transparent;
-    transition: background 120ms ease;
-  }
-
-  &__btn {
-    all: unset;
-    display: grid;
-    grid-template-columns: 28px 1fr auto;
-    align-items: baseline;
-    gap: 14px;
-    width: 100%;
-    padding: 12px 6px 12px 8px;
-    cursor: pointer;
-    transition: background 120ms ease;
-    border-radius: $radius-sm;
-
-    &:hover:not(:disabled) {
-      background: rgba(0, 0, 0, 0.025);
-    }
-
-    &:disabled {
-      cursor: default;
-    }
-  }
-
-  &__letter {
-    font-family: $sans;
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    color: $muted;
-    text-transform: uppercase;
-    font-variant-numeric: tabular-nums;
-    align-self: center;
-  }
-
-  &__text {
-    font-family: $serif;
-    font-size: 1rem;
-    line-height: 1.55;
-    color: $ink;
-    overflow-wrap: break-word;
-  }
-
-  &__tag {
-    font-family: $sans;
-    font-size: 0.65rem;
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: $success;
-    align-self: center;
-    white-space: nowrap;
-
-    &--wrong { color: $brand; }
-  }
-
-  // State — picked (before submit). Soft warm-grey bg so the row reads
-  // as "selected" without competing with the post-submit colored states.
-  &--picked {
-    &::before { background: $ink-soft; }
-
-    .ts-option__btn {
-      background: rgba(28, 26, 23, 0.06);
-
-      &:hover:not(:disabled) {
-        background: rgba(28, 26, 23, 0.08);
-      }
-    }
-    .ts-option__letter { color: $ink; font-weight: 700; }
-    .ts-option__text { color: $ink; }
-  }
-
-  // State — correct answer (review mode)
-  &--correct {
-    .ts-option__letter {
-      color: $success;
-      position: relative;
-
-      // Thin underline on the letter only — green
-      &::after {
-        content: '';
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: -3px;
-        height: 1px;
-        background: $success;
-      }
-    }
-    .ts-option__text { color: $ink; }
-  }
-
-  // State — wrong (user's wrong answer in review mode)
-  &--wrong {
-    &::before { background: $brand; }
-    .ts-option__letter { color: $brand; }
-    .ts-option__text { color: $ink-soft; }
-  }
-}
-
-// ─────────────── Explanation ───────────────
-
-.ts-explanation {
-  margin-top: 18px;
-  padding: 16px 18px;
-  border-left: 2px solid $hairline;
-  background: $cream-elev;
-  border-radius: 0 $radius-sm $radius-sm 0;
-
-  &__label {
-    @include label-smcaps;
-    color: $brand;
-    display: block;
-    margin-bottom: 4px;
-  }
-
-  p {
-    font-family: $serif;
-    font-size: 0.95rem;
-    line-height: 1.6;
-    color: $ink-soft;
-    margin: 0;
-  }
-}
-
-// ─────────────── Submit action ───────────────
-
-.ts-actions {
-  margin-top: 18px;
-}
-
-.ts-btn-primary {
-  all: unset;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: $sans;
-  font-size: 0.85rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: $brand;
-  cursor: pointer;
-  padding: 4px 0;
-  border-bottom: 1.5px solid $brand;
-  transition: color 120ms ease, border-color 120ms ease;
-
-  &:hover:not(:disabled) {
-    color: $brand-hover;
-    border-bottom-color: $brand-hover;
-  }
-
-  &:disabled {
-    color: $muted-2;
-    border-bottom-color: $hairline;
-    cursor: not-allowed;
-  }
-}
-
-// ─────────────── Footnote (score summary + retry) ───────────────
-
-.ts-footnote {
-  border-top: 1px solid $hairline;
-  padding-top: 16px;
-  margin-top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  font-family: $serif;
-  font-size: 0.95rem;
-  color: $ink-soft;
-  line-height: 1.6;
-
-  em {
-    font-style: italic;
-    color: $ink;
-  }
-
-  strong {
-    font-weight: 600;
-    color: $ink;
-  }
-}
-
-.ts-link-btn {
-  @include ed-link;
-  & { align-self: flex-start; }
-}
-
-// ─────────────── Prev / Next nav ───────────────
-
-.ts-nav {
-  border-top: 1px solid $hairline;
-  margin-top: 4px;
-  padding-top: 18px;
+// ─────────────── Top row ───────────────
+.ts-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 
-  &__btn {
-    all: unset;
-    font-family: $sans;
-    font-size: 0.78rem;
+  &__eyebrow {
+    color: var(--tc-brand);
+    font-size: var(--tc-text-micro);
     font-weight: 600;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: $ink-soft;
-    cursor: pointer;
-    transition: color 120ms ease;
-
-    &:hover:not(:disabled) { color: $brand; }
-
-    &:disabled {
-      color: $muted-2;
-      cursor: not-allowed;
-    }
-
-    &--right { text-align: right; }
   }
 
-  &__counter {
-    font-family: $serif;
-    font-size: 0.95rem;
-    color: $muted;
+  &__count {
+    color: var(--tc-subtle);
+    font-size: var(--tc-text-small);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+
+    strong {
+      color: var(--tc-ink);
+      font-weight: 600;
+    }
+  }
+
+  .tc-pill {
+    height: 28px;
+    padding: 0 12px;
+    font-size: var(--tc-text-small);
     font-variant-numeric: tabular-nums;
   }
 }
 
+// ─────────────── Segmented progress ───────────────
+.ts-progress {
+  display: flex;
+  gap: 4px;
+  margin: -8px 0 4px;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+// The visible bar is 4px; the button is taller so it's easy to hit.
+.ts-seg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 6px 0;
+    border-radius: var(--tc-radius-pill);
+    background: $wash-strong;
+    transition:
+      background-color var(--tc-dur-2) var(--tc-ease-fade),
+      inset var(--tc-dur-2) var(--tc-ease);
+  }
+  &:hover::before {
+    background: rgba(48, 43, 40, 0.16);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--tc-brand);
+    outline-offset: 1px;
+    border-radius: 4px;
+  }
+
+  &--answered::before,
+  &--answered:hover::before {
+    background: rgba(139, 0, 0, 0.45);
+  }
+  &--correct::before,
+  &--correct:hover::before {
+    background: var(--tc-success);
+  }
+  &--wrong::before,
+  &--wrong:hover::before {
+    background: var(--tc-danger);
+  }
+
+  // Current: a thicker bar in full brand (keeps its review colour).
+  &.is-current::before {
+    inset: 5px 0;
+  }
+  &.is-current:not(.ts-seg--correct):not(.ts-seg--wrong)::before {
+    background: var(--tc-brand);
+  }
+}
+
+// ─────────────── Question card ───────────────
+@keyframes ts-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ts-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  animation: ts-card-in var(--tc-dur-3) var(--tc-ease) both;
+
+  &__question {
+    max-width: 62ch;
+    margin: 0;
+    color: var(--tc-ink);
+    font-size: var(--tc-text-h2);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.35;
+    text-wrap: pretty;
+  }
+}
+
+.ts-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ts-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 96px;
+  padding: 14px 16px 16px;
+  border: 1px solid $line;
+  border-radius: var(--tc-radius-md);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--tc-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  // Press is instant; colour snaps with the pointer.
+  transition:
+    transform var(--tc-dur-1) var(--tc-ease),
+    box-shadow var(--tc-dur-2) var(--tc-ease-fade);
+
+  &:hover:not(:disabled) {
+    border-color: $brand-line;
+    background: #fff;
+    box-shadow: 0 8px 20px -14px rgba(48, 43, 40, 0.35);
+  }
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--tc-brand);
+    outline-offset: 2px;
+  }
+  &:disabled {
+    cursor: default;
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  &__letter {
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: $wash;
+    color: var(--tc-muted);
+    font-size: var(--tc-text-caption);
+    font-weight: 600;
+  }
+
+  &__mark {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--tc-brand);
+    color: #fff;
+  }
+
+  &__text {
+    color: var(--tc-ink);
+    font-size: var(--tc-text-body);
+    font-weight: 500;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  &__note {
+    margin-top: auto;
+    font-size: var(--tc-text-caption);
+    font-weight: 600;
+  }
+
+  &--picked {
+    border-color: var(--tc-brand);
+    background: $picked-bg;
+    box-shadow: 0 0 0 3px var(--tc-focus);
+
+    &:hover:not(:disabled) {
+      border-color: var(--tc-brand);
+      background: $picked-bg;
+      box-shadow: 0 0 0 3px var(--tc-focus);
+    }
+    .ts-tile__letter {
+      background: var(--tc-surface);
+      color: var(--tc-brand);
+    }
+  }
+
+  &--correct {
+    border-color: rgba(47, 122, 75, 0.45);
+    background: var(--tc-success-bg);
+
+    .ts-tile__letter {
+      background: var(--tc-surface);
+      color: var(--tc-success);
+    }
+    .ts-tile__mark {
+      background: var(--tc-success);
+    }
+    .ts-tile__note {
+      color: var(--tc-success);
+    }
+  }
+
+  &--wrong {
+    border-color: rgba(180, 55, 43, 0.4);
+    background: var(--tc-danger-bg);
+
+    .ts-tile__letter {
+      background: var(--tc-surface);
+      color: var(--tc-danger);
+    }
+    .ts-tile__mark {
+      background: var(--tc-danger);
+    }
+    .ts-tile__note {
+      color: var(--tc-danger);
+    }
+  }
+
+  // Neither the answer nor your pick: step back in review.
+  &--dim {
+    opacity: 0.55;
+  }
+}
+
+.ts-explanation {
+  @include lg.lg-notice;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: var(--tc-radius-sm);
+
+  &__label {
+    color: var(--tc-brand);
+    font-size: var(--tc-text-micro);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  p {
+    margin: 0;
+    color: var(--tc-text);
+    font-size: var(--tc-text-body-sm);
+    line-height: 1.6;
+  }
+}
+
+// ─────────────── Review result ───────────────
+.ts-result {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px 20px;
+  padding: 16px 20px;
+  border-radius: var(--tc-radius-md);
+  background: var(--tc-warning-bg);
+
+  &.is-pass {
+    background: var(--tc-success-bg);
+
+    .ts-result__score strong {
+      color: var(--tc-success);
+    }
+  }
+
+  &__score {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    strong {
+      color: var(--tc-warning);
+      font-size: var(--tc-text-h1);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+    span {
+      color: var(--tc-muted);
+      font-size: var(--tc-text-caption);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  &__text {
+    margin: 0;
+    color: var(--tc-text);
+    font-size: var(--tc-text-body-sm);
+    line-height: 1.5;
+  }
+}
+
+// ─────────────── Footer ───────────────
+.ts-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  &__right {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  // Disabled Back on the first question: a quiet ghost, not a grey slab.
+  .tc-btn--ghost:disabled {
+    background: transparent;
+    opacity: 0.4;
+  }
+}
+
 .ts-shell__loading {
-  font-family: $serif;
-  font-style: italic;
-  color: $muted;
+  margin: 16px 0;
+  color: var(--tc-muted);
+  font-size: var(--tc-text-body-sm);
   text-align: center;
-  margin: 32px 0;
+}
+
+// ─────────────── Narrow ───────────────
+@media (max-width: 640px) {
+  .ts-shell {
+    margin-top: 16px;
+    padding: 20px 16px 16px;
+  }
+  .ts-card__question {
+    font-size: var(--tc-text-h3);
+  }
+  .ts-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ts-tile {
+    min-height: 0;
+  }
+  .ts-result {
+    grid-template-columns: auto minmax(0, 1fr);
+
+    .tc-btn {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-card {
+    animation: none;
+  }
+  .ts-tile,
+  .ts-seg::before {
+    transition: none;
+  }
+  .ts-tile:active:not(:disabled) {
+    transform: none;
+  }
 }

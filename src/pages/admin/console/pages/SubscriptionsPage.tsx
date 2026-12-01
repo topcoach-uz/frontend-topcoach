@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Search } from 'lucide-react';
 import {
   Alert,
   Card,
@@ -24,7 +25,6 @@ import {
 } from 'src/app/services/adminConsoleApi';
 import { AcPill, type AcPillVariant } from '../components/AcPill';
 
-import SearchButton from 'src/components/common/searchButton';
 const { Paragraph } = Typography;
 
 type TabKey = 'subscriptions' | 'stats';
@@ -170,7 +170,7 @@ function SubscriptionsTab() {
             allowClear
             size="large"
             placeholder="Search by user email"
-            suffix={<SearchButton size={30} />}
+            prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             className="ac-directory-search"

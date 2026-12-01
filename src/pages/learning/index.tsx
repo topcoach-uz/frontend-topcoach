@@ -23,6 +23,7 @@ import { useTypedSelector } from 'src/app/store';
 import { baseUrl } from 'src/app/services/api/const';
 
 import StudentThemeProvider from 'src/lib/antd/StudentThemeProvider';
+import { StatusPill } from 'src/components/student-hub/ui';
 const { Sider, Content } = Layout;
 
 const LAST_VIEWED_KEY = 'topcoach-last-viewed-lesson';
@@ -599,6 +600,55 @@ const LearningPage: React.FC<LearningPageProps> = () => {
   const serverCompleted = userProgress?.progress?.find((l: any) => String(l.lessonId) === String(selectedLessonId))?.isCompleted || false;
   const isSelectedLessonCompleted = serverCompleted || isCurrentLessonCompleted;
 
+  // Completes the selected PDF lesson. Shared by the lesson header's
+  // "Mark as complete" button (the viewer no longer renders its own).
+  const completePdfLesson = async () => {
+    if (!selectedLesson) return;
+    try {
+      if (!enrollmentStatus?.isEnrolled) {
+        message.error('You must be enrolled in the course to mark lessons as completed');
+        return;
+      }
+
+      // Check if tasks need to be completed correctly first (at least 80%)
+      if (lessonTasks && lessonTasks.length > 0 && !areAllTasksCompleted) {
+        if (tasksScore) {
+          message.warning(`You need at least 80% correct to complete this lesson. Your current score is ${Math.round(tasksScore.percentage)}%.`);
+        } else {
+          message.warning('Please complete all practice questions and achieve at least 80% correct before marking this lesson as complete.');
+        }
+        return;
+      }
+
+      if (isCompletingLesson) {
+        return; // Prevent double-click
+      }
+
+      setIsCompletingLesson(true);
+      setIsCurrentLessonCompleted(true);
+
+      const updateData = {
+        isCompleted: true,
+        progressPercentage: 100,
+        timeWatched: (selectedLesson.duration || 0) * 60,
+      };
+
+      await updateLessonProgress({
+        lessonId: selectedLesson.id,
+        courseName,
+        data: updateData,
+      }).unwrap();
+
+      message.success('PDF lesson completed!');
+    } catch (error) {
+      console.error('Error:', error);
+      setIsCurrentLessonCompleted(false);
+      message.error('Failed to mark lesson as completed');
+    } finally {
+      setIsCompletingLesson(false);
+    }
+  };
+
   useEffect(() => {
     console.log('Lesson completion status:', {
       selectedLessonId,
@@ -738,11 +788,16 @@ const LearningPage: React.FC<LearningPageProps> = () => {
   }
 
   return (
-    <Layout className="learning-page">
+    // Focus mode: with the sidebar folded on desktop, the lesson takes the
+    // whole width, its header shrinks to one row and the document grows.
+    <Layout className={`learning-page${collapsed && !collapsedMobile ? ' is-focus' : ''}`}>
+      {/* Slot + edge handle, the same pattern as the student workspace panel:
+          the sidebar folds to nothing and the oval handle stays on its edge. */}
+      <div className={`learning-sidebar-slot${collapsed ? ' is-collapsed' : ''}`}>
       <Sider
-        width={320}               
-        collapsedWidth={collapsedMobile ? 0 : 80}       
-        collapsed={collapsed}      
+        width={320}
+        collapsedWidth={0}
+        collapsed={collapsed}
         className="learning-sidebar"
         theme="light"
         
@@ -787,6 +842,18 @@ const LearningPage: React.FC<LearningPageProps> = () => {
           </div>
         )}
       </Sider>
+        {!collapsedMobile && (
+          <button
+            type="button"
+            className="learning-panel-toggle"
+            onClick={() => setCollapsed(!collapsed)}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? t('Show course content') : t('Hide course content')}
+          >
+            {collapsed ? <ChevronRight size={16} strokeWidth={2} aria-hidden /> : <ChevronLeft size={16} strokeWidth={2} aria-hidden />}
+          </button>
+        )}
+      </div>
       
       <Layout className="learning-content">
         <Content className="content-area">
@@ -808,14 +875,16 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                   {selectedLesson.title || t('Untitled Lesson')}
                 </h1>
                 <div className="lh-meta">
-                  <span className="lh-meta__icon">
-                    {selectedLesson.lessonType === 'video'
-                      ? <Video size={14} />
-                      : selectedLesson.lessonType === 'pdf' || selectedLesson.lessonType === 'text'
-                        ? <FileText size={14} />
-                        : <Target size={14} />}
-                  </span>
-                  <span className="lh-meta__type">
+                  <StatusPill
+                    tone="brand"
+                    icon={
+                      selectedLesson.lessonType === 'video'
+                        ? <Video size={13} aria-hidden />
+                        : selectedLesson.lessonType === 'pdf' || selectedLesson.lessonType === 'text'
+                          ? <FileText size={13} aria-hidden />
+                          : <Target size={13} aria-hidden />
+                    }
+                  >
                     {selectedLesson.lessonType === 'video'
                       ? t('Video')
                       : selectedLesson.lessonType === 'text'
@@ -823,24 +892,37 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                       : selectedLesson.lessonType === 'pdf'
                         ? t('PDF')
                         : t('Live session')}
-                  </span>
+                  </StatusPill>
                   {typeof selectedLesson.duration === 'number' && selectedLesson.duration > 0 && (
-                    <>
-                      <span className="lh-meta__sep">·</span>
-                      <span className="lh-meta__dur">
-                        {selectedLesson.duration} {t('min')}
-                      </span>
-                    </>
+                    <StatusPill icon={<Clock size={13} aria-hidden />}>
+                      {selectedLesson.duration} {t('min')}
+                    </StatusPill>
+                  )}
+                  {isSelectedLessonCompleted && (
+                    <StatusPill tone="success" icon={<CheckCircle2 size={13} aria-hidden />}>
+                      {t('Completed')}
+                    </StatusPill>
                   )}
                   {selectedModule && (selectedModule.mentorName || selectedModule.mentor?.email) && (
-                    <>
-                      <span className="lh-meta__sep">·</span>
-                      <span className="lh-meta__mentor">
-                        {t('Mentor')}: {selectedModule.mentorName || selectedModule.mentor?.email?.split('@')[0]}
-                      </span>
-                    </>
+                    <span className="lh-meta__mentor">
+                      {t('Mentor')} · <strong>{selectedModule.mentorName || selectedModule.mentor?.email?.split('@')[0]}</strong>
+                    </span>
                   )}
                 </div>
+                {selectedLesson.lessonType === 'pdf' && selectedLesson.contentUrl && !isSelectedLessonCompleted && (
+                  <div className="lh-action">
+                    <button
+                      type="button"
+                      className="tc-btn tc-btn--primary tc-btn--sm"
+                      onClick={() => void completePdfLesson()}
+                      disabled={!canCompleteLesson || isCompletingLesson}
+                      title={!canCompleteLesson ? (completeLockReason ?? 'Complete the practice questions (80%) first.') : undefined}
+                    >
+                      <CheckCircle2 size={15} aria-hidden />
+                      {isCompletingLesson ? 'Saving…' : t('Mark as complete')}
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="lesson-content">
@@ -934,57 +1016,15 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                   selectedLesson.contentUrl ? (
                     <div className="pdf-content-wrapper">
                       <PDFViewer
+                        focusMode={collapsed && !collapsedMobile}
                         key={`${selectedLesson.id}-${forceUpdate}`}
                         pdfUrl={selectedLesson.contentUrl}
                         lessonId={selectedLesson.id || ''}
                         title={selectedLesson.title || 'Untitled PDF'}
                         canComplete={canCompleteLesson}
                         completeLockReason={completeLockReason}
-                        onComplete={async () => {
-                          try {
-                            if (!enrollmentStatus?.isEnrolled) {
-                              message.error('You must be enrolled in the course to mark lessons as completed');
-                              return;
-                            }
-
-                            // Check if tasks need to be completed correctly first (at least 80%)
-                            if (lessonTasks && lessonTasks.length > 0 && !areAllTasksCompleted) {
-                              if (tasksScore) {
-                                message.warning(`You need at least 80% correct to complete this lesson. Your current score is ${Math.round(tasksScore.percentage)}%.`);
-                              } else {
-                                message.warning('Please complete all practice questions and achieve at least 80% correct before marking this lesson as complete.');
-                              }
-                              return;
-                            }
-
-                            if (isCompletingLesson) {
-                              return; // Prevent double-click
-                            }
-
-                            setIsCompletingLesson(true);
-                            setIsCurrentLessonCompleted(true);
-
-                            const updateData = {
-                              isCompleted: true,
-                              progressPercentage: 100,
-                              timeWatched: (selectedLesson.duration || 0) * 60,
-                            };
-
-                            await updateLessonProgress({
-                              lessonId: selectedLesson.id,
-                              courseName,
-                              data: updateData,
-                            }).unwrap();
-
-                            message.success('PDF lesson completed!');
-                          } catch (error) {
-                            console.error('Error:', error);
-                            setIsCurrentLessonCompleted(false);
-                            message.error('Failed to mark lesson as completed');
-                          } finally {
-                            setIsCompletingLesson(false);
-                          }
-                        }}
+                        onComplete={completePdfLesson}
+                        showCompleteAction={false}
                         isCompleted={isSelectedLessonCompleted}
                       />
                     </div>

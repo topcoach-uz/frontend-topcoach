@@ -29,13 +29,16 @@ function Main() {
   const isMentorConsole = pathname === '/mentor' || pathname.startsWith('/mentor/');
   const isCounselorConsole =
     pathname === '/counselor-console' || pathname.startsWith('/counselor-console/');
+  // The course player fills the window under the header; a footer below it
+  // only added a page scrollbar.
+  const isCoursePlayer = /^\/(?:programs\/admissions\/)?learning(?:\/|$)/.test(pathname);
   return (
     <div className={styles.main}>
       <Header />
       <MentorPrefetch />
       <UniversityPrefetch />
       <Outlet />
-      {!isApplicantWorkspacePath(pathname) && !isMentorConsole && !isCounselorConsole && <Footer />}
+      {!isApplicantWorkspacePath(pathname) && !isMentorConsole && !isCounselorConsole && !isCoursePlayer && <Footer />}
     </div>
   );
 }

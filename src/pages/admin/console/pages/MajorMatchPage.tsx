@@ -22,7 +22,7 @@ import {
   message,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { RefreshCw, Users as UsersIcon } from 'lucide-react';
+import { RefreshCw, Users as UsersIcon, Search } from 'lucide-react';
 import {
   useGetAdminMajorMatchHistoryDetailQuery,
   useGetAdminMajorMatchHistoryQuery,
@@ -36,7 +36,6 @@ import {
 } from 'src/app/services/adminConsoleApi';
 import { AcPill } from '../components/AcPill';
 
-import SearchButton from 'src/components/common/searchButton';
 const { Text, Paragraph } = Typography;
 
 function formatDate(iso: string | null) {
@@ -388,7 +387,7 @@ function UsagePanel() {
         <Input
           size="large"
           allowClear
-          suffix={<SearchButton size={30} />}
+          prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
           placeholder="Search by name or email"
           value={search}
           onChange={(e) => {
@@ -525,7 +524,7 @@ function HistoryPanel() {
           <Input
             size="large"
             allowClear
-            suffix={<SearchButton size={30} />}
+            prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
             placeholder="Search by name, email, or RIASEC code"
             value={search}
             onChange={(e) => {

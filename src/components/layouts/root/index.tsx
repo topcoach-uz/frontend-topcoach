@@ -20,7 +20,8 @@ export default function RootLayout() {
 
   // Hide the AI chat FAB on admin pages, in the mentor console (the student
   // AI assistant isn't for mentors) and inside the SAT runner so it doesn't
-  // overlap the test surface.
+  // overlap the test surface, and in the course player, where it covered the
+  // quiz and PDF controls.
   const hideChatFab =
     pathname.startsWith('/onboarding') ||
     pathname.startsWith('/admin') ||
@@ -30,6 +31,7 @@ export default function RootLayout() {
     pathname.startsWith('/counselor-console/') ||
     pathname.startsWith('/student-hub/sat-prep/runner') ||
     pathname.startsWith('/student-hub/ielts-prep') ||
+    /^\/(?:programs\/admissions\/)?learning(?:\/|$)/.test(pathname) ||
     isApplicantWorkspacePath(pathname);
 
   return (

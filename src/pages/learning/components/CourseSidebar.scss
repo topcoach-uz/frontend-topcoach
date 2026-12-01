@@ -1,47 +1,48 @@
-@import 'src/styles/editorial-tokens';
+@use '/src/styles/liquid-glass' as lg;
 
-// Editorial course sidebar — magazine table-of-contents.
-// Replaces the previous accordion-based design with a flat, always-
-// expanded list. Sidebar uses a slightly cooler cream than the page
-// so it reads as a quiet rail rather than a card.
+// Course sidebar — a floating liquid-glass panel, the same material and
+// rhythm as the student workspace's section panel (applicantNavigation.scss).
+// The header stays put; only the module list scrolls, with no visible
+// scrollbar (edges fade instead, so it still reads as scrollable).
+
+$wash: rgba(48, 43, 40, 0.05);
+$active: rgba(139, 0, 0, 0.08);
 
 .course-sidebar {
-  width: $sidebar-w;
-  background: $cream-sidebar;
-  border-right: 1px solid $hairline;
-  height: 100vh;
-  overflow-y: auto;
-  padding: 28px 22px 40px;
+  @include lg.lg-thick;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  font-family: $sans;
-  color: $ink;
+  width: 320px; // fixed: the slot clips it while folding, text never reflows
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--tc-radius-xl);
+  color: var(--tc-text);
+  font-family: var(--tc-font);
 
-  // Custom scrollbar so it doesn't fight the editorial feel
-  scrollbar-width: thin;
-  scrollbar-color: $hairline transparent;
-  &::-webkit-scrollbar { width: 6px; }
-  &::-webkit-scrollbar-thumb {
-    background: $hairline;
-    border-radius: 3px;
-  }
-
-  &.hidden {
-    transform: translateX(-100%);
+  // Folded: out of the focus order once the slot has finished closing.
+  &.is-hidden {
+    visibility: hidden;
+    transition: visibility 0s linear var(--tc-dur-3);
   }
 }
 
 // ─────────────── Header ───────────────
-
 .cs-header {
   display: flex;
+  flex: none;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
+  padding: 24px 20px 20px 24px;
+  border-bottom: 1px solid rgba(48, 43, 40, 0.06);
 
   &__eyebrow {
-    @include eyebrow;
-    color: $brand;
+    color: var(--tc-brand);
+    font-size: var(--tc-text-micro);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    line-height: normal;
+    text-transform: uppercase;
   }
 
   &__title-row {
@@ -49,114 +50,110 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    margin-top: -8px;
   }
 
   &__title {
-    font-family: $serif;
-    font-weight: 600;
-    font-size: $display-md;
-    line-height: 1.2;
-    color: $ink;
     margin: 0;
+    color: var(--tc-ink);
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
   }
 
   &__close {
-    appearance: none;
-    background: transparent;
-    border: 1px solid $hairline;
-    color: $muted;
-    width: 30px;
-    height: 30px;
-    border-radius: 999px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    @include lg.lg-thin;
+    @include lg.tc-press;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: var(--tc-radius-pill);
+    color: var(--tc-muted);
     cursor: pointer;
-    transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
 
     &:hover {
-      color: $brand;
-      border-color: $brand;
-      background: $brand-soft;
+      color: var(--tc-brand);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--tc-brand);
+      outline-offset: 2px;
     }
 
-    .mobile-only-icon { display: none; }
-    .desktop-only-icon { display: inline-flex; }
+    // Desktop folds with the edge handle (index.scss); this close button is
+    // the drawer's, on phones only.
+    display: none;
   }
 
-  &__progress {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding-top: 4px;
-  }
-
-  &__progress-text {
-    font-size: 0.78rem;
-    color: $muted;
-    letter-spacing: 0.02em;
-  }
-
-  &__progress-rule {
-    height: 1px;
-    background: $hairline;
-    position: relative;
-    overflow: hidden;
-
-    > span {
-      position: absolute;
-      inset: 0 auto 0 0;
-      height: 1px;
-      background: $brand;
-      transition: width 280ms ease;
-    }
+  // Kit ProgressBar: keep the label quiet, the count is the headline.
+  .tc-progress__top strong {
+    font-size: var(--tc-text-small);
   }
 }
 
-// ─────────────── Table of contents ───────────────
-
+// ─────────────── Module list (the only scroller) ───────────────
 .cs-toc {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  gap: 28px;
+  gap: 24px;
+  min-height: 0;
+  padding: 20px 12px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  // Soft fade at both ends tells the eye there's more without a scrollbar.
+  mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 calc(100% - 24px), transparent 100%);
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 // ─────────────── Module group ───────────────
-
 .cs-module {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
 
   &__head {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid $hairline;
+    gap: 2px;
+    padding: 0 12px 4px;
   }
 
   &__eyebrow {
-    @include eyebrow;
+    color: var(--tc-subtle);
+    font-size: var(--tc-text-micro);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    line-height: normal;
+    text-transform: uppercase;
   }
 
   &__title {
-    font-family: $serif;
+    margin: 2px 0 0;
+    color: var(--tc-ink);
+    font-size: var(--tc-text-body);
     font-weight: 600;
-    font-size: 1.0625rem;       // 17px
-    line-height: 1.3;
-    color: $ink;
-    margin: 0;
+    letter-spacing: -0.01em;
+    line-height: 1.35;
   }
 
   &__meta {
-    font-size: 0.75rem;
-    color: $muted;
+    color: var(--tc-muted);
+    font-size: var(--tc-text-caption);
     line-height: 1.5;
+    font-variant-numeric: tabular-nums;
 
     em {
-      font-style: italic;
-      color: $ink-soft;
+      color: var(--tc-text);
+      font-style: normal;
+      font-weight: 500;
     }
   }
 
@@ -168,241 +165,207 @@
 }
 
 // ─────────────── Submodule (nested) ───────────────
-
 .cs-submodule {
-  margin-top: 10px;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  margin-top: 8px;
 
   &__title {
-    @include label-smcaps;
-    color: $muted;
-    margin: 6px 0 4px 12px;       // small indent matches old border-left position
-    padding-left: 0;
+    margin: 4px 0 4px 12px;
+    color: var(--tc-muted);
+    font-size: var(--tc-text-caption);
+    font-weight: 600;
   }
 
   &__rows {
     display: flex;
     flex-direction: column;
     gap: 2px;
-
-    // Submodule rows are also full-width but visually indented by 12px
-    // so they read as nested under the submodule title.
-    .cs-row {
-      padding-left: 40px;          // 28 (top-level) + 12 (nesting indent)
-    }
+    padding-left: 12px;
   }
 }
 
 // ─────────────── Lesson row ───────────────
-
 .cs-row {
   all: unset;
-  display: grid;
-  grid-template-columns: 26px 1fr 14px;
-  align-items: baseline;
-  gap: 10px;
-  // Negative margin pulls the row to the sidebar's outer edges so
-  // hover / current background fills the rail end-to-end. The padding
-  // restores the original visual position of the number + title.
-  margin: 0 -22px;
-  padding: 10px 24px 10px 28px;
-  border-radius: 0;
-  cursor: pointer;
   position: relative;
-  transition: background 120ms ease, color 120ms ease;
-  font-family: $serif;
-  color: $ink;
-  line-height: 1.35;
-
-  // 2px maroon left rule for the current lesson — pseudo-element at
-  // the row's now-edge so it sits flush against the sidebar boundary.
-  &::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 6px;
-    bottom: 6px;
-    width: 2px;
-    background: transparent;
-    transition: background 120ms ease;
-  }
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--tc-radius-sm);
+  color: var(--tc-ink);
+  font-family: var(--tc-font);
+  cursor: pointer;
+  // No fade: the hover highlight lands with the pointer (same as the section panel).
+  transition: none;
 
   &:hover {
-    background: rgba(0, 0, 0, 0.025);
+    background: rgba(255, 255, 255, 0.7);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--tc-brand);
+    outline-offset: -2px;
   }
 
   &__num {
-    font-family: $sans;
-    font-size: 0.72rem;
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    margin-top: -2px;
+    border-radius: 50%;
+    background: $wash;
+    color: var(--tc-muted);
+    font-size: 11.5px;
     font-weight: 600;
-    letter-spacing: 0.06em;
-    color: $muted;
     font-variant-numeric: tabular-nums;
   }
 
   &__body {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
     min-width: 0;
   }
 
   &__title {
-    font-family: $serif;
-    font-size: 0.95rem;
-    font-weight: 500;
-    color: inherit;
-    overflow-wrap: break-word;
     display: flex;
     align-items: baseline;
     gap: 6px;
+    color: inherit;
+    font-size: var(--tc-text-body-sm);
+    font-weight: 500;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
   }
 
   &__premium {
+    color: var(--tc-brand);
     font-size: 0.7rem;
-    color: $brand;
     line-height: 1;
   }
 
   &__meta {
-    font-family: $sans;
-    font-size: 0.72rem;
-    color: $muted;
-    letter-spacing: 0.02em;
-  }
-
-  &__mark {
-    align-self: center;
-    font-size: 0.85rem;
-    line-height: 1;
-    text-align: right;
-    color: transparent;
-  }
-
-  // Completed lesson — lighter ink + check glyph
-  &--done {
-    color: $ink-soft;
-
-    .cs-row__num { color: $muted-2; }
-    .cs-row__title { font-weight: 400; }
-    .cs-row__mark { color: $success; }
-  }
-
-  // Current lesson — maroon dot + 2px left rule + soft tint
-  &--current {
-    background: $brand-tint;
-
-    &::before { background: $brand; }
-
-    .cs-row__num { color: $brand; }
-    .cs-row__title { color: $ink; font-weight: 600; }
-    .cs-row__meta { color: $ink-soft; }
-    .cs-row__mark { color: $brand; }
-  }
-
-  // Done + current — current wins for the dot
-  &--done.cs-row--current .cs-row__mark { color: $brand; }
-}
-
-// ─────────────── Collapsed-rail state ───────────────
-
-.course-sidebar-collapsed {
-  width: $sidebar-w-collapsed;
-  background: $cream-sidebar;
-  border-right: 1px solid $hairline;
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 22px 0;
-  gap: 18px;
-
-  .course-icon {
-    appearance: none;
-    background: transparent;
-    border: 1px solid $hairline;
-    color: $muted;
-    width: 36px;
-    height: 36px;
-    border-radius: 999px;
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: color 120ms ease, border-color 120ms ease;
+    gap: 5px;
+    color: var(--tc-subtle);
+    font-size: var(--tc-text-caption);
+    font-variant-numeric: tabular-nums;
 
-    &:hover {
-      color: $brand;
-      border-color: $brand;
+    svg {
+      flex: none;
     }
   }
 
-  .progress-summary {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    margin-top: 6px;
+  &--done {
+    .cs-row__num {
+      background: var(--tc-success-bg);
+      color: var(--tc-success);
+    }
+    .cs-row__title {
+      color: var(--tc-text);
+      font-weight: 400;
+    }
+  }
 
-    .pct {
-      font-family: $serif;
-      font-size: 0.86rem;
+  // Current lesson: tinted row + brand rule, like the workspace's active link.
+  &--current {
+    background: $active;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 12px;
+      bottom: 12px;
+      left: 0;
+      width: 3px;
+      border-radius: 3px;
+      background: var(--tc-brand);
+    }
+    &:hover {
+      background: $active;
+    }
+    .cs-row__num {
+      background: var(--tc-surface);
+      color: var(--tc-brand);
+      box-shadow: 0 1px 2px rgba(139, 0, 0, 0.12);
+    }
+    .cs-row__title {
+      color: var(--tc-brand);
       font-weight: 600;
-      color: $brand;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.01em;
+    }
+    .cs-row__meta {
+      color: var(--tc-muted);
     }
   }
 }
 
-// ─────────────── Mobile ───────────────
-
+// ─────────────── Mobile: the panel becomes a drawer ───────────────
 .mobile-sidebar-overlay {
   display: none;
 }
-
 .mobile-sidebar-toggle {
   display: none;
 }
 
-@media (max-width: 900px) {
+// Matches the antd Sider `md` breakpoint the page collapses on.
+@media (max-width: 768px) {
   .desktop-only { display: none !important; }
 
   .course-sidebar {
     position: fixed;
-    inset: 0 auto 0 0;
+    top: 8px;
+    bottom: 8px;
+    left: 8px;
+    z-index: 1010;
     width: min(86vw, 360px);
-    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.12);
-    transform: translateX(0);
-    transition: transform 240ms ease;
-    z-index: 90;
+    height: auto;
+    // Over page content: a solid-enough glass so the lesson doesn't show through.
+    background: rgba(251, 249, 246, 0.9);
+    box-shadow: var(--tc-shadow-3);
+    transition: transform var(--tc-dur-3) var(--tc-ease);
 
-    &.hidden { transform: translateX(-100%); }
+    &.is-hidden {
+      transform: translateX(calc(-100% - 16px));
+      transition:
+        transform var(--tc-dur-3) var(--tc-ease),
+        visibility 0s linear var(--tc-dur-3);
+    }
   }
 
   .mobile-sidebar-overlay {
-    display: block;
     position: fixed;
     inset: 0;
-    background: rgba(28, 26, 23, 0.45);
-    z-index: 80;
+    z-index: 1005;
+    display: block;
+    background: rgba(28, 26, 23, 0.32);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
   }
 
-  .mobile-sidebar-toggle {
-    display: inline-flex !important;
+  // Floating "Menu" pill, styled as the kit's primary button.
+  .ant-btn.mobile-sidebar-toggle {
     position: fixed;
-    left: 14px;
-    bottom: 18px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    left: 16px;
     z-index: 70;
-    background: $brand !important;
-    border-color: $brand !important;
-    border-radius: 999px;
+    display: inline-flex !important;
+    height: 44px;
+    padding: 0 20px;
+    border: 0 !important;
+    border-radius: var(--tc-radius-pill);
+    background: var(--tc-brand) !important;
+    box-shadow: var(--tc-shadow-3);
+    font-weight: 600;
   }
 
   .cs-header__close {
-    .mobile-only-icon { display: inline-flex; }
-    .desktop-only-icon { display: none; }
+    display: inline-grid;
   }
 }

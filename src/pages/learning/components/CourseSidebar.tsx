@@ -1,16 +1,16 @@
 import React, { useMemo } from 'react';
 import { Button } from 'antd';
-import { Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { Check, FileText, Menu, Radio, Type, Video, X } from 'lucide-react';
+import { ProgressBar } from 'src/components/student-hub/ui';
 import { useTranslation } from 'react-i18next';
 import './CourseSidebar.scss';
 
 /**
- * Editorial-style course sidebar.
- *
- * Replaces the previous Ant Collapse-based accordion with a "magazine
- * table-of-contents" layout: all modules are always visible, lessons
- * are numbered, the current lesson gets a maroon dot + left rule, and
- * completed lessons are marked with a single check glyph.
+ * Course sidebar: a floating liquid-glass panel (same material as the
+ * student workspace's section panel). The header stays put; only the
+ * module list scrolls, without a visible scrollbar. Every module is
+ * always expanded; lessons are numbered, the current one is highlighted
+ * and completed ones show a check.
  */
 
 interface Lesson {
@@ -76,6 +76,19 @@ const firstNameOf = (module: Module): string => {
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 
+const TYPE_ICON: Record<NonNullable<Lesson['lessonType']>, React.ReactNode> = {
+  video: <Video size={12} aria-hidden />,
+  pdf: <FileText size={12} aria-hidden />,
+  text: <Type size={12} aria-hidden />,
+  live_session: <Radio size={12} aria-hidden />,
+};
+const TYPE_LABEL: Record<NonNullable<Lesson['lessonType']>, string> = {
+  video: 'Video',
+  pdf: 'PDF',
+  text: 'Reading',
+  live_session: 'Live',
+};
+
 const CourseSidebar: React.FC<CourseSidebarProps> = ({
   courseStructure,
   userProgress,
@@ -108,36 +121,6 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
   const overallPct =
     totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
 
-  if (collapsed) {
-    return (
-      <>
-        <div className="course-sidebar-collapsed desktop-only">
-          <button
-            type="button"
-            className="course-icon"
-            onClick={onToggleCollapse}
-            aria-label={t('Open course sidebar') as string}
-            title={t('Open course sidebar') as string}
-          >
-            <PanelLeftOpen size={18} aria-hidden />
-          </button>
-          <div className="progress-summary" title={`${completedLessons} of ${totalLessons} lessons completed`}>
-            <span className="pct">{overallPct}%</span>
-          </div>
-        </div>
-        <Button
-          type="primary"
-          icon={<Menu size={16} />}
-          onClick={onToggleCollapse}
-          className="mobile-sidebar-toggle"
-          size="large"
-        >
-          Menu
-        </Button>
-      </>
-    );
-  }
-
   let runningLessonNo = 0;
 
   const renderLessonRow = (lesson: Lesson) => {
@@ -156,27 +139,49 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
           .filter(Boolean)
           .join(' ')}
         onClick={() => onLessonSelect(lesson.id)}
+        aria-current={current ? 'true' : undefined}
       >
-        <span className="cs-row__num">{pad2(runningLessonNo)}</span>
+        <span className="cs-row__num" aria-hidden>
+          {completed ? <Check size={12} strokeWidth={3} /> : pad2(runningLessonNo)}
+        </span>
         <span className="cs-row__body">
           <span className="cs-row__title">
             {lesson.title}
             {lesson.isPremium && <span className="cs-row__premium" aria-label="Premium">★</span>}
           </span>
-          <span className="cs-row__meta">{formatDuration(lesson.duration)}</span>
+          {Boolean(lesson.lessonType || lesson.duration) && (
+            <span className="cs-row__meta">
+              {lesson.lessonType && TYPE_ICON[lesson.lessonType]}
+              {lesson.lessonType && <span>{t(TYPE_LABEL[lesson.lessonType])}</span>}
+              {lesson.lessonType && lesson.duration ? <span aria-hidden>·</span> : null}
+              {lesson.duration ? <span>{formatDuration(lesson.duration)}</span> : null}
+            </span>
+          )}
         </span>
-        <span className="cs-row__mark" aria-hidden>
-          {current ? '●' : completed ? '✓' : ''}
-        </span>
+        {completed && <span className="tc-visually-hidden">{t('Completed')}</span>}
       </button>
     );
   };
 
   return (
     <>
-      <div className="mobile-sidebar-overlay" onClick={onToggleCollapse} />
+      {collapsed ? (
+        <Button
+          type="primary"
+          icon={<Menu size={16} />}
+          onClick={onToggleCollapse}
+          className="mobile-sidebar-toggle"
+          size="large"
+        >
+          Menu
+        </Button>
+      ) : (
+        <div className="mobile-sidebar-overlay" onClick={onToggleCollapse} />
+      )}
 
-      <div className={`course-sidebar ${collapsed ? 'hidden' : ''}`}>
+      {/* Stays mounted when folded so the slot can clip it as it closes;
+          `is-hidden` takes it out of view and focus once folded. */}
+      <div className={`course-sidebar${collapsed ? ' is-hidden' : ''}`} aria-hidden={collapsed || undefined}>
         {/* Header */}
         <header className="cs-header">
           <div className="cs-header__eyebrow">
@@ -191,19 +196,14 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
               aria-label={t('Collapse course sidebar') as string}
               title={t('Collapse course sidebar') as string}
             >
-              <X size={16} className="mobile-only-icon" aria-hidden />
-              <PanelLeftClose size={16} className="desktop-only-icon" aria-hidden />
+              <X size={16} aria-hidden />
             </button>
           </div>
 
-          <div className="cs-header__progress">
-            <div className="cs-header__progress-text">
-              {completedLessons} / {totalLessons} {t('lessons')}
-            </div>
-            <div className="cs-header__progress-rule">
-              <span style={{ width: `${overallPct}%` }} />
-            </div>
-          </div>
+          <ProgressBar
+            value={overallPct}
+            label={`${completedLessons} / ${totalLessons} ${t('lessons')}`}
+          />
         </header>
 
         {/* Modules — all always-expanded */}

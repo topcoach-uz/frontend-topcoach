@@ -17,7 +17,7 @@ import {
   useUpdateLessonProgressMutation,
 } from "src/app/services/courses";
 import "./sat-platform.scss";
-import { message } from "antd";
+import { Input, message } from "antd";
 import {
   ArrowRight,
   BookmarkCheck,
@@ -26,6 +26,7 @@ import {
   Flag,
   Trash2,
   X,
+  Search,
 } from "lucide-react";
 import { useSatSkillCountsQuery } from "src/app/services/sat-prep";
 import SatHtml from "src/components/sat-prep/SatHtml";
@@ -46,7 +47,6 @@ import "./sat-library.scss";
 import "./sat-secondary-pages.scss";
 import SatTextLessonReader from "./SatTextLessonReader";
 
-import SearchButton from 'src/components/common/searchButton';
 // Illustrative equations from the approved design, not course-progress data.
 const LESSON_EXAMPLES: Record<string, string> = {
   "linear equations in one variable": "3x + 5 = 20",
@@ -381,15 +381,15 @@ const SatLibraryPage: React.FC = () => {
             ))}
           </nav>
           {(tab === "lessons" || tab === "practice") && (
-            <div className="sat-catalog__search" data-search-root>
-              <input
-                aria-label="Search collection"
-                placeholder="Search collection"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              <SearchButton size={24} />
-            </div>
+            <Input
+              className="sat-catalog__search"
+              prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
+              aria-label="Search collection"
+              placeholder="Search collection"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              allowClear
+            />
           )}
         </div>
         {tab === "lessons" && !isLoading && !isError && (
@@ -673,24 +673,15 @@ const VocabularyTab: React.FC = () => {
   return (
     <div className="sat-card sat-library__panel">
       <div className="sat-library__panel-toolbar">
-        <div className="sat-library__search" data-search-root>
-          <input
-            type="text"
-            placeholder="Search words…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button
-              className="sat-library__search-clear"
-              onClick={() => setSearch("")}
-              aria-label="Clear"
-            >
-              <X size={13} />
-            </button>
-          )}
-          <SearchButton size={28} />
-        </div>
+        <Input
+          className="sat-library__search"
+          prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
+          aria-label="Search words"
+          placeholder="Search words…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          allowClear
+        />
         <span className="sat-library__panel-count">
           {filtered.length} of {words.length}
         </span>

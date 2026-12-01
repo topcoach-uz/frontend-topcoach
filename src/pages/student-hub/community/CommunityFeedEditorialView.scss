@@ -1534,12 +1534,32 @@ body.cf-feed-active {
     }
   }
 
+  /* ── composer structure: who is posting, then the writing field ── */
+  &__composer-identity {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    min-width: 0;
+  }
+  &__composer-who {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+    strong { color: $cf-ink; font-size: 0.92rem; font-weight: 600; }
+    span { color: $cf-muted-2; font-size: 0.78rem; }
+  }
+  &__composer-field {
+    display: flex;
+    margin-bottom: 12px;
+  }
+
   /* ── persona toggle inside composer ─────────────────────── */
   &__composer-persona {
     display: flex;
     gap: 8px;
-    margin: 0 0 12px 0;
-    padding-left: 52px; /* align with the textarea, past the avatar */
+    margin: 0;
   }
   &__persona-chip {
     appearance: none;
@@ -1644,50 +1664,10 @@ body.cf-feed-active {
     display: flex;
     align-items: center;
   }
-  &__search-icon {
-    position: absolute;
-    z-index: 1;
-    left: 15px;
-    color: $cf-muted-2;
-    pointer-events: none;
-  }
-  &__search-input {
-    min-width: 0;
-    min-height: 44px;
+  // The field itself is the shared plain search field (tc-search).
+  &__search-wrap > .ant-input-affix-wrapper {
     flex: 1;
-    @include lg.lg-thin;
-    color: $cf-ink;
-    border-radius: 16px;
-    padding: 8px 78px 8px 16px;
-    font-size: 14px;
-    outline: none;
-    font-family: inherit;
-    transition: border-color 0.12s ease, background 0.12s ease;
-    &::placeholder { color: $cf-muted-2; }
-    &:focus {
-      border-color: rgba(123, 31, 47, 0.35);
-      background: rgba(123, 31, 47, 0.02);
-    }
-    /* Strip the native clear-X — we render our own with the right icon. */
-    &::-webkit-search-cancel-button { -webkit-appearance: none; }
-  }
-  &__search-btn {
-    position: absolute;
-    z-index: 1;
-    right: 5px;
-  }
-  &__search-clear {
-    position: absolute;
-    right: 46px;
-    appearance: none;
-    background: transparent;
-    border: 0;
-    color: $cf-muted;
-    cursor: pointer;
-    padding: 4px;
-    border-radius: 999px;
-    line-height: 0;
-    &:hover { color: $cf-ink; background: $cf-hairline-soft; }
+    min-width: 0;
   }
   &__active-tag {
     appearance: none;
