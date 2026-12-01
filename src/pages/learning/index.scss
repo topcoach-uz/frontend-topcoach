@@ -1,44 +1,207 @@
+@use '/src/styles/liquid-glass' as lg;
 // Editorial tokens — moved to the canonical shared file so the same
 // values back every editorial surface (learning, placement test, etc.).
 // `_editorial-tokens.scss` exports both the new short names AND legacy
 // `$ed-*` aliases used throughout this file.
 @import 'src/styles/editorial-tokens';
 
-.learning-page {
-  height: 100vh;
-  background: $ed-cream-page;
-  display: flex;
+// Course player — the student workspace's liquid-glass system:
+// flat cream canvas, a floating glass sidebar and the lesson on a glass
+// panel. The page fits the window under the 72px site header, so the window
+// never scrolls: the lesson column is the scroller (thin, quiet scrollbar),
+// and a PDF scrolls inside its own frame (PDFViewer.scss).
+$header-h: 72px;
+$gap: 12px;
 
-  .learning-sidebar {
-    background: $ed-cream-elev;
-    border-right: 1px solid $ed-hairline;
-    box-shadow: none;
+.learning-page.ant-layout {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: $gap;
+  height: calc(100vh - #{$header-h});
+  height: calc(100dvh - #{$header-h});
+  min-height: 0;
+  padding: $gap 0 $gap $gap;
+  overflow: hidden;
+  background: var(--tc-canvas);
+  font-family: var(--tc-font);
+
+  // Sidebar slot: folds to zero width (same motion as the workspace panel)
+  // while the oval handle stays on its edge.
+  .learning-sidebar-slot {
     position: relative;
     z-index: 10;
-    height: 100vh;
+    display: flex;
+    flex: none;
+    height: 100%;
+  }
+
+  .learning-sidebar.ant-layout-sider {
+    height: 100%;
     overflow: hidden;
+    border-radius: var(--tc-radius-xl);
+    background: transparent;
+    box-shadow: none;
+    transition:
+      flex-basis 360ms var(--tc-ease),
+      max-width 360ms var(--tc-ease),
+      min-width 360ms var(--tc-ease),
+      width 360ms var(--tc-ease);
 
     .ant-layout-sider-children {
       display: flex;
       flex-direction: column;
       height: 100%;
-      overflow: hidden;
     }
 
-    .ant-layout-sider-trigger {
+    .ant-layout-sider-trigger,
+    .ant-layout-sider-zero-width-trigger {
       display: none;
     }
   }
 
-  .learning-content {
-    background: $ed-cream-page;
-    flex: 1;
-    overflow: hidden;
+  // Oval handle, a copy of the workspace's .applicant-panel-toggle.
+  .learning-panel-toggle {
+    @include lg.lg-thin;
+    position: absolute;
+    top: 50%;
+    right: -11px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 64px;
+    padding: 0;
+    // A hairline edge so the handle stays visible against white glass.
+    border: 1px solid rgba(48, 43, 40, 0.14);
+    border-radius: var(--tc-radius-pill);
+    color: var(--tc-muted);
+    transform: translateY(-50%);
+    cursor: pointer;
+    transition:
+      color 200ms var(--tc-ease),
+      transform 200ms var(--tc-ease),
+      box-shadow 200ms var(--tc-ease);
 
-    .content-area {
-      padding: 28px 32px 40px;
-      overflow-y: auto;
-      height: 100vh;
+    &:hover {
+      border-color: rgba(139, 0, 0, 0.28);
+      background: rgba(255, 255, 255, 0.85);
+      color: var(--tc-brand);
+      transform: translateY(-50%) scaleY(1.06);
+    }
+    &:active {
+      transform: translateY(-50%) scale(0.94);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--tc-brand);
+      outline-offset: 2px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .learning-sidebar.ant-layout-sider,
+    .learning-panel-toggle {
+      transition: none;
+    }
+  }
+
+  // The one scroller. Its gutter sits in the page's right margin, so the
+  // scrollbar runs along the window edge without crowding the panel.
+  .learning-content.ant-layout {
+    flex: 1 1 auto;
+    min-width: 0;
+    // Reach up into the page's top gap so the 12px edge fade below falls on
+    // empty canvas, never on the panel at rest.
+    height: calc(100% + #{$gap});
+    margin-top: -$gap;
+    padding-top: $gap;
+    padding-right: 16px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: transparent;
+    // No visible scrollbar (wheel / trackpad / keys still scroll a long
+    // lesson); a PDF lesson is sized to fit, so it never needs one.
+    scrollbar-width: none;
+    // Scroll edge: content fades out under the top edge instead of a hard cut.
+    // The mask also makes this column the backdrop boundary for the glass
+    // inside it, so the panel's blur can't pick up the red site header above.
+    mask-image: linear-gradient(to bottom, transparent 0, #000 12px);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px);
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .content-area.ant-layout-content {
+    flex: none;
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0;
+  }
+
+  // ── Focus mode (sidebar folded) ──────────────────────────────────────
+  // The lesson takes the full width, the header shrinks to one row and the
+  // PDF frame takes the freed height, so the document is the page.
+  &.is-focus {
+    .content-area.ant-layout-content {
+      max-width: none;
+    }
+
+    .lesson-container {
+      .lesson-header-editorial {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 12px;
+        padding: 10px 20px;
+
+        .lh-eyebrow {
+          display: none;
+        }
+        .lh-title {
+          margin: 0;
+          font-size: var(--tc-text-body);
+          font-weight: 600;
+          letter-spacing: -0.01em;
+          line-height: 1.3;
+        }
+        .lh-meta {
+          gap: 6px;
+        }
+        .lh-meta .tc-pill {
+          height: 22px;
+          padding: 0 8px;
+          font-size: var(--tc-text-caption);
+        }
+        .lh-meta__mentor {
+          margin-left: 2px;
+          font-size: var(--tc-text-caption);
+        }
+        > .lh-action {
+          margin-left: auto;
+
+          .tc-btn--sm {
+            min-height: 32px;
+            padding: 0 14px;
+            font-size: var(--tc-text-caption);
+          }
+        }
+      }
+
+      .lesson-content {
+        padding: 12px 16px 16px;
+      }
+    }
+
+    // Site header + page gap + slim lesson header + panel padding + bottom
+    // gap (measured); the controls float inside the frame.
+    .pdf-frame__pages {
+      height: calc(100vh - 180px);
+      height: calc(100dvh - 180px);
     }
   }
 
@@ -111,99 +274,103 @@
   }
 
   .lesson-container {
-    @include ed-card;
-    overflow: hidden;
-    margin-bottom: 24px;
+    @include lg.lg-regular;
+    @include lg.lg-enter;
+    // No overflow clipping: the PDF toolbar inside sticks to the window.
+    border-radius: var(--tc-radius-xl);
+
+    // No bottom margin: the panel ends on the window's bottom gap.
+    margin-bottom: 0;
 
     .lesson-header-editorial {
-      padding: 26px 28px 22px;
-      background: #fff;
-      border-bottom: 1px solid $ed-hairline-inner;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: 24px;
+      padding: 28px 32px 24px;
+      border-bottom: 1px solid rgba(48, 43, 40, 0.06);
+
+      > * {
+        grid-column: 1;
+      }
+      // Primary lesson action (Mark as complete) on the right of the header.
+      > .lh-action {
+        grid-column: 2;
+        grid-row: 1 / span 3;
+        align-self: center;
+      }
 
       .lh-eyebrow {
-        @include ed-eyebrow;
         margin-bottom: 8px;
+        color: var(--tc-brand);
+        font-size: var(--tc-text-micro);
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        line-height: normal;
+        text-transform: uppercase;
       }
 
       .lh-title {
-        font-family: $ed-serif;
-        font-size: 2.1rem;
+        margin: 0 0 16px;
+        color: var(--tc-ink);
+        font-family: var(--tc-font);
+        font-size: var(--tc-text-h1);
         font-weight: 500;
-        color: $ed-ink;
         letter-spacing: -0.02em;
-        line-height: 1.18;
-        margin: 0 0 12px 0;
+        line-height: 1.2;
+        text-wrap: balance;
       }
 
       .lh-meta {
         display: flex;
-        align-items: center;
         flex-wrap: wrap;
-        gap: 10px;
-        font-size: 0.7rem;
-        color: $ed-muted;
-        text-transform: uppercase;
-        letter-spacing: 0.1em;
-        font-weight: 600;
-        font-variant-numeric: tabular-nums;
+        align-items: center;
+        gap: 8px;
 
-        .lh-meta__icon {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          width: 24px;
-          height: 24px;
-          border-radius: 8px;
-          background: $ed-brand-soft;
-          color: $ed-brand;
-        }
-
-        .lh-meta__sep {
-          color: rgba($ed-muted, 0.5);
-          margin: 0 -2px;
+        .tc-pill {
+          height: 28px;
+          padding: 0 12px;
+          font-size: var(--tc-text-small);
+          font-variant-numeric: tabular-nums;
         }
 
         .lh-meta__mentor {
-          text-transform: none;
-          letter-spacing: 0.02em;
-          font-weight: 600;
-          color: $ed-ink-soft;
-        }
+          margin-left: 4px;
+          color: var(--tc-muted);
+          font-size: var(--tc-text-small);
 
+          strong {
+            color: var(--tc-text);
+            font-weight: 500;
+          }
+        }
       }
     }
 
     .lesson-content {
-      padding: 28px 28px 32px;
+      padding: 24px 32px 32px;
 
       .lesson-description {
-        @include ed-card;
-        padding: 22px 24px;
-        margin-top: 16px;
+        @include lg.lg-inset;
+        border-radius: var(--tc-radius-md);
+        padding: 20px 24px;
+        margin-top: 24px;
         margin-bottom: 8px;
 
         h3 {
-          font-family: $ed-serif;
-          font-size: 1.2rem;
-          font-weight: 500;
-          color: $ed-ink;
-          margin: 0 0 12px 0;
-          letter-spacing: -0.012em;
-
-          &::before {
-            content: 'About this lesson';
-            display: block;
-            @include ed-eyebrow;
-            margin-bottom: 6px;
-          }
+          font-family: var(--tc-font);
+          font-size: var(--tc-text-h3);
+          font-weight: 600;
+          color: var(--tc-ink);
+          margin: 0 0 8px 0;
+          letter-spacing: -0.01em;
         }
 
         p {
           margin: 0;
-          color: $ed-ink-soft;
-          line-height: 1.55;
-          font-size: 0.95rem;
-          max-width: 64ch;
+          color: var(--tc-text);
+          line-height: 1.6;
+          font-size: var(--tc-text-body-sm);
+          max-width: 72ch;
         }
       }
 
@@ -263,13 +430,14 @@
   }
 
   .no-lesson-selected {
-    @include ed-card;
+    @include lg.lg-regular;
+    border-radius: var(--tc-radius-xl);
     text-align: center;
     padding: 80px 28px;
 
     h2 {
-      font-family: $ed-serif;
-      font-size: 1.7rem;
+      font-family: var(--tc-font);
+      font-size: var(--tc-text-h2);
       font-weight: 500;
       color: $ed-ink;
       margin: 0 0 12px 0;
@@ -451,46 +619,66 @@
   to { opacity: 1; }
 }
 
-// Responsive — Mobile
+// Responsive — Mobile: the sidebar is a drawer (see CourseSidebar.scss), the
+// lesson panel runs edge to edge with a small gutter.
 @media (max-width: 768px) {
-  .learning-page {
-    .learning-sidebar {
-      position: fixed;
-      z-index: 1000;
-      height: 100vh;
+  // Phones: the window scrolls as usual (no nested column scroller).
+  .learning-page.ant-layout {
+    height: auto;
+    min-height: calc(100dvh - #{$header-h});
+    padding: $gap $gap 88px;
+    overflow: visible;
+
+    .learning-content.ant-layout {
+      height: auto;
+      margin-top: 0;
+      padding-top: 0;
+      padding-right: 0;
+      overflow: visible;
+      mask-image: none;
+      -webkit-mask-image: none;
     }
 
-    .learning-content {
-      margin-left: 0;
-
-      .content-area {
-        padding: 16px;
-      }
+    // The drawer is position: fixed (CourseSidebar.scss); the slot takes no room.
+    .learning-sidebar-slot {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 1000;
+      width: 0;
+      height: 0;
+    }
+    .learning-sidebar.ant-layout-sider {
+      overflow: visible;
+    }
+    .learning-panel-toggle {
+      display: none;
     }
 
     .lesson-container {
-      border-radius: 0;
-      border-left: none;
-      border-right: none;
-      box-shadow: none;
-      margin-bottom: 16px;
+      border-radius: var(--tc-radius-lg);
 
       .lesson-header-editorial {
-        padding: 18px 18px 16px;
+        display: block;
+        padding: 20px 20px 18px;
 
-        .lh-title {
-          font-size: 1.4rem;
-          line-height: 1.22;
+        // Phones: the action drops under the title, full width.
+        > .lh-action {
+          margin-top: 14px;
+
+          .tc-btn {
+            width: 100%;
+          }
         }
 
-        .lh-meta {
-          font-size: 0.62rem;
-          gap: 8px;
+        .lh-title {
+          font-size: var(--tc-text-h2);
+          line-height: 1.25;
         }
       }
 
       .lesson-content {
-        padding: 18px;
+        padding: 16px 16px 20px;
       }
     }
   }
@@ -531,18 +719,6 @@
     p {
       font-size: 0.88rem;
       line-height: 1.5;
-    }
-  }
-}
-
-// PDF content wrapper (mobile)
-.pdf-content-wrapper {
-  @media (max-width: 768px) {
-    margin: 0 -16px;
-
-    .pdf-viewer-container {
-      min-height: calc(100vh - 200px);
-      border-radius: 0;
     }
   }
 }
@@ -694,5 +870,23 @@
       font-size: 0.9rem;
       line-height: 1.5;
     }
+  }
+}
+
+// Document "fullscreen" in the browser window (PDFViewer fallback when the
+// browser refuses element fullscreen). Backdrop filters, masks, transforms and
+// animations make an ancestor the containing block for position: fixed, so
+// switch them off on the way up while it's active.
+html.tc-doc-fullscreen {
+  .learning-page .learning-content.ant-layout,
+  .learning-page .lesson-container,
+  .learning-page .content-area {
+    animation: none;
+    transform: none;
+    filter: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    mask-image: none;
+    -webkit-mask-image: none;
   }
 }

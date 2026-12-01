@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, message } from 'antd';
-import { RefreshCw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, RefreshCw, X } from 'lucide-react';
+import { StatusPill } from 'src/components/student-hub/ui';
 import {
   useGetTasksByLessonQuery,
   useSubmitTaskMutation,
@@ -11,7 +12,7 @@ import type { CourseTaskDto, TaskResultDto } from 'src/app/services/courses';
 import './TaskSubmission.scss';
 
 /**
- * Editorial-style practice-question runner.
+ * Practice-question runner, styled on the student liquid-glass kit.
  *
  * Flow: the student picks an answer per question, walks back and forth
  * via Prev/Next buttons (or ← / → arrow keys), then hits a single
@@ -232,35 +233,51 @@ const TaskSubmission: React.FC<TaskSubmissionProps> = ({
   const goNext = () =>
     setCurrentTaskIndex((i) => Math.min(tasks.length - 1, i + 1));
 
+  const isLast = currentTaskIndex === tasks.length - 1;
+  const picked = selectedAnswer !== undefined;
+  const showSubmit = !reviewMode && (allAnswered || isLast);
+
   return (
-    <section className="ts-shell">
-      {/* Header — eyebrow + progress rule */}
-      <header className="ts-header">
-        <div className="ts-header__eyebrow">Practice</div>
-        <h2 className="ts-header__title">
-          {reviewMode ? 'Review' : 'Question'} {currentTaskIndex + 1} of {tasks.length}
-        </h2>
-        <div className="ts-progress-rule">
-          <span style={{ width: `${((currentTaskIndex + 1) / tasks.length) * 100}%` }} />
-        </div>
-        {reviewMode && (
-          <div className="ts-header__summary">
-            <span>
-              <strong>{correctCount}</strong> correct
-              <span className="ts-header__dot" aria-hidden> · </span>
-              <strong>{incorrectCount}</strong> incorrect
-              <span className="ts-header__dot" aria-hidden> · </span>
-              <strong>{percentage}%</strong>
-            </span>
-          </div>
+    <section className="ts-shell" aria-label="Practice questions">
+      <header className="ts-top">
+        <span className="ts-top__eyebrow">{reviewMode ? 'Practice · Review' : 'Practice'}</span>
+        {reviewMode ? (
+          <StatusPill tone={canCompleteLesson ? 'success' : 'warning'}>
+            {correctCount}/{tasks.length} correct · {percentage}%
+          </StatusPill>
+        ) : (
+          <span className="ts-top__count">
+            <strong>{currentTaskIndex + 1}</strong> / {tasks.length}
+          </span>
         )}
       </header>
 
-      {/* Question body */}
-      <article className="ts-question">
-        <p className="ts-question__text">{currentTask.question}</p>
+      {/* Segmented progress: one segment per question; click to jump. */}
+      <ol className="ts-progress" aria-label="Questions">
+        {tasks.map((task, i) => {
+          const r = taskResults[task.id];
+          const state = reviewMode && r
+            ? r.isCorrect ? 'correct' : 'wrong'
+            : selectedAnswers[task.id] !== undefined ? 'answered' : 'empty';
+          const current = i === currentTaskIndex;
+          return (
+            <li key={task.id}>
+              <button
+                type="button"
+                className={`ts-seg ts-seg--${state}${current ? ' is-current' : ''}`}
+                onClick={() => setCurrentTaskIndex(i)}
+                aria-current={current ? 'step' : undefined}
+                aria-label={`Question ${i + 1}${state === 'answered' ? ', answered' : state === 'correct' ? ', correct' : state === 'wrong' ? ', incorrect' : ''}`}
+              />
+            </li>
+          );
+        })}
+      </ol>
 
-        <ol className="ts-options">
+      <article className="ts-card" key={currentTask.id}>
+        <h3 className="ts-card__question" id={`ts-q-${currentTask.id}`}>{currentTask.question}</h3>
+
+        <div className="ts-tiles" role="radiogroup" aria-labelledby={`ts-q-${currentTask.id}`}>
           {currentTask.options.map((option, idx) => {
             const isSelected = selectedAnswer === idx;
             const isCorrect = idx === currentTask.correctAnswerIndex;
@@ -269,76 +286,64 @@ const TaskSubmission: React.FC<TaskSubmissionProps> = ({
 
             let stateClass = '';
             if (showReveal) {
-              if (isCorrect) stateClass = 'ts-option--correct';
-              else if (isUserAnswer && !isCorrect) stateClass = 'ts-option--wrong';
+              if (isCorrect) stateClass = 'ts-tile--correct';
+              else if (isUserAnswer) stateClass = 'ts-tile--wrong';
+              else stateClass = 'ts-tile--dim';
             } else if (isSelected) {
-              stateClass = 'ts-option--picked';
+              stateClass = 'ts-tile--picked';
             }
+            const mark = showReveal
+              ? isCorrect ? <Check size={14} strokeWidth={3} /> : isUserAnswer ? <X size={14} strokeWidth={3} /> : null
+              : isSelected ? <Check size={14} strokeWidth={3} /> : null;
 
             return (
-              <li key={idx} className={`ts-option ${stateClass}`}>
-                <button
-                  type="button"
-                  className="ts-option__btn"
-                  onClick={() => onPickAnswer(currentTask.id, idx)}
-                  disabled={reviewMode}
-                >
-                  <span className="ts-option__letter">{LETTERS[idx] ?? '?'}</span>
-                  <span className="ts-option__text">{option.text}</span>
-                  {showReveal && isCorrect && <span className="ts-option__tag">correct</span>}
-                  {showReveal && isUserAnswer && !isCorrect && (
-                    <span className="ts-option__tag ts-option__tag--wrong">your answer</span>
-                  )}
-                </button>
-              </li>
+              <button
+                key={idx}
+                type="button"
+                role="radio"
+                aria-checked={showReveal ? isUserAnswer : isSelected}
+                className={`ts-tile ${stateClass}`}
+                onClick={() => onPickAnswer(currentTask.id, idx)}
+                disabled={reviewMode}
+              >
+                <span className="ts-tile__head">
+                  <span className="ts-tile__letter" aria-hidden>{LETTERS[idx] ?? '?'}</span>
+                  {mark && <span className="ts-tile__mark" aria-hidden>{mark}</span>}
+                </span>
+                <span className="ts-tile__text">{option.text}</span>
+                {showReveal && isCorrect && <span className="ts-tile__note">Correct answer</span>}
+                {showReveal && isUserAnswer && !isCorrect && <span className="ts-tile__note">Your answer</span>}
+              </button>
             );
           })}
-        </ol>
+        </div>
 
         {reviewMode && result?.explanation && (
           <aside className="ts-explanation">
-            <span className="ts-explanation__label">Explanation</span>
+            <span className="ts-explanation__label">Why</span>
             <p>{result.explanation}</p>
           </aside>
         )}
-
-        {/* Submit lives on every question while taking the quiz. The
-            partial-answer warning modal handles incomplete state, so
-            the button itself stays clickable. */}
-        {!reviewMode && (
-          <div className="ts-actions">
-            <button
-              type="button"
-              className="ts-btn-primary"
-              onClick={onSubmitClick}
-              disabled={isSubmittingAll}
-            >
-              {isSubmittingAll ? 'Submitting…' : 'Submit quiz →'}
-            </button>
-          </div>
-        )}
       </article>
 
-      {/* Footer — score footnote + retry (review mode only) */}
       {reviewMode && (
-        <div className="ts-footnote">
-          {canCompleteLesson ? (
-            <span>
-              <em>Great work — you cleared the 80% threshold.</em> You can complete this lesson.
-            </span>
-          ) : (
-            <span>
-              <em>You need 80% correct to complete this lesson.</em>{' '}
-              You scored <strong>{percentage}%</strong>.
-            </span>
-          )}
+        <div className={`ts-result${canCompleteLesson ? ' is-pass' : ''}`}>
+          <div className="ts-result__score">
+            <strong>{percentage}%</strong>
+            <span>{correctCount} of {tasks.length} correct</span>
+          </div>
+          <p className="ts-result__text">
+            {canCompleteLesson
+              ? 'You cleared the 80% bar. You can complete this lesson.'
+              : 'You need 80% to complete this lesson. Review the answers, then try again.'}
+          </p>
           <button
             type="button"
-            className="ts-link-btn"
+            className="tc-btn tc-btn--secondary tc-btn--sm"
             onClick={onRetryAll}
             disabled={isRetaking}
           >
-            <RefreshCw size={13} /> {isRetaking ? 'Resetting…' : 'Retry questions'}
+            <RefreshCw size={15} aria-hidden /> {isRetaking ? 'Resetting…' : 'Retry questions'}
           </button>
         </div>
       )}
@@ -346,25 +351,33 @@ const TaskSubmission: React.FC<TaskSubmissionProps> = ({
       <nav className="ts-nav" aria-label="Question navigation">
         <button
           type="button"
-          className="ts-nav__btn"
+          className="tc-btn tc-btn--ghost tc-btn--sm"
           onClick={goPrev}
           disabled={currentTaskIndex === 0}
         >
-          ← Previous
+          <ArrowLeft size={16} aria-hidden /> Back
         </button>
-        <span className="ts-nav__counter">
-          {reviewMode
-            ? `${currentTaskIndex + 1} / ${tasks.length}`
-            : `${answeredCount}/${tasks.length} answered`}
-        </span>
-        <button
-          type="button"
-          className="ts-nav__btn ts-nav__btn--right"
-          onClick={goNext}
-          disabled={currentTaskIndex === tasks.length - 1}
-        >
-          Next →
-        </button>
+        <div className="ts-nav__right">
+          {!isLast && (
+            <button
+              type="button"
+              className={`tc-btn tc-btn--sm ${reviewMode || showSubmit ? 'tc-btn--secondary' : picked ? 'tc-btn--primary' : 'tc-btn--ghost'}`}
+              onClick={goNext}
+            >
+              {reviewMode ? 'Next' : picked ? 'Next question' : 'Skip'} <ArrowRight size={16} aria-hidden />
+            </button>
+          )}
+          {showSubmit && (
+            <button
+              type="button"
+              className="tc-btn tc-btn--primary tc-btn--sm"
+              onClick={onSubmitClick}
+              disabled={isSubmittingAll}
+            >
+              {isSubmittingAll ? 'Submitting…' : 'Submit quiz'}
+            </button>
+          )}
+        </div>
       </nav>
 
       <Modal
