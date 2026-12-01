@@ -651,8 +651,11 @@ export interface OrgAnalyticsHistoryPoint {
 
 /** `GET /org/:orgId/analytics?range=` — broad, cross-domain org analytics. */
 export interface OrgAnalytics {
+  historyScope?: 'organization' | 'branch';
+  enrollmentTrends?: OrgDashboardEnrollmentTrend[];
   range: OrgAnalyticsRange | string;
   programs: {
+    satPractice?: { students: number; sessions: number; questionAttempts: number };
     byProgram: OrgAnalyticsProgramRow[];
     progressDistribution: OrgAnalyticsBucket[];
     /** Count of the org's students who are active Community members. */
@@ -677,6 +680,7 @@ export interface OrgAnalytics {
     booked: number;
     attended: number;
     upcoming: number;
+    attendanceMarked?: number;
     byMonth: OrgAnalyticsSessionMonth[];
   };
   events: {
