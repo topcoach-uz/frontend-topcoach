@@ -92,7 +92,7 @@ const RANGES: {
 
 /** "this month" / "the last N months" — for prose about the monthly series. */
 function monthsLabel(months: number): string {
-  return months <= 1 ? 'this month' : `the last ${months} months`;
+  return months <= 1 ? 'the last 30 days' : `the last ${months} months`;
 }
 
 /* ── Section tabs ────────────────────────────────────────────────────────────
@@ -427,14 +427,11 @@ export default function CounselorConsoleAnalyticsPage() {
     [dashboard?.enrollmentTrends],
   );
 
-  /* The selected window, applied. Because the series is a fixed 12 points
-     ending at the current month, taking the last N months IS the window — no
-     interpolation, no invented buckets, and at 12 months it is the whole
-     series. Sub-month precision is not available and is not faked: a 30-day
-     window shows the current month, which is the finest this data supports. */
+  /* Analytics supplies exact rolling-window joins, including partial months.
+     The calendar-month fallback supports an older backend during deployment. */
   const joinsInWindow = useMemo(
-    () => enrollmentTrends.slice(-rangeMonths),
-    [enrollmentTrends, rangeMonths],
+    () => data?.enrollmentTrends ?? enrollmentTrends.slice(-rangeMonths),
+    [data?.enrollmentTrends, enrollmentTrends, rangeMonths],
   );
 
   const programData = useMemo(
@@ -1089,7 +1086,7 @@ export default function CounselorConsoleAnalyticsPage() {
       eyebrow="Insights"
       orgName={org?.name}
       title="Analytics"
-      lead="How your organization is using TopCoach: sessions booked, program progress, AI activity and coins earned. Change the window to compare a recent stretch against a longer trend."
+      lead="Usage by students currently in your school. Historical totals can include usage before they joined."
       actionsAlign="top"
       actions={
         <div
@@ -1191,16 +1188,9 @@ export default function CounselorConsoleAnalyticsPage() {
   const hasRecency = recencyCohorts.length >= 2 && recencyTotal > 0;
   const recencyRamp = ccRampFor(recencyCohorts.length);
 
-  /* ── Sessions: what the three server numbers actually mean ──
-     Verified against buildSessions() in org-analytics.service.ts:
-       booked   = every session dated on or after the window start, INCLUDING
-                  ones still in the future and NOT excluding cancelled ones
-       attended = past, not cancelled, inside the window
-       upcoming = dated on or after now, so a strict SUBSET of booked
-     So attended/booked divides a past-only numerator by a denominator that
-     still contains everything scheduled. That rate falls whenever an org books
-     MORE future work, which is exactly backwards. The honest denominator is the
-     sessions that have already had their chance to happen. */
+  /* Session volume includes past in-window dates and uncancelled future
+     sessions. Attendance uses explicit records, with unmarked sessions excluded
+     from its rate. The status band describes unconfirmed sessions honestly. */
   const sessionsBooked = data.sessions.booked ?? 0;
   const sessionsUpcoming = Math.min(
     Math.max(data.sessions.upcoming ?? 0, 0),
@@ -1216,7 +1206,8 @@ export default function CounselorConsoleAnalyticsPage() {
   );
   /* Past sessions that were cancelled or simply did not happen. */
   const sessionsMissed = Math.max(0, sessionsConcluded - sessionsAttended);
-  const hasSessionData = sessionsBooked > 0 || sessionsByMonth.length > 0;
+  const hasSessionData = sessionsBooked > 0 || sessionsByMonth.some((point) => point.count > 0);
+  const sessionsMarked = data.sessions.attendanceMarked ?? sessionsConcluded;
 
   const coinsEarned = data.coins.totalEarned ?? 0;
   const coinsRedeemed = data.coins.totalRedeemed ?? 0;
@@ -1246,7 +1237,7 @@ export default function CounselorConsoleAnalyticsPage() {
      rather than "no joins ever" — the difference the reader acts on. */
   const hasJoins = joinsInWindow.some((t) => t.count > 0);
   const hasJoinsEver = enrollmentTrends.some((t) => t.count > 0);
-  const windowLabel = monthsLabel(rangeMonths);
+  const windowLabel = range === '30d' ? 'the last 30 days' : range === '90d' ? 'the last 90 days' : 'the last 12 months';
 
   return (
     <div className="cc-analytics" aria-busy={isFetching}>
@@ -1342,12 +1333,12 @@ export default function CounselorConsoleAnalyticsPage() {
               title="Students joined by month"
               sub={
                 rangeMonths <= 1
-                  ? 'New students who joined this month'
+                  ? 'New students who joined in the last 30 days'
                   : `New students per month over ${windowLabel}`
               }
               hasData={hasJoins}
               emptyIcon={<UserPlus size={20} />}
-              emptyTitle={`No joins ${rangeMonths <= 1 ? 'this month' : `in ${windowLabel}`}`}
+              emptyTitle="No students joined in this window"
               emptyText={
                 totalStudents === 0
                   ? 'Joins appear here by month once students accept an invitation.'
@@ -1416,7 +1407,9 @@ export default function CounselorConsoleAnalyticsPage() {
           ) : (
             <p className="cc-analytics-note">
               <Info size={13} />
-              Daily trends appear once two nightly snapshots exist.
+              {data.historyScope === 'branch'
+                ? 'Historical trends are not available for branch-filtered data.'
+                : 'Daily trends appear once two nightly snapshots exist.'}
             </p>
           )}
         </section>
@@ -1445,13 +1438,13 @@ export default function CounselorConsoleAnalyticsPage() {
                   <CcRateMeter
                     eyebrow="Attendance rate"
                     part={sessionsAttended}
-                    whole={sessionsConcluded}
+                    whole={sessionsMarked}
                     /* Written short deliberately: this is the longest of the
                        three meter captions, and the meter sets the height of
                        the whole row it sits in. Both facts survive the cut —
                        the ratio, and that upcoming sessions are excluded. */
-                    caption={`${num(sessionsAttended)} of ${num(sessionsConcluded)} sessions already held were attended. Upcoming sessions are not counted.`}
-                    emptyCaption="No session has been held yet in this window, so there is no rate."
+                    caption={`${num(sessionsAttended)} of ${num(sessionsMarked)} sessions with recorded attendance were attended. Unmarked and upcoming sessions are excluded.`}
+                    emptyCaption="No recorded attendance in this window yet."
                   />
                 </section>
                 <section className="cc-analytics-card">
@@ -1476,7 +1469,7 @@ export default function CounselorConsoleAnalyticsPage() {
                         color: 'var(--cc-success)',
                       },
                       {
-                        label: 'Cancelled or missed',
+                        label: 'Not confirmed as attended',
                         value: sessionsMissed,
                         color: 'var(--cc-warning)',
                       },
@@ -1490,9 +1483,8 @@ export default function CounselorConsoleAnalyticsPage() {
                   <div className="cc-analytics-card-foot">
                     <p className="cc-analytics-caption">
                       <Info size={13} />
-                      Booked counts every session dated inside this window,
-                      including ones still ahead. Attended counts past sessions
-                      that were not cancelled.
+                      Counts past sessions in this window and uncancelled upcoming sessions.
+                      Attended requires an explicit attendance record.
                     </p>
                   </div>
                 </section>
@@ -1501,7 +1493,7 @@ export default function CounselorConsoleAnalyticsPage() {
                 <ChartCard
                   title="Sessions booked by month"
                   sub="Booking volume over time"
-                  hasData={sessionsByMonth.length > 0}
+                  hasData={sessionsByMonth.some((point) => point.count > 0)}
                   emptyIcon={<CalendarDays size={20} />}
                   emptyTitle="No monthly breakdown yet"
                   emptyText="Monthly volume appears here as sessions are booked."
@@ -1551,7 +1543,14 @@ export default function CounselorConsoleAnalyticsPage() {
               icon={<Users size={15} />}
               label="Community members"
               value={num(communityMembers)}
-              meta="active Community subscriptions"
+              meta="students with Community access"
+            />
+            <CcStat
+              tone="info"
+              icon={<GraduationCap size={15} />}
+              label="SAT practice students"
+              value={num(data.programs.satPractice?.students ?? 0)}
+              meta={`${num(data.programs.satPractice?.sessions ?? 0)} sessions · ${num(data.programs.satPractice?.questionAttempts ?? 0)} question attempts to date`}
             />
           </div>
           {programsAllZero ? (
