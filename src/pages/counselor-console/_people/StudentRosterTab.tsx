@@ -29,6 +29,7 @@ import {
   UserMinus,
   Users,
   MapPin,
+  Search,
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -63,7 +64,6 @@ dayjs.extend(relativeTime);
 import { useCounselorConsole } from '../CounselorConsoleContext';
 import { activeBranches } from './branchHelpers';
 
-import SearchButton from 'src/components/common/searchButton';
 const PAGE_SIZE = 20;
 /**
  * Largest `limit` the roster endpoint accepts — `GetOrgRosterQueryDto` declares
@@ -688,7 +688,7 @@ export function StudentRosterTab({
         <Input
           className="cc-roster-search"
           allowClear
-          suffix={<SearchButton size={24} />}
+          prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
           placeholder="Search by name or email"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}

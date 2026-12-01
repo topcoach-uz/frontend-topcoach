@@ -4,7 +4,7 @@ import { EmptyState } from "src/components/student-hub/ui/EmptyState";
 import { useFillViewport } from "src/hooks/useFillViewport";
 import { Button, Form, Input, Modal, Popconfirm, Select, Upload, message } from "antd";
 import type { UploadFile } from "antd";
-import { Download, FileText, Info, Plus, Trash2, UploadCloud } from "lucide-react";
+import { Download, FileText, Info, Plus, Trash2, UploadCloud, Search } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   DocumentType,
@@ -25,7 +25,6 @@ import {
 import { NextStepCard } from "./NextStepCard";
 import { useApplicantOverview } from "./ApplicantOverviewContext";
 
-import SearchButton from 'src/components/common/searchButton';
 import { useSegmentThumb, SegmentThumb } from 'src/components/student-hub/ui/SegmentThumb';
 const documentLabels: Record<string, string> = {
   transcript: "Transcript",
@@ -218,15 +217,15 @@ export default function ApplicantDocumentsPage() {
       <NextStepCard current="documents" />
       {/* Search and the file filter share one row; the list below grows into the space. */}
       <div className="tc-doc-toolbar">
-      <form role="search" className="applicant-glass-search applicant-document-search-bar" onSubmit={(event) => event.preventDefault()}>
+      <form role="search" className="applicant-document-search-bar" onSubmit={(event) => event.preventDefault()}>
         <Input
           aria-label="Search documents"
           placeholder="Search documents"
+          prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           allowClear
         />
-        <SearchButton type="submit" size={36} className="applicant-glass-search__btn" />
       </form>
       <div ref={tabsThumb.ref} data-lens={tabsThumb.lens} className="applicant-tabs" role="tablist" aria-label="Document filters">
         <SegmentThumb style={tabsThumb.style} />

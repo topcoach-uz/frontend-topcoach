@@ -22,3 +22,49 @@
     padding: 0 !important;
   }
 }
+
+// ── Plain search field ───────────────────────────────────────────────────
+// The platform's one search style (the Applications search): a calm field
+// with a muted magnifier on the left — no action button. Any antd Input whose
+// prefix is the search icon (`className="tc-search-icon"`) picks it up, or add
+// `tc-search` to the Input. Enter still submits inside a <form role="search">.
+:root .ant-input-affix-wrapper:is(.tc-search, :has(> .ant-input-prefix .tc-search-icon)) {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 12px 0 14px;
+  border: 1px solid var(--tc-line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: none;
+  font-size: var(--tc-text-body-sm);
+  transition:
+    border-color var(--tc-dur-1) var(--tc-ease-fade),
+    box-shadow var(--tc-dur-1) var(--tc-ease-fade);
+
+  > .ant-input-prefix {
+    margin-inline-end: 10px;
+    color: var(--tc-muted);
+  }
+  > input.ant-input {
+    color: var(--tc-ink);
+    font-size: inherit;
+
+    &::placeholder {
+      color: #76716b;
+      opacity: 1;
+    }
+  }
+  &:hover {
+    border-color: var(--tc-line-strong);
+  }
+  &:focus-within,
+  &.ant-input-affix-wrapper-focused {
+    border-color: var(--tc-brand);
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 0 0 3px rgba(139, 0, 0, 0.1);
+  }
+  // Native search inputs draw their own ×; antd's allowClear already does.
+  input[type='search']::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+  }
+}

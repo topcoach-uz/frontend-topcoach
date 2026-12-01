@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Search } from 'lucide-react';
 import { Alert, Card, Empty, Input, Table, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 
@@ -10,7 +11,6 @@ import {
 } from 'src/app/services/adminConsoleApi';
 import { AcPill } from '../components/AcPill';
 
-import SearchButton from 'src/components/common/searchButton';
 function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   try {
@@ -148,7 +148,7 @@ export default function ContactLeadsPage() {
               'admin.contactLeads.searchPlaceholder',
               'Search by name, email, or phone',
             )}
-            suffix={<SearchButton size={30} />}
+            prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);

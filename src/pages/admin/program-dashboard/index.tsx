@@ -17,8 +17,7 @@ import {
   Statistic,
   Progress,
 } from 'antd';
-import { CheckCircle2, User, Mail, Phone } from 'lucide-react';
-import SearchButton from 'src/components/common/searchButton';
+import { CheckCircle2, User, Mail, Phone, Search } from 'lucide-react';
 import {
   LineChart,
   Line,
@@ -776,7 +775,7 @@ const ProgramDashboard: React.FC = () => {
                     <Input
                       placeholder="Search by user name or email"
                       allowClear
-                      suffix={<SearchButton size={30} onClick={() => void fetchData()} />}
+                      prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
                       size="large"
                       value={searchText}
                       onChange={(e) => setSearchText(e.target.value)}

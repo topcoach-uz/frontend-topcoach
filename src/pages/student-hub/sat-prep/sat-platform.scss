@@ -1593,24 +1593,13 @@
   color: #6e6a66;
 }
 
-/* Collection search: red round search button inside the field's right end. */
-.sat-catalog__search {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
+/* Collection search: the shared plain search field, sized for the tab row. */
+.sat-catalog__search.ant-input-affix-wrapper {
   align-self: center;
-
-  input {
-    margin: 0 !important;
-    padding-right: 34px !important;
-  }
-  .tc-search-btn {
-    position: absolute;
-    right: 4px;
-  }
+  width: 260px;
 }
 @media (max-width: 900px) {
-  .sat-catalog__search {
+  .sat-catalog__search.ant-input-affix-wrapper {
     width: 100%;
   }
 }

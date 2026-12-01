@@ -12,6 +12,7 @@ import {
   Table,
   Typography,
 } from 'antd';
+import { Search } from 'lucide-react';
 import type { ColumnsType } from 'antd/es/table';
 import { useMemo, useState } from 'react';
 
@@ -23,7 +24,6 @@ import {
 import { AcPill, type AcPillVariant } from '../components/AcPill';
 import { cleanUserName, formatUZS } from '../utils';
 
-import SearchButton from 'src/components/common/searchButton';
 const { Paragraph } = Typography;
 const { RangePicker } = DatePicker;
 
@@ -243,7 +243,7 @@ export default function AdminConsolePaymentsPage() {
             allowClear
             size="large"
             placeholder="Search name, email, transaction ID"
-            suffix={<SearchButton size={30} />}
+            prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="ac-directory-search"

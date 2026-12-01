@@ -27,6 +27,7 @@ import {
   Brain,
   Flag,
   Mail,
+  Search,
 } from 'lucide-react';
 import { useAdminConsole } from './AdminConsoleContext';
 import './admin-console-tokens.scss';
@@ -39,7 +40,6 @@ import './admin-console-integrated-management.scss';
 import { getAdminConsoleAntdTheme } from './adminConsoleThemeConfig';
 import { initialsFromName } from './utils';
 
-import SearchButton from 'src/components/common/searchButton';
 const { Header, Content } = Layout;
 const { Text } = Typography;
 
@@ -352,7 +352,7 @@ export default function AdminConsoleLayout() {
               <Input
                 allowClear
                 size="large"
-                suffix={<SearchButton size={30} />}
+                prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
                 placeholder="Search users by name, email, username…"
                 value={globalSearch}
                 onChange={(e) => setGlobalSearch(e.target.value)}

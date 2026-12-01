@@ -22,6 +22,7 @@ import {
   Send,
   Trash2,
   Upload as UploadIcon,
+  Search,
 } from "lucide-react";
 import {
   useGetMenteeTasksQuery,
@@ -39,7 +40,6 @@ import {
   todayInTashkent,
 } from "src/lib/taskDeadline";
 
-import SearchButton from "src/components/common/searchButton";
 type FileLink = { fileName: string; url: string };
 /** A file in the submission: an already-uploaded link, or a new local file. */
 export type SubmissionFile = FileLink | UploadFile;
@@ -407,7 +407,7 @@ export function AssignedTaskList({
           className="task-toolbar__search"
           aria-label="Search assigned tasks"
           placeholder="Search tasks or mentors"
-          suffix={<SearchButton size={24} />}
+          prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           allowClear

@@ -14,8 +14,7 @@ import {
   Tooltip,
   Typography,
 } from 'antd';
-import { Settings2 } from 'lucide-react';
-import SearchButton from 'src/components/common/searchButton';
+import { Settings2, Search } from 'lucide-react';
 import { useTypedSelector } from 'src/app/store';
 import { useNavigate } from 'react-router-dom';
 import { api } from 'src/app/api';
@@ -534,7 +533,7 @@ const ProgramDashboard: React.FC<ProgramDashboardProps> = ({
                     <Input
                       placeholder="Search by user name or email"
                       allowClear
-                      suffix={<SearchButton size={30} onClick={() => setDebouncedSearchText(searchText.trim())} />}
+                      prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
                       size="large"
                       value={searchText}
                       onChange={(e) => setSearchText(e.target.value)}
