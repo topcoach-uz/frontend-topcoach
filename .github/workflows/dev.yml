@@ -109,6 +109,7 @@ jobs:
           ssh-private-key: ${{ secrets.DEV_SSH_PRIVATE_KEY }}
 
       - name: Upload to dev server
+        if: github.event_name == 'push' || github.head_ref != 'dev'
         run: |
           DEST=${{ secrets.DEV_SSH_USER }}@${{ secrets.DEV_SERVER_IP }}
           SLUG=${{ needs.slug.outputs.slug }}
@@ -116,11 +117,12 @@ jobs:
           rsync -az --delete -e "ssh -o StrictHostKeyChecking=no" dist/ $DEST:/srv/previews/frontend/$SLUG/
 
       - name: Record preview URL
+        if: github.event_name == 'push' || github.head_ref != 'dev'
         run: echo "Preview deployed to ${{ needs.slug.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Comment preview URL on PR
         continue-on-error: true
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && github.head_ref != 'dev'
         uses: marocchino/sticky-pull-request-comment@v2
         with:
           header: preview
