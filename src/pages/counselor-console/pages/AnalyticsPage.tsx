@@ -1461,7 +1461,7 @@ export default function CounselorConsoleAnalyticsPage() {
                   </div>
                   <CcSplitBand
                     total={sessionsBooked}
-                    totalCaption="sessions booked in this window"
+                    totalCaption="sessions in this view"
                     segments={[
                       {
                         label: 'Attended',
@@ -1491,8 +1491,8 @@ export default function CounselorConsoleAnalyticsPage() {
               </div>
               <div className="cc-analytics-grid">
                 <ChartCard
-                  title="Sessions booked by month"
-                  sub="Booking volume over time"
+                  title="Sessions scheduled by month"
+                  sub="Past dates in this window and upcoming sessions"
                   hasData={sessionsByMonth.some((point) => point.count > 0)}
                   emptyIcon={<CalendarDays size={20} />}
                   emptyTitle="No monthly breakdown yet"
