@@ -3306,6 +3306,23 @@ form.applicant-glass-search {
 .applicant-shell form.applicant-document-search-bar {
   width: 100%;
 }
+// Documents search: the plain search field (tc-search) in a form that is a
+// 44px flex row, the same height as the file filter beside it. As a block the
+// form added a line-box gap under the inline-flex field and sat lower.
+.applicant-shell .tc-doc-toolbar > form.applicant-document-search-bar {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+
+  > .ant-input-affix-wrapper {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+  }
+}
 // The whole documents area takes a dropped file. While a file is dragged over
 // it, a blush glass sheet with a dashed rim says what will happen.
 .applicant-dropzone {

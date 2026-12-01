@@ -41,9 +41,10 @@ import {
   Calendar,
   CalendarClock,
   ArrowUpRight,
+  Search,
 } from 'lucide-react';
 import dayjs from 'dayjs';
-import { message } from 'antd';
+import { Input, message } from 'antd';
 import CommunityReportDialog from '../../community/CommunityReportDialog';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCommunityAccessGate } from 'src/lib/communityAccess';
@@ -85,7 +86,6 @@ import { ApplicantPage } from '../applicant/ApplicantPage';
 import './CommunityFeedEditorialView.scss';
 import './communityFeedStudent.scss';
 
-import SearchButton from 'src/components/common/searchButton';
 import { useSegmentThumb, SegmentThumb } from 'src/components/student-hub/ui/SegmentThumb';
 /**
  * Avatar / media URLs from the backend can be relative (`/uploads/...`)
@@ -902,27 +902,17 @@ const CommunityFeedEditorialView: React.FC<Props> = ({
               the Saved view is already filtered by bookmark. */}
           {viewMode === 'feed' && (
             <div className="cf__filter-row">
-              <div className="cf__search-wrap" data-search-root>
-                <input
+              <div className="cf__search-wrap">
+                <Input
                   type="search"
-                  className="cf__search-input"
+                  prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
                   placeholder="Search posts…"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   maxLength={80}
+                  allowClear
                   aria-label="Search community posts"
                 />
-                {searchInput && (
-                  <button
-                    type="button"
-                    className="cf__search-clear"
-                    onClick={() => setSearchInput('')}
-                    aria-label="Clear search"
-                  >
-                    <X size={12} />
-                  </button>
-                )}
-                <SearchButton size={34} className="cf__search-btn" />
               </div>
               {activeHashtag && (
                 <button

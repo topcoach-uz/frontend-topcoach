@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Search } from 'lucide-react';
 import {
   Alert,
   Button,
@@ -31,7 +32,6 @@ import { McPill } from "../components/McPill";
 import { useMentorBookings, useMentorMentees } from "../sessionSources";
 import { avatarStyleForId, formatDateTime, initialsFromName } from "../utils";
 
-import SearchButton from "src/components/common/searchButton";
 const { Text } = Typography;
 
 /** Row model unifying Full Support roster students and 1:1 platform mentees. */
@@ -350,7 +350,7 @@ export default function MentorConsoleStudentsPage() {
             <Input
               size="large"
               allowClear
-              suffix={<SearchButton size={30} />}
+              prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
               placeholder="Search by name"
               value={q}
               onChange={(e) => setQ(e.target.value)}

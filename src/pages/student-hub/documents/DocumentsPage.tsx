@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Search } from 'lucide-react';
 import { Card, Button, List, Upload, message, Row, Col, Tag, Space, Tabs, Input, Modal, Select, Empty, Spin } from 'antd';
 import { useTranslation } from 'react-i18next';
 import i18n from '../../../lib/i18n';
@@ -16,7 +17,6 @@ import { baseUrl } from '../../../app/services/api/const';
 import { StudentDocument } from '../../../app/services/student-hub/types';
 import './DocumentsPage.scss';
 
-import SearchButton from 'src/components/common/searchButton';
 const { Dragger } = Upload;
 const { Option } = Select;
 
@@ -297,7 +297,7 @@ const DocumentsPage: React.FC<DocumentsPageProps> = ({ hideStats = false, docume
             placeholder={t('studentHub.documents.searchDocuments')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            suffix={<SearchButton size={24} />}
+            prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
             allowClear
           />
           {!isReadOnly && (

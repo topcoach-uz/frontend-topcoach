@@ -6,8 +6,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { message } from "antd";
 import {
+  ArrowRight,
   Check,
   CheckCircle2,
+  Clock3,
   Download,
   ExternalLink,
   FileText,
@@ -176,8 +178,11 @@ const MaterialsColumn: React.FC<MaterialsColumnProps> = ({
     l.attachments.map((a) => ({ ...a, lessonTitle: l.title })),
   );
 
-  // Player on the left, lesson list and resources beside it (when there are any).
-  const hasAside = lessons.length > 1 || allAttachments.length > 0;
+  // One lesson: the side column becomes the lesson's own panel (title, status,
+  // action, resources, what's next) so it fills the height beside the player
+  // instead of holding a lone resource. Several lessons: list + resources.
+  const isSingle = lessons.length === 1;
+  const hasAside = isSingle || allAttachments.length > 0;
 
   const isLive = Boolean(activeVideo.vdocipherVideoId && vdoOtp && !weekLocked);
   const stateText = vdoLoading
@@ -189,6 +194,71 @@ const MaterialsColumn: React.FC<MaterialsColumnProps> = ({
         : activeState && activeState.progressPercent > 0
           ? `${activeState.progressPercent}% watched`
           : "Not watched yet";
+  const statePill = activeState?.completed
+    ? "graded"
+    : weekLocked || (vdoError && activeVideo.vdocipherVideoId)
+      ? "locked"
+      : "in-progress";
+
+  const markButton = !activeState?.completed && !weekLocked && (
+    <button
+      type="button"
+      className="rp-btn rp-btn--secondary rp-btn--sm"
+      onClick={handleMarkWatched}
+      disabled={isLoading}
+    >
+      <CheckCircle2 size={15} aria-hidden />
+      {isLoading ? "Saving…" : "Mark as watched"}
+    </button>
+  );
+
+  const resources = allAttachments.length > 0 && (
+    <div className="rp-subsection">
+      <h3 className="rp-subhead">Resources</h3>
+      <ul className="rp-resources">
+        {allAttachments.map((a) => (
+          <li key={a.id}>
+            <a
+              className="rp-resource"
+              href={a.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <span className="rp-resource__icon" aria-hidden>
+                {a.kind === "link" ? (
+                  <Link2 size={15} />
+                ) : (
+                  <FileText size={15} />
+                )}
+              </span>
+              <span className="rp-resource__text">
+                <strong>{a.title || a.url}</strong>
+                <small>
+                  {a.kind === "link"
+                    ? new URL(
+                        a.url,
+                        window.location.origin,
+                      ).hostname.replace(/^www\./, "")
+                    : `${(a.fileName?.split(".").pop() ?? "file").toUpperCase()}${
+                        a.fileSizeBytes
+                          ? ` · ${fmtBytes(a.fileSizeBytes)}`
+                          : ""
+                      }`}
+                </small>
+              </span>
+              <span className="rp-resource__go" aria-hidden>
+                {a.kind === "link" ? (
+                  <ExternalLink size={15} />
+                ) : (
+                  <Download size={15} />
+                )}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 
   return (
     <RpPanel
@@ -202,7 +272,9 @@ const MaterialsColumn: React.FC<MaterialsColumnProps> = ({
         </span>
       }
     >
-      <div className={`rp-lessons-layout${hasAside ? " has-aside" : ""}`}>
+      <div
+        className={`rp-lessons-layout${hasAside ? " has-aside" : ""}${isSingle ? " is-single" : ""}`}
+      >
         <div className="rp-player">
           {isLive && vdoOtp ? (
             <div className="rp-player__frame">
@@ -244,28 +316,70 @@ const MaterialsColumn: React.FC<MaterialsColumnProps> = ({
             </div>
           )}
 
-          <div className="rp-player__meta">
-            <div className="rp-player__titles">
-              <strong>{activeVideo.title}</strong>
-              <small>
-                {fmtDuration(activeVideo.durationSeconds)} · {stateText}
-              </small>
+          {!isSingle && (
+            <div className="rp-player__meta">
+              <div className="rp-player__titles">
+                <strong>{activeVideo.title}</strong>
+                <small>
+                  {fmtDuration(activeVideo.durationSeconds)} · {stateText}
+                </small>
+              </div>
+              {markButton}
             </div>
-            {!activeState?.completed && !weekLocked && (
-              <button
-                type="button"
-                className="rp-btn rp-btn--secondary rp-btn--sm"
-                onClick={handleMarkWatched}
-                disabled={isLoading}
-              >
-                <CheckCircle2 size={15} aria-hidden />
-                {isLoading ? "Saving…" : "Mark as watched"}
-              </button>
-            )}
-          </div>
+          )}
         </div>
 
-        {hasAside && (
+        {isSingle && (
+          <div className="rp-lessons-aside rp-lesson-card">
+            <div className="rp-lesson-card__head">
+              <h3 className="rp-lesson-card__title">{activeVideo.title}</h3>
+              {activeVideo.description && (
+                <p className="rp-lesson-card__desc">{activeVideo.description}</p>
+              )}
+              <div className="rp-lesson-card__facts">
+                <span className="rp-lesson-card__fact">
+                  <Clock3 size={14} aria-hidden />
+                  {fmtDuration(activeVideo.durationSeconds)}
+                </span>
+                <span className={`rp-pill rp-pill--${statePill}`}>
+                  {activeState?.completed && <Check size={12} strokeWidth={3} aria-hidden />}
+                  {stateText}
+                </span>
+              </div>
+              {!activeState?.completed &&
+                activeState &&
+                activeState.progressPercent > 0 && (
+                  <div
+                    className="rp-meter__bar rp-lesson-card__progress"
+                    role="progressbar"
+                    aria-valuenow={activeState.progressPercent}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label="Watch progress"
+                  >
+                    <span style={{ width: `${activeState.progressPercent}%` }} />
+                  </div>
+                )}
+              {markButton}
+            </div>
+
+            {resources}
+
+            {!weekLocked && (
+              <p className="rp-lesson-card__next">
+                <ArrowRight size={15} aria-hidden />
+                <span>
+                  <strong>Up next · Knowledge check</strong>
+                  {activeState?.completed
+                    ? "Unlocked. You'll need 100% to open the assignment."
+                    : "Unlocks once you've watched this lesson."}
+                </span>
+              </p>
+            )}
+          </div>
+        )}
+
+        {hasAside && !isSingle && (
           <div className="rp-lessons-aside">
             {lessons.length > 1 && (
               <div className="rp-subsection">
@@ -304,53 +418,7 @@ const MaterialsColumn: React.FC<MaterialsColumnProps> = ({
               </div>
             )}
 
-            {allAttachments.length > 0 && (
-              <div className="rp-subsection">
-                <h3 className="rp-subhead">Resources</h3>
-                <ul className="rp-resources">
-                  {allAttachments.map((a) => (
-                    <li key={a.id}>
-                      <a
-                        className="rp-resource"
-                        href={a.url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <span className="rp-resource__icon" aria-hidden>
-                          {a.kind === "link" ? (
-                            <Link2 size={15} />
-                          ) : (
-                            <FileText size={15} />
-                          )}
-                        </span>
-                        <span className="rp-resource__text">
-                          <strong>{a.title || a.url}</strong>
-                          <small>
-                            {a.kind === "link"
-                              ? new URL(
-                                  a.url,
-                                  window.location.origin,
-                                ).hostname.replace(/^www\./, "")
-                              : `${(a.fileName?.split(".").pop() ?? "file").toUpperCase()}${
-                                  a.fileSizeBytes
-                                    ? ` · ${fmtBytes(a.fileSizeBytes)}`
-                                    : ""
-                                }`}
-                          </small>
-                        </span>
-                        <span className="rp-resource__go" aria-hidden>
-                          {a.kind === "link" ? (
-                            <ExternalLink size={15} />
-                          ) : (
-                            <Download size={15} />
-                          )}
-                        </span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            {resources}
           </div>
         )}
       </div>

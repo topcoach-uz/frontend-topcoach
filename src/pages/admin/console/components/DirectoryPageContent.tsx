@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Search } from 'lucide-react';
 import {
   Alert,
   Button,
@@ -25,7 +26,6 @@ import {
 } from 'src/app/services/adminConsoleApi';
 import { avatarStyleForId, initialsFromName } from '../utils';
 
-import SearchButton from 'src/components/common/searchButton';
 const { Text } = Typography;
 
 export type DirectoryVariant = 'mentees' | 'mentors' | 'counselors' | 'admins';
@@ -349,7 +349,7 @@ export default function DirectoryPageContent({ variant }: { variant: DirectoryVa
             allowClear
             size="large"
             placeholder="Search name, email"
-            suffix={<SearchButton size={30} />}
+            prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             className="ac-directory-search"

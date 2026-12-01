@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Input, Skeleton } from 'antd';
-import { X } from 'lucide-react';
+import { X, Search } from 'lucide-react';
 import { useTypedSelector } from 'src/app/store';
 import MainTitleDescription from 'src/components/mainTitleDesc';
 import { getLatestCreatedImg } from 'src/utils';
@@ -12,7 +12,6 @@ import { MentorExperienceLevel, MentorsResponseDto } from 'src/app/api/Api';
 import { useGetGiveawaySessionsQuery } from 'src/app/services/sessions';
 import { useGetMentorsQuery } from 'src/app/services/mentors';
 
-import SearchButton from 'src/components/common/searchButton';
 const RATING_OPTIONS = [
   { value: 'all', threshold: 0 },
   { value: '4', threshold: 4 },
@@ -232,7 +231,7 @@ export default function MentorsPage() {
             <div className={styles.filterField}>
               <Input
                 allowClear
-                suffix={<SearchButton size={24} />}
+                prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
                 placeholder={t('mentors.filters.searchPlaceholder', 'Search by name')}
                 value={nameQuery}
                 onChange={(e) => setNameQuery(e.target.value)}
