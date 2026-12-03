@@ -2085,3 +2085,160 @@
     text-align: center;
   }
 }
+
+/* ── Learning progress polish (2026-12-03) ──────────────────────────
+   Same resume strip + program cards. Labels stay on one line, every card
+   has the same rows so bars and buttons line up, and the card buttons are
+   tinted so the resume strip keeps the one solid red action. */
+.applicant-progress-page {
+  .myprog__resume {
+    gap: 16px;
+    padding: 16px 18px;
+    margin-bottom: 28px;
+    background: #fff;
+    border-color: #ece6df;
+    box-shadow: 0 1px 2px rgba(48, 47, 45, 0.04), 0 8px 24px -18px rgba(139, 0, 0, 0.28);
+  }
+  .myprog__resume-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    color: #8b0000;
+    background: #f8ecec;
+
+    svg { width: 20px; height: 20px; }
+  }
+  .myprog__resume-text {
+    flex: 1;
+    min-width: 0;
+
+    .myprog__card-eyebrow { margin-bottom: 4px; }
+  }
+  .myprog__resume-title {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: #302f2d;
+  }
+  .myprog__resume-meta {
+    margin-top: 2px;
+    font-size: 0.8125rem;
+    color: #606976;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .myprog__tracks-grid { gap: 20px; }
+
+  .myprog__track {
+    gap: 14px;
+    padding: 20px;
+    background: #fbfaf8;
+    border-color: #ece6df;
+    border-radius: 14px;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+
+    &:hover {
+      border-color: #e0d6cc;
+      box-shadow: 0 10px 28px -22px rgba(48, 47, 45, 0.45);
+    }
+  }
+  .myprog__track-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .myprog__track-head { flex-wrap: nowrap; align-items: flex-start; }
+  .myprog__track-icon { margin-top: -2px; }
+  .myprog__track-name {
+    font-size: 1.0625rem;
+    line-height: 1.3;
+    padding-top: 6px;
+  }
+  .myprog__track-pill { margin-top: 6px; flex-shrink: 0; }
+  .myprog__track-pill {
+    padding: 3px 10px;
+    font-size: 0.6875rem;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    font-weight: 600;
+  }
+
+  .myprog__track-stats {
+    padding: 12px 0;
+    border-color: #ece6df;
+  }
+  .myprog__track-stat {
+    padding: 2px 14px;
+    border-color: #ece6df;
+
+    &:first-child { padding-left: 0; }
+  }
+  .myprog__track-stat-num {
+    font-size: 1.5rem;
+    line-height: 1.1;
+
+    &.is-empty { color: #b9b2aa; }
+  }
+  .myprog__track-stat-label {
+    margin-top: 4px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .myprog__track-left {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: #606976;
+  }
+  .myprog__track-bar {
+    height: 6px;
+    background: #ece6df;
+  }
+  .myprog__tracks-grid:not(.myprog__tracks-grid--single) .myprog__track-bar { margin-top: -6px; }
+  .myprog__track-bar-fill {
+    min-width: 6px;
+    background: #8b0000;
+  }
+  .myprog__track-bar-fill[style*='width: 0%'] { min-width: 0; }
+
+  .myprog__btn.myprog__track-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 4px;
+    color: #8b0000;
+    background: #f8ecec;
+    border: 1px solid transparent;
+    font-weight: 600;
+    transition: background-color 140ms ease, color 140ms ease, transform 100ms ease-out;
+
+    &:hover { background: #8b0000; color: #fff; }
+    &:active { transform: scale(0.98); }
+    &:focus-visible { outline: 2px solid #8b0000; outline-offset: 2px; }
+  }
+}
+
+@media (max-width: 640px) {
+  .applicant-progress-page {
+    .myprog__resume { flex-wrap: wrap; padding: 16px; }
+    .myprog__resume-text { flex-basis: calc(100% - 60px); }
+    .myprog__resume > .myprog__btn { width: 100%; justify-content: center; }
+    .myprog__track-stat-label { white-space: normal; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .applicant-progress-page .myprog__btn.myprog__track-cta:active { transform: none; }
+}
+@media (prefers-contrast: more) {
+  .applicant-progress-page .myprog__btn.myprog__track-cta { border-color: #8b0000; }
+}

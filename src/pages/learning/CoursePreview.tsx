@@ -6,6 +6,7 @@ import type { CoursePreviewLesson } from 'src/app/services/courses';
 import { ApplicantPage } from 'src/pages/student-hub/applicant/ApplicantPage';
 import { useTranslation } from 'react-i18next';
 import { ADMISSIONS_YOUTUBE_PREVIEW_SPECS } from 'src/constants/admissionsPreviewVideos';
+import SatLessonPreview from './lesson-preview/SatLessonPreview';
 
 function youtubeEmbed(url: string) {
   try {
@@ -16,6 +17,11 @@ function youtubeEmbed(url: string) {
 }
 
 export default function CoursePreview({ course = 'admissions' }: { course?: 'admissions' | 'sat' }) {
+  // SAT has its own lesson preview page, laid out like the Admissions one.
+  return course === 'sat' ? <SatLessonPreview /> : <CourseOutlinePreview course={course} />;
+}
+
+function CourseOutlinePreview({ course }: { course: 'admissions' | 'sat' }) {
   const { t } = useTranslation();
   const publicIntroduction = (spec: (typeof ADMISSIONS_YOUTUBE_PREVIEW_SPECS)[number]): CoursePreviewLesson => {
     const [minutes, seconds] = spec.duration.split(':').map(Number);
