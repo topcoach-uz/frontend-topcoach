@@ -100,38 +100,52 @@
 
   // ─────────────── The actual player frame ───────────────
 
+  // 16:9 at the largest size that fits the space under the lesson header
+  // (same height budget as the PDF frame), centred when narrower than the
+  // panel. index.scss raises the budget in focus mode.
+  --video-max-h: calc(100vh - 312px);
+  --video-max-h: calc(100dvh - 312px);
+
   .vdocipher-player {
-    flex: 1;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    min-height: unset;
-    overflow: hidden;
-    background: #000;
     position: relative;
-    border: 1px solid $hairline;
-    border-radius: $radius-md;
+    width: min(100%, calc(var(--video-max-h) * 16 / 9));
+    min-height: 0;
+    margin-inline: auto;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--tc-radius-lg);
+    background: #0f0d0c;
+    box-shadow:
+      0 1px 2px rgba(48, 43, 40, 0.1),
+      0 18px 40px -24px rgba(48, 43, 40, 0.45);
 
     iframe {
+      position: absolute;
+      inset: 0;
+      display: block;
       width: 100%;
       height: 100%;
       border: none;
-      background: #000;
-      display: block;
-      position: absolute;
-      inset: 0;
+      background: #0f0d0c;
     }
   }
 
+  // Sits exactly over the (possibly centred) player, not the whole column.
   .loading-overlay {
     position: absolute;
-    inset: 0;
+    top: 0;
+    left: 50%;
+    width: min(100%, calc(var(--video-max-h) * 16 / 9));
+    aspect-ratio: 16 / 9;
+    transform: translateX(-50%);
     background: rgba(0, 0, 0, 0.8);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     z-index: 10;
-    border-radius: inherit;
+    border-radius: var(--tc-radius-lg);
 
     .loading-spinner {
       width: 36px;
@@ -324,7 +338,8 @@
 @media (max-width: 768px) {
   .vdocipher-player-container {
     .video-title h3 { font-size: 1.1rem; }
-    .vdocipher-player { min-height: unset; aspect-ratio: 16 / 9; }
+    --video-max-h: 10000px; // phones: full width, natural 16:9 height
+    .vdocipher-player { min-height: unset; aspect-ratio: 16 / 9; border-radius: var(--tc-radius-md); }
     .video-actions { padding: 14px 0 6px; }
   }
 }
