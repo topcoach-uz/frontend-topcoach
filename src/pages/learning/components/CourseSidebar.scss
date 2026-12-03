@@ -160,7 +160,7 @@ $active: rgba(139, 0, 0, 0.08);
   &__rows {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 6px;
   }
 }
 
@@ -186,38 +186,59 @@ $active: rgba(139, 0, 0, 0.08);
   }
 }
 
-// ─────────────── Lesson row ───────────────
+// ─────────────── Lesson card ───────────────
+// Every lesson is a card: near-white on the glass at rest, lifts on hover,
+// and the selected one is a white card with a brand rim and halo.
+// Colour changes land with the pointer; only the lift and press ease.
 .cs-row {
   all: unset;
   position: relative;
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr);
+  grid-template-columns: 28px minmax(0, 1fr);
   align-items: start;
   gap: 12px;
   width: 100%;
-  padding: 10px 12px;
-  border-radius: var(--tc-radius-sm);
+  padding: 12px 14px 12px 12px;
+  border: 1px solid rgba(48, 43, 40, 0.06);
+  border-radius: var(--tc-radius-md);
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
   color: var(--tc-ink);
   font-family: var(--tc-font);
   cursor: pointer;
-  // No fade: the hover highlight lands with the pointer (same as the section panel).
-  transition: none;
+  transition:
+    transform var(--tc-dur-2) var(--tc-ease),
+    box-shadow var(--tc-dur-2) var(--tc-ease-fade);
 
   &:hover {
-    background: rgba(255, 255, 255, 0.7);
+    border-color: rgba(139, 0, 0, 0.16);
+    background: #fff;
+    box-shadow:
+      inset 0 1px 0 #fff,
+      0 8px 20px -12px rgba(48, 43, 40, 0.35);
+    transform: translateY(-1px);
+
+    .cs-row__num {
+      background: var(--tc-blush);
+      color: var(--tc-brand);
+    }
+  }
+  &:active {
+    transform: scale(0.985);
+    transition-duration: var(--tc-dur-1);
   }
   &:focus-visible {
     outline: 2px solid var(--tc-brand);
-    outline-offset: -2px;
+    outline-offset: 2px;
   }
 
   &__num {
     display: inline-grid;
     place-items: center;
-    width: 26px;
-    height: 26px;
-    margin-top: -2px;
+    width: 28px;
+    height: 28px;
+    margin-top: -3px;
     border-radius: 50%;
     background: $wash;
     color: var(--tc-muted);
@@ -229,7 +250,7 @@ $active: rgba(139, 0, 0, 0.08);
   &__body {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 4px;
     min-width: 0;
   }
 
@@ -263,8 +284,10 @@ $active: rgba(139, 0, 0, 0.08);
     }
   }
 
+  // Completed: green check badge, quieter title.
   &--done {
-    .cs-row__num {
+    .cs-row__num,
+    &:hover .cs-row__num {
       background: var(--tc-success-bg);
       color: var(--tc-success);
     }
@@ -274,27 +297,19 @@ $active: rgba(139, 0, 0, 0.08);
     }
   }
 
-  // Current lesson: tinted row + brand rule, like the workspace's active link.
-  &--current {
-    background: $active;
+  // Selected: white card, brand rim + halo, filled brand badge.
+  &--current,
+  &--current:hover {
+    border-color: var(--tc-brand);
+    background: #fff;
+    box-shadow:
+      0 0 0 3px rgba(139, 0, 0, 0.1),
+      0 10px 24px -14px rgba(139, 0, 0, 0.4);
+    transform: none;
 
-    &::before {
-      content: '';
-      position: absolute;
-      top: 12px;
-      bottom: 12px;
-      left: 0;
-      width: 3px;
-      border-radius: 3px;
-      background: var(--tc-brand);
-    }
-    &:hover {
-      background: $active;
-    }
     .cs-row__num {
-      background: var(--tc-surface);
-      color: var(--tc-brand);
-      box-shadow: 0 1px 2px rgba(139, 0, 0, 0.12);
+      background: var(--tc-brand);
+      color: #fff;
     }
     .cs-row__title {
       color: var(--tc-brand);
@@ -303,6 +318,19 @@ $active: rgba(139, 0, 0, 0.08);
     .cs-row__meta {
       color: var(--tc-muted);
     }
+  }
+  &--current.cs-row--done .cs-row__num {
+    background: var(--tc-success);
+    color: #fff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-row,
+  .cs-row:hover,
+  .cs-row:active {
+    transform: none;
+    transition: none;
   }
 }
 

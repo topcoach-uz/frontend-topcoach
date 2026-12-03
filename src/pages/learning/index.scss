@@ -470,22 +470,27 @@ $gap: 12px;
 }
 
 .learning-loading {
+  // Fills the space under the 72px site header exactly (no page scrollbar)
+  // and centres a kit spinner over one line of text.
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100vh;
-  background: $ed-cream-page;
-  animation: fadeIn 0.3s ease-in;
-  gap: 16px;
+  gap: 14px;
+  height: calc(100vh - 72px);
+  height: calc(100dvh - 72px);
+  padding: 0 24px;
+  background: var(--tc-canvas);
+  font-family: var(--tc-font);
   text-align: center;
-
-  .ant-spin { margin: 0; }
 
   p {
     margin: 0;
-    color: $ed-ink-soft;
-    font-size: 0.95rem;
+    color: var(--tc-muted);
+    font-size: var(--tc-text-small);
+    font-weight: 500;
+    white-space: nowrap;
   }
 }
 

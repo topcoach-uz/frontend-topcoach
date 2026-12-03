@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useGetCourseStructureQuery, useGetUserProgressQuery, useUpdateLessonProgressMutation, useGetEnrollmentStatusQuery, useGetTasksByLessonQuery, useGetLessonTaskSubmissionsQuery } from 'src/app/services/courses';
 import type { CourseModuleDto, CourseLessonDto } from 'src/app/services/courses';
-import { InlineLoader } from 'src/components/loading';
 import CourseSidebar from './components/CourseSidebar';
 import VideoPlayer from './components/VideoPlayer';
 import VdoCipherPlayer from './components/VdoCipherPlayer';
@@ -23,7 +22,7 @@ import { useTypedSelector } from 'src/app/store';
 import { baseUrl } from 'src/app/services/api/const';
 
 import StudentThemeProvider from 'src/lib/antd/StudentThemeProvider';
-import { StatusPill } from 'src/components/student-hub/ui';
+import { Spinner, StatusPill } from 'src/components/student-hub/ui';
 const { Sider, Content } = Layout;
 
 const LAST_VIEWED_KEY = 'topcoach-last-viewed-lesson';
@@ -683,8 +682,8 @@ const LearningPage: React.FC<LearningPageProps> = () => {
   if (enrollmentLoading) {
     return (
       <div className="learning-loading">
-        <Spin size="large" />
-        <p>Checking your enrollment status...</p>
+        <Spinner size={32} label={t('Checking your enrollment…')} />
+        <p aria-hidden>{t('Checking your enrollment…')}</p>
       </div>
     );
   }
@@ -747,10 +746,8 @@ const LearningPage: React.FC<LearningPageProps> = () => {
   if (structureLoading || progressLoading) {
     return (
       <div className="learning-loading">
-        <InlineLoader 
-          size="large" 
-          text={t('Loading course content...')}
-        />
+        <Spinner size={32} label={t('Loading course content…')} />
+        <p aria-hidden>{t('Loading course content…')}</p>
       </div>
     );
   }
