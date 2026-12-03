@@ -1,8 +1,14 @@
 /** Research prep's locked preview renders inside the workspace; SAT and IELTS keep their own chrome. */
+/** The IELTS landing page (its lesson preview) lives in the workspace; the
+ *  practice screens under it keep their own full-window chrome. */
+export function isIeltsLandingPath(pathname: string) {
+  return /^\/student-hub\/ielts-prep\/?$/.test(pathname);
+}
+
 export function isApplicantWorkspacePath(pathname: string) {
   return (
     /^\/student-hub(?:\/|$)/.test(pathname) &&
-    !/^\/student-hub\/(?:sat-prep|ielts-prep)(?:\/|$)/.test(pathname)
+    (isIeltsLandingPath(pathname) || !/^\/student-hub\/(?:sat-prep|ielts-prep)(?:\/|$)/.test(pathname))
   );
 }
 
@@ -13,6 +19,8 @@ export const applicantLinks = {
   tasks: '/student-hub/tasks',
   sessions: '/student-hub/sessions',
   satPrep: '/student-hub/sat-prep',
+  /** SAT preview inside the workspace (like Admissions); its button opens the course. */
+  satCourse: '/student-hub?section=sat-course',
   newApplication: '/student-hub/applications/new',
   profile: '/student-hub?section=others&target=profile&tab=academic',
   personal: '/student-hub?section=others&target=profile&tab=personal',

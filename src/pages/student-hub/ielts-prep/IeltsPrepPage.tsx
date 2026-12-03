@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useTypedSelector } from "src/app/store";
 import { displayName } from "src/utils/displayName";
 import IeltsWorkspace from "./IeltsWorkspace";
+import IeltsLessonPreview from "src/pages/learning/lesson-preview/IeltsLessonPreview";
 import Header from "src/components/layouts/components/header";
 import { ieltsStoragePrefix, toIeltsPath, toTopCoachPath } from "./routes";
 import { useGetIeltsListeningQuery, useGetIeltsReadingQuery, useGetIeltsWritingQuery, useGetIeltsSpeakingQuery, useGetIeltsCatalogQuery } from 'src/app/services/ieltsListeningApi';
@@ -35,6 +36,13 @@ export default function IeltsPrepPage() {
   // Parent StudentHubGate owns authentication, role routing and profile loading.
   // Never create a demo session or reuse another user's local practice namespace.
   if (!profile?.id) return null;
+
+  // The IELTS landing page is the lesson preview (same layout as the
+  // Admissions and SAT previews); practice, catalogs and results stay in
+  // the workspace below.
+  // It renders inside the workspace shell (rail + My learning panel), like
+  // the Admissions course page.
+  if (pagePath === "/") return <IeltsLessonPreview userId={String(profile.id)} />;
 
   return (
     <>

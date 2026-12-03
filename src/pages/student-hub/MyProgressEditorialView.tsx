@@ -664,16 +664,18 @@ const MyProgressEditorialView: React.FC = () => {
           <article className="myprog__card myprog__tracks applicant-panel">
             {!(tracksLoading && tracks.length === 0) && resumeTrack ? (
               <div className="myprog__resume">
+                <span className="myprog__resume-icon" aria-hidden>{resumeTrack.icon}</span>
                 <div className="myprog__resume-text">
                   <div className="myprog__card-eyebrow">
                     {resumeTrack.progressPct > 0
                       ? t('studentHub.myProgress.resumeEyebrow', 'Pick up where you left off')
                       : t('studentHub.myProgress.startEyebrow', 'Start here')}
                   </div>
-                  <div className="myprog__resume-title">
+                  <div className="myprog__resume-title">{resumeTrack.title}</div>
+                  <div className="myprog__resume-meta">
                     {resumeTrack.progressPct > 0
-                      ? `${resumeTrack.title} · ${resumeTrack.progressPct}% ${t('studentHub.myProgress.doneSuffix', 'done')}`
-                      : `${resumeTrack.title} · ${resumeTrack.total} ${resumeTrack.unitLabel}`}
+                      ? `${resumeTrack.progressPct}% ${t('studentHub.myProgress.doneSuffix', 'done')}${unitsLeftText(resumeTrack) ? ` · ${unitsLeftText(resumeTrack)}` : ''}`
+                      : `${resumeTrack.total} ${resumeTrack.unitLabel}`}
                   </div>
                 </div>
                 <button
@@ -763,31 +765,38 @@ const MyProgressEditorialView: React.FC = () => {
                       <div className="myprog__track-stat">
                         <div className="myprog__track-stat-num">{track.completed}</div>
                         <div className="myprog__track-stat-label">
-                          {track.unitLabel} {t('studentHub.myProgress.completedSuffix', 'completed')}
+                          {t('studentHub.myProgress.doneLabel', 'Done')}
                         </div>
                       </div>
                       <div className="myprog__track-stat">
-                        <div className="myprog__track-stat-num">{track.total || '—'}</div>
+                        <div className={`myprog__track-stat-num${track.total ? '' : ' is-empty'}`}>{track.total || '—'}</div>
                         <div className="myprog__track-stat-label">
-                          {t('studentHub.myProgress.totalPrefix', 'total')} {track.unitLabel}
+                          {t('studentHub.myProgress.totalLabel', 'Total {{unit}}', { unit: track.unitLabel })}
                         </div>
                       </div>
                       <div className="myprog__track-stat">
                         <div className="myprog__track-stat-num">{track.progressPct}%</div>
                         <div className="myprog__track-stat-label">
-                          {t('studentHub.myProgress.overall', 'overall')}
+                          {t('studentHub.myProgress.overallLabel', 'Overall')}
                         </div>
                       </div>
                     </div>
-                    {unitsLeftText(track) ? (
-                      <div className="myprog__track-left">
-                        {unitsLeftText(track)}
-                        {isAlmostThere(track)
-                          ? ` · ${t('studentHub.myProgress.almostThere', 'Almost there')}`
-                          : ''}
-                      </div>
-                    ) : null}
-                    <div className="myprog__track-bar">
+                    {/* Always one line here, so every card's bar and button line up. */}
+                    <div className="myprog__track-left">
+                      {unitsLeftText(track)
+                        ? `${unitsLeftText(track)}${isAlmostThere(track) ? ` · ${t('studentHub.myProgress.almostThere', 'Almost there')}` : ''}`
+                        : track.progressPct >= 100
+                          ? t('studentHub.myProgress.allDone', 'All done')
+                          : t('studentHub.myProgress.notStartedYet', 'Not started yet')}
+                    </div>
+                    <div
+                      className="myprog__track-bar"
+                      role="progressbar"
+                      aria-valuenow={track.progressPct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label={track.title}
+                    >
                       <div
                         className="myprog__track-bar-fill"
                         style={{ width: `${track.progressPct}%` }}
@@ -795,10 +804,12 @@ const MyProgressEditorialView: React.FC = () => {
                     </div>
                     <button
                       type="button"
-                      className="myprog__btn myprog__btn--primary myprog__track-cta"
+                      className="myprog__btn myprog__track-cta"
                       onClick={() => navigate(track.ctaPath)}
                     >
-                      {t('studentHub.myProgress.continueLearning', 'Continue learning')}{' '}
+                      {track.progressPct > 0
+                        ? t('studentHub.myProgress.continueLearning', 'Continue learning')
+                        : t('studentHub.myProgress.startCourse', 'Start course')}{' '}
                       <ArrowRight size={13} aria-hidden />
                     </button>
                   </div>

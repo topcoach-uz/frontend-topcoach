@@ -3625,3 +3625,27 @@
     .admissionsVideoCard:hover .admissionsVideoThumbImg { transform: none; }
   }
 }
+
+/* ── One page container across My learning programs (2026-12-03) ──────
+ * Admissions, SAT and IELTS previews inside the workspace sit in the same
+ * container as Research Program (the workspace column): no extra side
+ * padding or max-width, breadcrumb row at the top of the column. Header type,
+ * back pill and cards keep the Admissions proportions above. */
+:global(.applicant-shell) .admissionsShellOuter {
+  .admissionsShellHub {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  .admissionsShellHeader {
+    margin: 0 0 32px;
+    padding: 0 0 28px;
+  }
+  .admissionsShellInner {
+    min-height: 32px;
+  }
+  /* Never more than 3 cards a row, so the row always fills the width. */
+  .admissionsVideoGrid {
+    grid-template-columns: repeat(auto-fill, minmax(max(280px, calc((100% - 40px) / 3)), 1fr));
+  }
+}

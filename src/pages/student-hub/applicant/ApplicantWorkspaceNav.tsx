@@ -135,7 +135,7 @@ function useNavSections() {
     { key: 'researchPrep', label: t('applicant.researchPrepShort'), to: '/student-hub/research-prep', Icon: FlaskConical, active: matches('/student-hub/research-prep', true) || current.get('section') === 'research-program', locked: locked(true) },
     ...(degree === 'master'
       ? []
-      : [{ key: 'satTestPrep', label: t('applicant.satTestPrep'), to: applicantLinks.satPrep, Icon: Target, active: matches(applicantLinks.satPrep, true) || current.get('section') === 'sat-course', locked: locked(true) }]),
+      : [{ key: 'satTestPrep', label: t('applicant.satTestPrep'), to: applicantLinks.satCourse, Icon: Target, active: matches(applicantLinks.satCourse) || matches(applicantLinks.satPrep, true), locked: locked(true) }]),
     { key: 'ieltsTestPrep', label: t('applicant.ieltsTestPrep'), to: '/student-hub/ielts-prep', Icon: Headphones, active: matches('/student-hub/ielts-prep', true) },
   ];
 

@@ -249,8 +249,9 @@ export default function CommunityLockedPage({ variant = 'feed', onClose }: Commu
   // Variants that already render a blurred-preview of the real page
   // behind the modal don't want the default heavy scrim — it would
   // re-blur the sidebar and double-blur the preview. The modal card's
-  // own shadow does the visual lift for these.
-  const usesBlurredPreview = variant === 'sat-course' || variant === 'research-program';
+  // own shadow does the visual lift for these. (SAT now opens this from
+  // its sharp preview page, so it keeps the scrim.)
+  const usesBlurredPreview = variant === 'research-program';
 
   const panel = (
     <div className={styles.panel} onClick={(e) => e.stopPropagation()} role="document">

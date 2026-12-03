@@ -285,10 +285,8 @@ export default function CommunityHubMockPage() {
           subtitle: t('studentHub.hub.admissionsSubtitle', 'Continue to your admissions lessons from the learning catalog.'),
         };
       case 'satCourse':
-        return {
-          title: t('studentHub.hub.satPageTitle', 'SAT Test Prep'),
-          subtitle: t('studentHub.hub.satSubtitle', 'Quizzes, flashcards, and bite-sized lessons for the digital SAT.'),
-        };
+        // The SAT preview brings its own breadcrumb + hero, like Admissions.
+        return null;
       case 'researchProgram':
         // Research Prep brings its own top bar (breadcrumb + Overview/Module
         // switch + Back to My learning). Suppress the generic hub header here.
