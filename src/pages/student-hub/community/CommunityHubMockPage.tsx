@@ -7,6 +7,7 @@ import {
   GraduationCap,
   Play,
   ArrowLeft,
+  ArrowRight,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Breadcrumb } from '../applicant/ApplicantPage';
@@ -777,6 +778,7 @@ export default function CommunityHubMockPage() {
                     {isCommunityEnrolled
                       ? t('studentHub.hub.goToAdmissionsLessons', 'Go to admissions lessons')
                       : 'Unlock all admissions lessons'}
+                    <ArrowRight size={18} aria-hidden className={styles.ctaArrow} />
                   </Button>
                 </div>
 
