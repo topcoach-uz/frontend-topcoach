@@ -28,6 +28,7 @@ export interface StudentOrgMembership {
   role: string;
   status: string;
   joinedAt: string | null;
+  pairingExpiresAt?: string | null;
 }
 
 export const orgMembershipApi = RtkApi.injectEndpoints({
