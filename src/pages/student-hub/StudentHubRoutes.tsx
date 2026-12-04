@@ -8,7 +8,6 @@ import { useTypedSelector } from 'src/app/store';
 import { useCanUseSatPrep } from 'src/lib/satPrepAccess';
 import { useJourneyExperience } from 'src/contexts/JourneyExperienceContext';
 import { isOverviewLocation, legacyWorkspaceRedirect } from 'src/lib/applicantWorkspace';
-import CoursePreview from '../learning/CoursePreview';
 import ResearchIntroPreview from './research/ResearchIntroPreview';
 
 const MyProgramsStudentPage = lazy(() => import('./my-programs/MyProgramsStudentPage'));
@@ -91,7 +90,9 @@ const SatGate: React.FC<{ children: React.ReactElement }> = ({ children }) => {
   const canUse = useCanUseSatPrep(profile?.managementRole as string | undefined, profile?.email);
   const allowed = canUse || isCommunityEnrolled;
   if (allowed) return children;
-  return <CoursePreview course="sat" />;
+  // Without access, show the SAT preview inside the workspace dashboard
+  // (the same place as the Admissions and IELTS previews).
+  return <Navigate to="/student-hub?section=sat-course" replace />;
 };
 
 /**

@@ -48,7 +48,7 @@ export default function MentorsPage() {
   ];
 
   const mentorLevelOptions = [
-    { label: 'All', value: 'all' },
+    { label: t('mentors.filters.allLevels', 'All levels'), value: 'all' },
     { label: 'Pro bono', value: MentorExperienceLevel.Probono },
     { label: 'Junior', value: MentorExperienceLevel.Junior },
     { label: 'Senior', value: MentorExperienceLevel.Senior },
@@ -228,7 +228,7 @@ export default function MentorsPage() {
               from the loaded mentors, and a select is only rendered when
               there's at least one real value to filter by. */}
           <div className={styles.filterBar}>
-            <div className={styles.filterField}>
+            <div className={`${styles.filterField} ${styles.filterSearch}`}>
               <Input
                 allowClear
                 prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
@@ -239,10 +239,10 @@ export default function MentorsPage() {
             </div>
 
             {universityOptions.length > 0 && (
-              <div className={styles.filterField}>
+              <div className={`${styles.filterField}${selectedUniversity !== 'all' ? ` ${styles.isActive}` : ''}`}>
                 <CustomSelect
                   value={selectedUniversity}
-                  style={{ width: '100%' }}
+                  style={{ width: '100%', height: 44 }}
                   options={[
                     {
                       label: t('mentors.filters.allUniversities', 'All universities'),
@@ -256,10 +256,10 @@ export default function MentorsPage() {
             )}
 
             {majorOptions.length > 0 && (
-              <div className={styles.filterField}>
+              <div className={`${styles.filterField}${selectedMajor !== 'all' ? ` ${styles.isActive}` : ''}`}>
                 <CustomSelect
                   value={selectedMajor}
-                  style={{ width: '100%' }}
+                  style={{ width: '100%', height: 44 }}
                   options={[
                     {
                       label: t('mentors.filters.allMajors', 'All majors'),
@@ -273,10 +273,10 @@ export default function MentorsPage() {
             )}
 
             {languageOptions.length > 0 && (
-              <div className={styles.filterField}>
+              <div className={`${styles.filterField}${selectedLanguage !== 'all' ? ` ${styles.isActive}` : ''}`}>
                 <CustomSelect
                   value={selectedLanguage}
-                  style={{ width: '100%' }}
+                  style={{ width: '100%', height: 44 }}
                   options={[
                     {
                       label: t('mentors.filters.allLanguages', 'All languages'),
@@ -289,41 +289,43 @@ export default function MentorsPage() {
               </div>
             )}
 
-            <div className={styles.filterField}>
+            <div className={`${styles.filterField}${selectedRating !== 'all' ? ` ${styles.isActive}` : ''}`}>
               <CustomSelect
                 value={selectedRating}
-                style={{ width: '100%' }}
+                style={{ width: '100%', height: 44 }}
                 options={ratingSelectOptions}
                 onChange={(value) => setSelectedRating(value)}
               />
             </div>
 
-            <div className={styles.filterField}>
+            <div className={`${styles.filterField}${selectedLevel !== 'all' ? ` ${styles.isActive}` : ''}`}>
               <CustomSelect
                 value={selectedLevel}
-                style={{ width: '100%' }}
+                style={{ width: '100%', height: 44 }}
                 options={mentorLevelOptions}
                 onChange={(value) => setSelectedLevel(value)}
               />
             </div>
 
-            {hasActiveFilters && (
-              <button
-                type="button"
-                className={styles.clearFilters}
-                onClick={clearFilters}
-              >
-                <X size={14} />
-                {t('mentors.filters.clearFilters', 'Clear filters')}
-              </button>
-            )}
           </div>
 
           {!isLoading && !isError && (
             <div className={styles.resultCount}>
-              {t('mentors.filters.resultCount', '{{count}} mentors found', {
-                count: sortedMentors.length,
-              })}
+              <span>
+                {t('mentors.filters.resultCount', '{{count}} mentors found', {
+                  count: sortedMentors.length,
+                })}
+              </span>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  className={styles.clearFilters}
+                  onClick={clearFilters}
+                >
+                  <X size={14} />
+                  {t('mentors.filters.clearFilters', 'Clear filters')}
+                </button>
+              )}
             </div>
           )}
 

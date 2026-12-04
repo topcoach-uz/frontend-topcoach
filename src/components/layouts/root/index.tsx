@@ -5,7 +5,7 @@ import { useAppDispatch, useTypedSelector } from 'src/app/store';
 import { scrollToTop } from 'src/utils';
 import CustomChatAgent from 'src/components/CustomChatAgent';
 import ElevenLabsLoginPrompt from 'src/components/ElevenLabsLoginPrompt';
-import { isApplicantWorkspacePath } from 'src/lib/applicantWorkspace';
+import { isApplicantWorkspacePath, isIeltsLandingPath } from 'src/lib/applicantWorkspace';
 
 export default function RootLayout() {
   const dispatch = useAppDispatch();
@@ -30,7 +30,7 @@ export default function RootLayout() {
     pathname === '/counselor-console' ||
     pathname.startsWith('/counselor-console/') ||
     pathname.startsWith('/student-hub/sat-prep/runner') ||
-    pathname.startsWith('/student-hub/ielts-prep') ||
+    (pathname.startsWith('/student-hub/ielts-prep') && !isIeltsLandingPath(pathname)) ||
     /^\/(?:programs\/admissions\/)?learning(?:\/|$)/.test(pathname) ||
     isApplicantWorkspacePath(pathname);
 

@@ -12,6 +12,7 @@ import {
   type UpdateOrgBody,
 } from 'src/app/services/orgAdminApi';
 import { BranchesCard } from './BranchesCard';
+import { PairingCodesCard } from './PairingCodesCard';
 import './SettingsPage.scss';
 
 interface SettingsFormValues {
@@ -257,6 +258,7 @@ export default function CounselorConsoleSettingsPage() {
         )}
       </div>
 
+      <PairingCodesCard key={orgId} orgId={orgId} />
       <BranchesCard orgId={orgId} />
     </div>
   );

@@ -14,6 +14,9 @@ interface VdoCipherPlayerProps {
   canComplete?: boolean;
   /** Tooltip + footnote shown when canComplete is false. */
   completeLockReason?: string;
+  /** Render the Mark-as-complete row under the video (off when the page
+   *  puts that action in its own header). */
+  showCompleteAction?: boolean;
 }
 
 const VDO_API_SRC = 'https://player.vdocipher.com/v2/api.js';
@@ -82,6 +85,7 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
   isCompleted = false,
   canComplete = true,
   completeLockReason,
+  showCompleteAction = true,
 }) => {
   const playerRef = useRef<HTMLDivElement>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -286,13 +290,6 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
       <div
         ref={playerRef}
         className="vdocipher-player"
-        style={{
-          width: '100%',
-          position: 'relative',
-          paddingTop: '56.25%', // 16:9 aspect ratio
-          backgroundColor: '#000',
-          overflow: 'hidden',
-        }}
       />
 
       {isLoading && (
@@ -304,6 +301,7 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
 
       {/* Complete Button — disabled while quiz threshold isn't met,
           flips to an italic "completed" note once the parent confirms. */}
+      {showCompleteAction && (
       <div className="video-actions">
         {isCompleted ? (
           <button
@@ -337,6 +335,7 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
           </span>
         )}
       </div>
+      )}
     </div>
   );
 };

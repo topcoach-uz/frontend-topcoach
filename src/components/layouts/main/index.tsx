@@ -5,7 +5,7 @@ import Header from '../components/header';
 import MentorPrefetch from 'src/components/MentorPrefetch';
 import UniversityPrefetch from 'src/components/UniversityPrefetch';
 import styles from './main.module.scss';
-import { isApplicantWorkspacePath } from 'src/lib/applicantWorkspace';
+import { isApplicantWorkspacePath, isIeltsLandingPath } from 'src/lib/applicantWorkspace';
 // Initialize global dayjs configuration
 import 'src/lib/dayjs';
 
@@ -23,7 +23,9 @@ function Main() {
     refetchOnReconnect: false,
   });
 
-  if (pathname.startsWith('/student-hub/ielts-prep')) return <Outlet />;
+  // IELTS practice screens draw their own chrome; the IELTS landing page is a
+  // normal workspace page.
+  if (pathname.startsWith('/student-hub/ielts-prep') && !isIeltsLandingPath(pathname)) return <Outlet />;
   if (/^\/onboarding\/?$/.test(pathname)) return <Outlet />;
   // The mentor and counselor consoles are working apps, not marketing pages — no site footer.
   const isMentorConsole = pathname === '/mentor' || pathname.startsWith('/mentor/');

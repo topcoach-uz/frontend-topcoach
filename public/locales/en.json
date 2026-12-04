@@ -3848,5 +3848,22 @@
   "studentHub.feed.noUpcomingSessionsHint": "Book a 1:1 with a mentor and it will appear here.",
   "studentHub.feed.viewPastSessions": "See past sessions",
   "studentHub.feed.composerAudience": "Posting to the community",
-  "studentHub.documents.dropZoneLabel": "Drag a file here, or click to add one"
+  "studentHub.documents.dropZoneLabel": "Drag a file here, or click to add one",
+  "schoolPairing": {
+    "title": "Connect to your school",
+    "help": "Enter the pairing code your school shared with you.",
+    "code": "School pairing code",
+    "required": "Enter your school pairing code.",
+    "invalid": "Check the code and try again.",
+    "check": "Check code",
+    "confirmTitle": "Connect to this school?",
+    "connect": "Connect to school",
+    "cancel": "Cancel",
+    "duration": "You will be paired for {{days}} day(s) from confirmation. Each day is 24 hours.",
+    "visibility": "Your school’s counselors can view your progress, programs, tasks and sessions while you are paired. You will be unpaired automatically when the time ends.",
+    "connected": "Connected to {{school}} until {{date}}.",
+    "expires": "Automatically unpairs on {{date}}.",
+    "failed": "Could not check the code. Please try again.",
+    "connectFailed": "Could not connect to the school. Please try again."
+  }
 }

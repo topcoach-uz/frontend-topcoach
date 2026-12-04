@@ -1,0 +1,293 @@
+// SAT / IELTS lesson preview pages. The page itself uses the Admissions
+// preview classes (communityHubMock.module.scss); this file only adds the
+// page frame and the drawn covers for lessons that have no photo.
+@use '/src/styles/liquid-glass' as lg;
+
+// Same container as the other My learning pages: the workspace column.
+.lesson-preview {
+  width: 100%;
+  min-width: 0;
+  padding: 0 0 48px;
+  font-family: var(--tc-font);
+}
+
+// Cover for a lesson without a photo: blush surface, the module's icon and
+// its track name. Solid colour, no gradient.
+.lesson-preview__cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px;
+  background: lg.$lg-blush-solid;
+  color: lg.$lg-brand;
+  overflow: hidden;
+
+  // A soft white disc in the corner gives the flat cover some depth.
+  &::after {
+    content: '';
+    position: absolute;
+    right: -18%;
+    bottom: -38%;
+    width: 70%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.45);
+    pointer-events: none;
+  }
+}
+.lesson-preview__cover-icon {
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: inset 0 1px 0 #fff, 0 8px 18px -10px rgba(139, 0, 0, 0.4);
+
+  svg { width: 22px; height: 22px; }
+}
+.lesson-preview__cover-label {
+  position: relative;
+  z-index: 1;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(139, 0, 0, 0.75);
+}
+
+// Lock badge on locked lessons (top-right of the thumbnail).
+.lesson-preview__lock {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: #5f5853;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: #fff;
+    backdrop-filter: none;
+  }
+}
+
+// ── Course overview (SAT and IELTS) ────────────────────────────────
+// Light surfaces in the Admissions palette: white panels, warm hairlines,
+// brand red only for icons, numbers and the one action.
+.lp-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.lp-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 20px;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #302f2d;
+  @include lg.lg-thin;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background-color var(--tc-dur-2, 200ms) var(--tc-ease-fade, ease),
+    transform var(--tc-dur-1, 120ms) lg.$lg-ease;
+
+  svg { color: #8b0000; transition: transform var(--tc-dur-2, 200ms) lg.$lg-ease; }
+  @media (hover: hover) {
+    &:hover { background: rgba(255, 255, 255, 0.85); }
+    &:hover svg { transform: scale(1.08); }
+  }
+  &:active { transform: scale(0.97); }
+  &:focus-visible { outline: 2px solid #8b0000; outline-offset: 2px; }
+}
+
+.lp-panel {
+  @include lg.lg-regular;
+  border-radius: var(--tc-radius-xl, 20px);
+  padding: 22px 24px;
+}
+.lp-panel__title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #302f2d;
+}
+
+.lp-section { margin-top: 40px; }
+.lp-section__head { margin-bottom: 16px; }
+
+// At a glance: one white strip, four facts split by hairlines.
+.lp-glance {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  @include lg.lg-thick;
+  border-radius: var(--tc-radius-xl, 20px);
+
+  @media (max-width: 900px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.lp-glance__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 20px 24px;
+  border-left: 1px solid rgba(48, 43, 40, 0.07);
+
+  &:first-child { border-left: 0; }
+  @media (max-width: 900px) {
+    &:nth-child(3) { border-left: 0; }
+    &:nth-child(n + 3) { border-top: 1px solid rgba(48, 43, 40, 0.07); }
+  }
+}
+.lp-glance__value {
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: #8b0000;
+  font-variant-numeric: tabular-nums;
+}
+.lp-glance__label {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: #606976;
+}
+
+// How it works: three numbered steps.
+.lp-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (max-width: 900px) { grid-template-columns: 1fr; }
+}
+.lp-steps__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  strong { font-size: 1rem; font-weight: 600; color: #302f2d; }
+  > span:last-child { font-size: 0.875rem; line-height: 1.5; color: #606976; }
+}
+.lp-steps__num {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #8b0000;
+  background: rgba(247, 230, 228, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 1px 1px #fff, 0 6px 14px -10px rgba(139, 0, 0, 0.45);
+}
+
+// What's included + Course details, side by side.
+.lp-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+
+  @media (max-width: 900px) { grid-template-columns: 1fr; }
+}
+.lp-included__list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.lp-included__item {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+
+  > span:last-child {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.875rem;
+    color: #606976;
+    line-height: 1.45;
+  }
+  strong { color: #302f2d; font-weight: 600; font-size: 0.9375rem; }
+}
+.lp-included__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  color: #8b0000;
+  background: rgba(247, 230, 228, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 1px 1px #fff, 0 6px 14px -10px rgba(139, 0, 0, 0.45);
+}
+
+.lp-details {
+  margin: 12px 0 0;
+}
+.lp-details__row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(48, 43, 40, 0.07);
+
+  &:last-child { border-bottom: 0; }
+
+  dt { font-size: 0.8125rem; font-weight: 600; color: #8a8f98; }
+  dd { margin: 0; font-size: 0.9375rem; line-height: 1.45; color: #302f2d; }
+}
+.lp-details__note {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: #606976;
+  @include lg.lg-notice;
+  border-radius: 12px;
+}
+
+// Sections materialize in order: facts, steps, then the two panels.
+.lp-overview > .lp-glance { @include lg.lg-enter(0ms); }
+.lp-overview > .lp-section:nth-of-type(2) { @include lg.lg-enter(70ms); }
+.lp-overview > .lp-split { @include lg.lg-enter(140ms); }
+
+@media (max-width: 640px) {
+  .lp-actions { width: 100%; }
+  .lp-actions > * { flex: 1 1 auto; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-secondary:active { transform: none; }
+}
+@media (prefers-contrast: more) {
+  .lp-panel, .lp-glance, .lp-secondary { border-color: #8a847b; }
+  .lp-included__icon, .lp-steps__num { background: #f7e6e4; box-shadow: none; }
+}

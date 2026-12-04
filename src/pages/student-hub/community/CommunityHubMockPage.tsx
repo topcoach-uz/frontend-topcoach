@@ -7,6 +7,7 @@ import {
   GraduationCap,
   Play,
   ArrowLeft,
+  ArrowRight,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Breadcrumb } from '../applicant/ApplicantPage';
@@ -284,10 +285,8 @@ export default function CommunityHubMockPage() {
           subtitle: t('studentHub.hub.admissionsSubtitle', 'Continue to your admissions lessons from the learning catalog.'),
         };
       case 'satCourse':
-        return {
-          title: t('studentHub.hub.satPageTitle', 'SAT Test Prep'),
-          subtitle: t('studentHub.hub.satSubtitle', 'Quizzes, flashcards, and bite-sized lessons for the digital SAT.'),
-        };
+        // The SAT preview brings its own breadcrumb + hero, like Admissions.
+        return null;
       case 'researchProgram':
         // Research Prep brings its own top bar (breadcrumb + Overview/Module
         // switch + Back to My learning). Suppress the generic hub header here.
@@ -777,6 +776,7 @@ export default function CommunityHubMockPage() {
                     {isCommunityEnrolled
                       ? t('studentHub.hub.goToAdmissionsLessons', 'Go to admissions lessons')
                       : 'Unlock all admissions lessons'}
+                    <ArrowRight size={18} aria-hidden className={styles.ctaArrow} />
                   </Button>
                 </div>
 
