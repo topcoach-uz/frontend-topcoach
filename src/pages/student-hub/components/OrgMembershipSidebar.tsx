@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { SCHOOL_SETTINGS_PATH } from 'src/lib/accountNavigation';
@@ -39,11 +39,24 @@ const OrgMembershipSidebar: React.FC<OrgMembershipSidebarProps> = ({
   details = false,
 }) => {
   const { t } = useTranslation();
+  const [now, setNow] = useState(Date.now);
   const {
     data: memberships,
     isLoading,
     isError,
-  } = useGetMyOrgMembershipQuery(undefined, { skip: !!skip });
+    refetch,
+  } = useGetMyOrgMembershipQuery(undefined, { skip: !!skip, pollingInterval: 60_000, refetchOnFocus: true, refetchOnMountOrArgChange: true });
+
+  useEffect(() => {
+    if (skip) return;
+    const next = Math.min(...(memberships ?? []).map((m) => m.pairingExpiresAt ? new Date(m.pairingExpiresAt).getTime() : Infinity).filter((time) => time > Date.now()));
+    if (!Number.isFinite(next)) return;
+    const timer = window.setTimeout(() => {
+      setNow(Date.now());
+      void refetch();
+    }, Math.min(next - Date.now() + 50, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [memberships, skip, refetch, now]);
 
   if (skip) return null;
   if (isLoading) return details ? <p role="status">{t('studentHub.orgMembership.loading', 'Loading school details…')}</p> : null;
@@ -67,7 +80,7 @@ const OrgMembershipSidebar: React.FC<OrgMembershipSidebarProps> = ({
     );
   }
 
-  const rows = (memberships ?? []).filter((m) => !!m.organization);
+  const rows = (memberships ?? []).filter((m) => !!m.organization && (!m.pairingExpiresAt || new Date(m.pairingExpiresAt).getTime() > Math.max(now, Date.now())));
   if (!rows.length) return details ? <p>{t('studentHub.orgMembership.empty', 'You are not connected to a school or organization.')}</p> : null;
 
   if (!details) return (
@@ -83,7 +96,7 @@ const OrgMembershipSidebar: React.FC<OrgMembershipSidebarProps> = ({
 
   return (
     <div className="org-side org-side--settings">
-      {rows.map(({ organization: org, joinedAt }) => {
+      {rows.map(({ organization: org, joinedAt, pairingExpiresAt }) => {
         const joined = joinedLabel(joinedAt);
         return (
           <div className="org-side-item" key={org.id}>
@@ -110,6 +123,9 @@ const OrgMembershipSidebar: React.FC<OrgMembershipSidebarProps> = ({
                 <p className="org-side-name" title={org.name}>
                   {org.name}
                 </p>
+                {pairingExpiresAt && <p className="org-side-meta">
+                  {t('schoolPairing.expires', 'Automatically unpairs on {{date}}.', { date: new Date(pairingExpiresAt).toLocaleString() })}
+                </p>}
                 <p className="org-side-meta">
                   {joined
                     ? t('studentHub.orgMembership.memberSince', 'Member since {{joined}}', { joined })

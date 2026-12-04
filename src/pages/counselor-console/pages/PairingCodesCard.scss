@@ -1,0 +1,51 @@
+.cc-pairing {
+  padding: 24px;
+  > p {
+    max-width: 760px;
+    line-height: 1.6;
+  }
+  .cc-pairing-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px;
+    .ant-form-item {
+      flex: 1 1 200px;
+      margin-bottom: 0;
+    }
+    .ant-input-number {
+      width: 100%;
+    }
+  }
+  .cc-pairing-help {
+    color: #6e6a66;
+    font-size: 13px;
+    margin-top: 16px;
+  }
+  .cc-pairing-list {
+    list-style: none;
+    padding: 0;
+    margin: 20px 0 0;
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 0;
+      border-top: 1px solid #ede9e3;
+    }
+    code {
+      font-size: 15px;
+      overflow-wrap: anywhere;
+    }
+    .ant-tag {
+      margin-left: 8px;
+    }
+    p {
+      margin: 8px 0 0;
+      font-size: 13px;
+      color: #6e6a66;
+    }
+  }
+}

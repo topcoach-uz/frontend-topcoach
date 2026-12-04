@@ -3848,5 +3848,22 @@
   "studentHub.feed.noUpcomingSessionsHint": "Mentor menen 1:1 ushırasıwǵa jazılıń — ol usı jerde payda boladı.",
   "studentHub.feed.viewPastSessions": "Ótken sessiyalar",
   "studentHub.feed.composerAudience": "Jámiyetke jariyalaw",
-  "studentHub.documents.dropZoneLabel": "Fayldı usı jerge súyreń yamasa qosıw ushın basıń"
+  "studentHub.documents.dropZoneLabel": "Fayldı usı jerge súyreń yamasa qosıw ushın basıń",
+  "schoolPairing": {
+    "title": "Мектебіңізге қосылыңыз",
+    "help": "Мектебіңіз берген қосылу кодын енгізіңіз.",
+    "code": "Мектепке қосылу коды",
+    "required": "Мектепке қосылу кодын енгізіңіз.",
+    "invalid": "Кодты тексеріп, қайталап көріңіз.",
+    "check": "Кодты тексеру",
+    "confirmTitle": "Осы мектепке қосыласыз ба?",
+    "connect": "Мектепке қосылу",
+    "cancel": "Бас тарту",
+    "duration": "Қосылым расталған сәттен бастап {{days}} күн жарамды болады. Бір күн — 24 сағат.",
+    "visibility": "Қосылған кезде мектеп кеңесшілері үлгеріміңізді, бағдарламаларыңызды, тапсырмаларыңызды және сабақтарыңызды көре алады. Мерзім аяқталғанда қосылым автоматты түрде тоқтайды.",
+    "connected": "{{school}} мектебіне {{date}} дейін қосылдыңыз.",
+    "expires": "Қосылым {{date}} күні автоматты түрде тоқтайды.",
+    "failed": "Кодты тексеру мүмкін болмады. Қайталап көріңіз.",
+    "connectFailed": "Мектепке қосылу мүмкін болмады. Қайталап көріңіз."
+  }
 }
