@@ -82,7 +82,7 @@ export function safeDraft(values: Values): Values {
   const keys = ['First name', 'Last name', 'Country of residence', 'Preferred language',
     'Current education stage', 'University', 'Bachelor’s status', 'Graduation year',
     'Bachelor’s qualification', 'Field of study', 'b:targetField', 'm:targetField',
-    'mentor:Full name', 'mentor:University', 'mentor:Field of study', 'mentor:Languages you can mentor in'];
+    'mentor:Your degree level', 'mentor:Full name', 'mentor:University', 'mentor:Field of study', 'mentor:Languages you can mentor in'];
   return Object.fromEntries(keys.filter(key => values[key] !== undefined).map(key => [key, values[key]]));
 }
 

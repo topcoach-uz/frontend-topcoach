@@ -15,3 +15,13 @@ describe('public mentor display', () => {
     expect(mentorDisplay({})).toMatchObject({ type: 'bachelor', showPrice: false });
   });
 });
+
+describe('mentor own academic degree label', () => {
+  it.each([['bachelor', 'Bachelor’s mentor'], ['master', 'Master’s mentor'], ['doctorate', 'Doctoral mentor'], ['other', 'Mentor'], [null, 'Mentor']] as const)('labels %s from own education', (academicDegree, label) => {
+    expect(mentorDisplay({ academicDegree, mentorshipType: 'bachelor' }).label).toBe(label);
+  });
+  it('does not mistake admissions expertise or an old default for a degree', () => {
+    expect(mentorDisplay({ mentorshipType: 'master' }).label).toBe('Mentor');
+    expect(mentorDisplay({}).label).toBe('Mentor');
+  });
+});

@@ -34,7 +34,10 @@ export interface OnboardingStudentState {
   supportReasons?: string[] | null;
 }
 
+export type MentorAcademicDegree = 'bachelor' | 'master' | 'doctorate' | 'other';
+
 export interface OnboardingMentorState {
+  academicDegree?: MentorAcademicDegree | null;
   universityCountry?: string | null;
   fullName?: string | null;
   linkedin?: string | null;
@@ -121,6 +124,7 @@ export interface MentorProfileRequest extends OnboardingMutationMeta {
 }
 
 export interface MentorAcademicRequest extends OnboardingMutationMeta {
+  academicDegree?: MentorAcademicDegree | null;
   universityCountry?: string | null;
   languages?: string[];
   university?: string | null;
