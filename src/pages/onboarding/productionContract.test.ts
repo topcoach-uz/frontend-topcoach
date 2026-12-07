@@ -107,3 +107,10 @@ describe('production onboarding contract', () => {
   });
 
 });
+
+describe('mentor own degree wire mapping', () => {
+  it.each([['Bachelor’s', 'bachelor'], ['Master’s', 'master'], ['Doctorate / PhD', 'doctorate'], ['Other', 'other']] as const)('sends %s as %s', (label, value) => {
+    const mutation = buildStepMutation('mentor-academic', 'mentor', { 'mentor:Your degree level': label }, {}, 'continue');
+    expect(mutation?.payload).toMatchObject({ academicDegree: value });
+  });
+});
