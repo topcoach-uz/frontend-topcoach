@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Button } from 'antd';
-import { Check, FileText, Menu, Radio, Type, Video, X } from 'lucide-react';
+import { Check, FileText, Lock, Menu, Radio, Type, Video, X } from 'lucide-react';
 import { ProgressBar } from 'src/components/student-hub/ui';
 import { useTranslation } from 'react-i18next';
 import './CourseSidebar.scss';
@@ -20,6 +20,8 @@ interface Lesson {
   duration?: number;
   isPremium?: boolean;
   submoduleId?: string | null;
+  /** Admissions lessons open in order; set until the previous one is completed. */
+  isLocked?: boolean;
 }
 
 interface Submodule {
@@ -127,6 +129,7 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
     runningLessonNo += 1;
     const completed = isLessonCompleted(lesson.id);
     const current = selectedLessonId === lesson.id;
+    const locked = !!lesson.isLocked && !completed;
     return (
       <button
         type="button"
@@ -135,14 +138,25 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
           'cs-row',
           current ? 'cs-row--current' : '',
           completed ? 'cs-row--done' : '',
+          locked ? 'cs-row--locked' : '',
         ]
           .filter(Boolean)
           .join(' ')}
-        onClick={() => onLessonSelect(lesson.id)}
+        onClick={() => {
+          if (!locked) onLessonSelect(lesson.id);
+        }}
         aria-current={current ? 'true' : undefined}
+        aria-disabled={locked || undefined}
+        title={locked ? (t('Finish the previous lesson to unlock this one') as string) : undefined}
       >
         <span className="cs-row__num" aria-hidden>
-          {completed ? <Check size={12} strokeWidth={3} /> : pad2(runningLessonNo)}
+          {completed ? (
+            <Check size={12} strokeWidth={3} />
+          ) : locked ? (
+            <Lock size={12} strokeWidth={2.5} />
+          ) : (
+            pad2(runningLessonNo)
+          )}
         </span>
         <span className="cs-row__body">
           <span className="cs-row__title">
@@ -159,6 +173,7 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
           )}
         </span>
         {completed && <span className="tc-visually-hidden">{t('Completed')}</span>}
+        {locked && <span className="tc-visually-hidden">{t('Locked')}</span>}
       </button>
     );
   };
