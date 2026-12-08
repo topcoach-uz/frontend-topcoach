@@ -3848,5 +3848,22 @@
   "studentHub.feed.noUpcomingSessionsHint": "Mentor bilan 1:1 uchrashuvga yoziling — u shu yerda paydo bo‘ladi.",
   "studentHub.feed.viewPastSessions": "O‘tgan sessiyalar",
   "studentHub.feed.composerAudience": "Hamjamiyatga joylash",
-  "studentHub.documents.dropZoneLabel": "Faylni shu yerga torting yoki qo‘shish uchun bosing"
+  "studentHub.documents.dropZoneLabel": "Faylni shu yerga torting yoki qo‘shish uchun bosing",
+  "schoolPairing": {
+    "title": "Maktabingizga ulaning",
+    "help": "Maktabingiz bergan ulanish kodini kiriting.",
+    "code": "Maktabga ulanish kodi",
+    "required": "Maktabga ulanish kodini kiriting.",
+    "invalid": "Kodni tekshiring va qayta urinib ko‘ring.",
+    "check": "Kodni tekshirish",
+    "confirmTitle": "Ushbu maktabga ulanasizmi?",
+    "connect": "Maktabga ulanish",
+    "cancel": "Bekor qilish",
+    "duration": "Ulanish tasdiqlangan vaqtdan boshlab {{days}} kun amal qiladi. Bir kun — 24 soat.",
+    "visibility": "Ulangan vaqtingizda maktab maslahatchilari natijalaringiz, dasturlaringiz, vazifalaringiz va mashg‘ulotlaringizni ko‘ra oladi. Muddat tugagach ulanish avtomatik yakunlanadi.",
+    "connected": "{{school}} maktabiga {{date}} gacha ulandingiz.",
+    "expires": "Ulanish {{date}} da avtomatik yakunlanadi.",
+    "failed": "Kodni tekshirib bo‘lmadi. Qayta urinib ko‘ring.",
+    "connectFailed": "Maktabga ulanib bo‘lmadi. Qayta urinib ko‘ring."
+  }
 }

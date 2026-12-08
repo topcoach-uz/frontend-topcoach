@@ -1,3 +1,4 @@
+import SchoolPairingForm from './SchoolPairingForm';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Upload, Input, message, Avatar } from 'antd';
 import {
@@ -260,6 +261,7 @@ export default function MenteeSettingsPageMock({ embeddedInHub = false }: Mentee
 
       {activeTab === 'school' && (
         <section aria-label={t('studentHub.orgMembership.settingsTitle', 'School & counselors')}>
+          <SchoolPairingForm />
           <OrgMembershipSidebar details />
         </section>
       )}

@@ -10,6 +10,7 @@ export const apiTagTypes = [
   'Auth',
   'StudentJourneyTasks',
   'StudentOrgMembership',
+  'SchoolPairingCodes',
   'PublicInvitation',
   'CounselorOrgs',
   'CounselorOrgContext',

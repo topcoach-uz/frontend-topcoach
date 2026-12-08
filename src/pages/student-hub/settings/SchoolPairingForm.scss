@@ -1,0 +1,25 @@
+.school-pairing {
+  max-width: 640px;
+  padding: 24px;
+  border: 1px solid #ede9e3;
+  border-radius: 14px;
+  background: #fff;
+  margin-bottom: 24px;
+  h2 {
+    margin: 0 0 8px;
+    font-size: 20px;
+  }
+  p {
+    color: #6e6a66;
+    line-height: 1.6;
+  }
+  .ant-alert {
+    margin-top: 16px;
+  }
+  .ant-input {
+    font-family: monospace;
+  }
+  @media (max-width: 480px) {
+    padding: 16px;
+  }
+}
