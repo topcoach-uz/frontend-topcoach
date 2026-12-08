@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Layout, Button, message, Spin } from 'antd';
-import { PanelLeftClose, PanelLeftOpen, Clock, Rocket, Video, FileText, ChevronLeft, ChevronRight, CheckCircle2, Target } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, Clock, Rocket, Video, FileText, ChevronLeft, ChevronRight, CheckCircle2, Target, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useGetCourseStructureQuery, useGetUserProgressQuery, useUpdateLessonProgressMutation, useGetEnrollmentStatusQuery, useGetTasksByLessonQuery, useGetLessonTaskSubmissionsQuery } from 'src/app/services/courses';
@@ -87,7 +87,9 @@ const LearningPage: React.FC<LearningPageProps> = () => {
     courseStructure.forEach((module: CourseModuleDto) => {
       // Add lessons directly under module
       if (module.lessons && Array.isArray(module.lessons)) {
-        module.lessons.forEach((lesson: CourseLessonDto) => {
+        // Submodule lessons can also appear here; they're added below in
+        // submodule order (same order as the sidebar and the server's locks).
+        module.lessons.filter((lesson: CourseLessonDto) => !lesson.submoduleId).forEach((lesson: CourseLessonDto) => {
           allLessons.push({
             ...lesson,
             moduleId: module.id,
@@ -129,7 +131,7 @@ const LearningPage: React.FC<LearningPageProps> = () => {
       // Check direct lessons
       if (module.lessons) {
         for (const lesson of module.lessons) {
-          if (!lesson.submoduleId && !completedLessonIds.has(String(lesson.id))) {
+          if (!lesson.submoduleId && !lesson.isLocked && !completedLessonIds.has(String(lesson.id))) {
             return lesson;
           }
         }
@@ -139,7 +141,7 @@ const LearningPage: React.FC<LearningPageProps> = () => {
         for (const submodule of module.submodules) {
           if (submodule.lessons) {
             for (const lesson of submodule.lessons) {
-              if (!completedLessonIds.has(String(lesson.id))) {
+              if (!lesson.isLocked && !completedLessonIds.has(String(lesson.id))) {
                 return lesson;
               }
             }
@@ -302,7 +304,9 @@ const LearningPage: React.FC<LearningPageProps> = () => {
     });
     
     return allCorrect;
-  }, [lessonTasks, taskSubmissions]);
+    // tasksScore is read above: without it here the check went stale right
+    // after a quiz submit and refused a lesson that had just been passed.
+  }, [lessonTasks, taskSubmissions, tasksScore]);
 
   // Single source of truth for whether the lesson body's Mark-as-complete
   // button should be enabled. Mirrors the runtime guard inside the
@@ -360,14 +364,15 @@ const LearningPage: React.FC<LearningPageProps> = () => {
       // `invalidatesTags: ['CourseProgress']` on the mutation triggers
       // an automatic refetch — no manual refetch needed.
       message.success('Lesson marked as completed!');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error:', error);
       setIsCurrentLessonCompleted(false);
-      message.error('Failed to mark lesson as completed');
+      message.error(error?.data?.message || 'Failed to mark lesson as completed');
     } finally {
       setIsCompletingLesson(false);
     }
   };
+
 
   // ALL useEffect HOOKS
   useEffect(() => {
@@ -395,8 +400,10 @@ const LearningPage: React.FC<LearningPageProps> = () => {
 
   // SINGLE EFFECT FOR LESSON INITIALIZATION - This runs once when course data is loaded
   useEffect(() => {
-    // Only run once when we have course structure and haven't initialized yet
-    if (!courseStructure || courseStructure.length === 0 || isInitialized) {
+    // Only run once when we have course structure and haven't initialized yet.
+    // Also wait for progress (loaded or failed): picking the next lesson to
+    // take needs it, and a locked saved lesson falls back to that lesson.
+    if (!courseStructure || courseStructure.length === 0 || isInitialized || progressLoading) {
       return;
     }
 
@@ -444,7 +451,16 @@ const LearningPage: React.FC<LearningPageProps> = () => {
     }
 
     // Validate and set the lesson
-    if (lastSelectedLessonId && lessonExists(lastSelectedLessonId)) {
+    // A saved lesson that's locked (Admissions opens lessons in order)
+    // falls through to the next lesson the student can actually take.
+    const isLockedLesson = (lessonId: string) =>
+      courseStructure.some((module: any) =>
+        (module.lessons ?? []).some((l: any) => String(l.id) === String(lessonId) && l.isLocked) ||
+        (module.submodules ?? []).some((sm: any) =>
+          (sm.lessons ?? []).some((l: any) => String(l.id) === String(lessonId) && l.isLocked),
+        ),
+      );
+    if (lastSelectedLessonId && lessonExists(lastSelectedLessonId) && !isLockedLesson(lastSelectedLessonId)) {
       console.log('Restoring lesson:', lastSelectedLessonId, 'for course:', courseName);
       setSelectedLessonId(lastSelectedLessonId);
       // Sync both storage keys with course-specific keys
@@ -484,7 +500,7 @@ const LearningPage: React.FC<LearningPageProps> = () => {
 
     // Mark as initialized so this doesn't run again
     setIsInitialized(true);
-  }, [courseStructure, userProgress, isInitialized, findNextIncompleteLesson, courseName]);
+  }, [courseStructure, userProgress, progressLoading, isInitialized, findNextIncompleteLesson, courseName]);
   
   // Update localStorage when lesson changes (but only after initialization)
   // Store with courseName to avoid conflicts between courses
@@ -511,6 +527,12 @@ const LearningPage: React.FC<LearningPageProps> = () => {
     // Reset allTasksCorrectlyCompleted when lesson changes
     setAllTasksCorrectlyCompleted(false);
   }, [userProgress?.progress, selectedLessonId, isCompletingLesson]);
+
+  // A quiz score belongs to one lesson: clear it when the lesson changes so
+  // the next lesson can't inherit it (and be auto-completed by it).
+  useEffect(() => {
+    setTasksScore(null);
+  }, [selectedLessonId]);
 
   useEffect(() => {
     if (structureError) {
@@ -639,13 +661,37 @@ const LearningPage: React.FC<LearningPageProps> = () => {
       }).unwrap();
 
       message.success(selectedLesson.lessonType === 'pdf' ? 'PDF lesson completed!' : 'Lesson completed!');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error:', error);
       setIsCurrentLessonCompleted(false);
-      message.error('Failed to mark lesson as completed');
+      message.error(error?.data?.message || 'Failed to mark lesson as completed');
     } finally {
       setIsCompletingLesson(false);
     }
+  };
+  // Passing a lesson's practice questions (80%) completes it, which opens
+  // the next lesson: no separate "Mark as complete" click needed.
+  const autoCompletedRef = React.useRef<string | null>(null);
+  useEffect(() => {
+    if (!selectedLesson?.id || selectedLesson.isLocked || isSelectedLessonCompleted) return;
+    if (!lessonTasks || lessonTasks.length === 0) return;
+    // While a new lesson's questions load, the query still holds the
+    // previous lesson's: only act on questions that belong to this lesson.
+    if (!lessonTasks.every((task: any) => String(task.lessonId) === String(selectedLesson.id))) return;
+    if (!tasksScore || tasksScore.percentage < 80 || !canCompleteLesson) return;
+    if (!enrollmentStatus?.isEnrolled || isCompletingLesson) return;
+    if (autoCompletedRef.current === selectedLesson.id) return;
+    autoCompletedRef.current = selectedLesson.id;
+    void completeSelectedLesson();
+    // completeSelectedLesson is recreated each render; the ref guards repeats.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedLesson?.id, selectedLesson?.isLocked, isSelectedLessonCompleted, lessonTasks, tasksScore, canCompleteLesson, enrollmentStatus?.isEnrolled, isCompletingLesson]);
+
+  const goToLesson = (lessonId: string) => {
+    const id = String(lessonId);
+    setSelectedLessonId(id);
+    localStorage.setItem(`topcoach-selected-lesson-${courseName}`, id);
+    localStorage.setItem(`${LAST_VIEWED_KEY}-${courseName}`, JSON.stringify({ id, ts: Date.now() }));
   };
 
   useEffect(() => {
@@ -906,9 +952,7 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                     </span>
                   )}
                 </div>
-                {((selectedLesson.lessonType === 'pdf' && selectedLesson.contentUrl) ||
-                  (selectedLesson.lessonType === 'video' && selectedLesson.useVdoCipher)) &&
-                  !isSelectedLessonCompleted && (
+                {!selectedLesson.isLocked && !isSelectedLessonCompleted && (
                   <div className="lh-action">
                     <button
                       type="button"
@@ -922,10 +966,49 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                     </button>
                   </div>
                 )}
+                {!selectedLesson.isLocked && isSelectedLessonCompleted && nextLesson && !nextLesson.isLocked && (
+                  <div className="lh-action">
+                    <button
+                      type="button"
+                      className="tc-btn tc-btn--primary tc-btn--sm"
+                      onClick={() => goToLesson(String(nextLesson.id))}
+                    >
+                      {t('Next lesson')}
+                      <ChevronRight size={16} aria-hidden />
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="lesson-content">
-                {!selectedLesson.contentUrl && selectedLesson.lessonType !== 'text' && !selectedLesson.useVdoCipher ? (
+                {selectedLesson.isLocked ? (
+                  <section className="lesson-locked" aria-label={t('Locked lesson') as string}>
+                    <span className="lesson-locked__icon" aria-hidden>
+                      <Lock size={22} />
+                    </span>
+                    <h2>{t('This lesson is locked')}</h2>
+                    <p>
+                      {previousLesson ? (
+                        <>
+                          {t('Finish')} <strong>{previousLesson.title}</strong>{' '}
+                          {t('and pass its practice questions to unlock this lesson.')}
+                        </>
+                      ) : (
+                        t('Finish the previous lesson to unlock this one.')
+                      )}
+                    </p>
+                    {previousLesson && (
+                      <button
+                        type="button"
+                        className="tc-btn tc-btn--primary tc-btn--sm"
+                        onClick={() => goToLesson(String(previousLesson.id))}
+                      >
+                        <ChevronLeft size={16} aria-hidden />
+                        {t('Go to previous lesson')}
+                      </button>
+                    )}
+                  </section>
+                ) : !selectedLesson.contentUrl && selectedLesson.lessonType !== 'text' && !selectedLesson.useVdoCipher ? (
                   <div className="lesson-error">
                     <h2>{t('Content not available')}</h2>
                     <p>{t('This lesson has no video/PDF. Please contact support.')}</p>
@@ -1005,7 +1088,7 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                 )}
 
                 {/* About This Lesson - Show immediately after video/PDF */}
-                {selectedLesson.description && (
+                {selectedLesson.description && !selectedLesson.isLocked && (
                   <div className="lesson-description">
                     <h3>About This Lesson</h3>
                     <p>{selectedLesson.description}</p>
@@ -1013,14 +1096,21 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                 )}
 
                 {/* Task Submission Component - Show after About This Lesson */}
-                {selectedLesson && selectedLesson.id && (
+                {selectedLesson && selectedLesson.id && !selectedLesson.isLocked && (
                   <TaskSubmission
                     lessonId={selectedLesson.id}
                     onAllTasksCorrectlyCompleted={() => {
                       setAllTasksCorrectlyCompleted(true);
                     }}
                     onTasksScoreUpdate={(correctCount, totalCount, percentage) => {
-                      setTasksScore({ correct: correctCount, total: totalCount, percentage });
+                      // Keep the same object when nothing changed: this callback is
+                      // re-created every render, and the quiz re-reports its score
+                      // whenever it changes, so a fresh object here looped forever.
+                      setTasksScore((prev) =>
+                        prev && prev.correct === correctCount && prev.total === totalCount && prev.percentage === percentage
+                          ? prev
+                          : { correct: correctCount, total: totalCount, percentage },
+                      );
                       if (percentage >= 80) {
                         setAllTasksCorrectlyCompleted(true);
                       } else {

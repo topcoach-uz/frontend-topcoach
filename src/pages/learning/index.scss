@@ -355,6 +355,52 @@ $gap: 12px;
     .lesson-content {
       padding: 24px 32px 32px;
 
+      // Locked lesson (Admissions opens lessons in order): one calm panel
+      // saying what to finish first, with a way to go there.
+      .lesson-locked {
+        @include lg.lg-inset;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        max-width: 520px;
+        margin: 24px auto;
+        padding: 36px 32px 32px;
+        border-radius: var(--tc-radius-lg);
+        text-align: center;
+
+        &__icon {
+          display: inline-grid;
+          place-items: center;
+          width: 52px;
+          height: 52px;
+          margin-bottom: 4px;
+          border-radius: 50%;
+          background: var(--tc-blush);
+          color: var(--tc-brand);
+        }
+        h2 {
+          margin: 0;
+          color: var(--tc-ink);
+          font-family: var(--tc-font);
+          font-size: var(--tc-text-h3);
+          font-weight: 600;
+          letter-spacing: -0.01em;
+        }
+        p {
+          max-width: 40ch;
+          margin: 0 0 8px;
+          color: var(--tc-muted);
+          font-size: var(--tc-text-body-sm);
+          line-height: 1.55;
+
+          strong {
+            color: var(--tc-ink);
+            font-weight: 600;
+          }
+        }
+      }
+
       .lesson-description {
         @include lg.lg-inset;
         border-radius: var(--tc-radius-md);
