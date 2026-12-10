@@ -27,6 +27,9 @@
   --satx-inset-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
   --satx-rw: var(--tc-warning);
 
+  // Layout responds to the space SAT Prep actually has, not the window: the
+  // My learning panel (272px) can be open or folded at any window width.
+  container: satx / inline-size;
   position: relative;
   isolation: isolate;
   display: flex;
@@ -2766,7 +2769,7 @@
 
 // The sticky set card never grows past the window: its bottom (Start) stays
 // reachable, and it scrolls inside itself when the selection is long.
-@media (min-width: 1101px) {
+@container satx (min-width: 801px) {
   .satx-practice__side {
     max-height: calc(100dvh - 32px);
     overflow-y: auto;
@@ -2891,6 +2894,33 @@
   }
   &[aria-disabled='true'] {
     cursor: default;
+  }
+}
+
+// Narrow set card (practice column beside the skills on tablets / with the
+// panel open): drop the tick so "Medium" and its count fit; on/off still
+// reads from the tint versus the outline.
+.satx-set {
+  container: satx-set / inline-size;
+}
+@container satx-set (max-width: 300px) {
+  .satx-diff {
+    grid-template-columns: minmax(0, auto);
+    grid-template-areas:
+      'label'
+      'count';
+    padding-inline: 6px;
+    text-align: center;
+    &:not(:has(small)) {
+      grid-template-areas: 'label';
+    }
+    .satx-diff__check {
+      display: none;
+    }
+    .satx-diff__label,
+    small {
+      text-align: center;
+    }
   }
 }
 
@@ -3216,7 +3246,8 @@
   justify-content: flex-start;
   flex-wrap: wrap;
   .satx-search {
-    flex: 0 1 340px;
+    flex: 1 1 180px;
+    max-width: 340px;
     height: 38px; // same height as the switcher beside it
   }
 }
@@ -3224,12 +3255,14 @@
   // Phones: the switcher fills the row, so search takes the full row below.
   .satx-libbar .satx-search {
     flex: 1 1 100%;
+    max-width: none;
     height: 44px;
   }
 }
 
 // ═══ Tablet ══════════════════════════════════════════════════════════
-@media (max-width: 1280px) {
+// Container widths (the page column), so they hold with the panel open too.
+@container satx (max-width: 1124px) {
   .satx-score {
     gap: 24px;
   }
@@ -3247,24 +3280,34 @@
   }
 }
 
-@media (max-width: 1100px) {
+@container satx (max-width: 952px) {
   .satx-grid--main,
-  .satx-grid--practice,
   .satx-grid--mocks {
     grid-template-columns: minmax(0, 1fr);
   }
   .satx-grid--library {
     grid-template-columns: 240px minmax(0, 1fr);
   }
-  .satx-practice__side {
-    position: static;
+  .satx-grid--practice {
+    grid-template-columns: minmax(0, 1fr) 320px;
   }
   .satx-focus__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 900px) {
+// Practice: the set card (and its Start button) stays beside the skills
+// until the column is too narrow for both.
+@container satx (max-width: 800px) {
+  .satx-grid--practice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .satx-practice__side {
+    position: static;
+  }
+}
+
+@container satx (max-width: 752px) {
   .satx-grid--library {
     grid-template-columns: minmax(0, 1fr);
   }
