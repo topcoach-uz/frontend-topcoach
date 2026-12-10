@@ -1,92 +1,86 @@
-import SatTargetScore from './SatTargetScore';
+import SatTargetScore from "./SatTargetScore";
+import SatPreviousScore from "./SatPreviousScore";
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, BookOpen, Flame, RotateCcw, Timer } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Flag, Flame, Play, Plus, Timer } from "lucide-react";
 import { message } from "antd";
 import { useLazyFilterSatQuestionsQuery } from "src/app/services/sat-prep";
-import { useGetSatProgressQuery } from "src/app/services/sat-prep/local-progress";
+import { useGetSatProgressQuery, type SkillMastery } from "src/app/services/sat-prep/local-progress";
 import { useGetMarkedQuestionsQuery } from "src/app/services/sat-prep/library";
 import { useGetSatStudyGoalQuery } from "src/app/services/sat-prep/study-goal";
 import {
+  baselineDate,
   baselineTotal,
   continueAction,
-  journeyScale,
+  didToday,
   scoreBreakdown,
+  sectionTrend,
+  currentWeek,
   streakState,
   weakestSkills,
 } from "./sat-overview-model";
 import { answeredCount, findResumableRun } from "./satRunState";
+import { MOCK_TESTS } from "./sat-mock-catalog";
 import { useStudentProfile } from "src/hooks/useStudentHub";
 import { useGetAdmissionsProfileQuery } from "src/app/services/admissionsProfileApi";
-import "./sat-platform.scss";
+import { ErrorState, Spinner } from "src/components/student-hub/ui";
+import { SatxHeaderActions } from "src/components/sat-prep/satx/SatxHeader";
+import { Card, IconTile, Meter, Ring, ScoreGauge, accuracyTone, rise } from "src/components/sat-prep/satx/primitives";
 
 const BASE = "/student-hub/sat-prep";
+const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
 const SatDashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { data, isLoading, isError, refetch } = useGetSatProgressQuery();
   const { data: marked = [] } = useGetMarkedQuestionsQuery();
   const [getQuestions, { isFetching }] = useLazyFilterSatQuestionsQuery();
+  const [startingSkill, setStartingSkill] = React.useState<string | null>(null);
   const { data: goal } = useGetSatStudyGoalQuery();
   const [resumable] = React.useState(() => findResumableRun());
-  const score = scoreBreakdown(data?.mockSessions ?? []);
+  const [previousOpen, setPreviousOpen] = React.useState(false);
+  const mockSessions = data?.mockSessions ?? [];
+  const score = scoreBreakdown(mockSessions);
   // The SAT the student reported in their Academic profile (official score).
   const { profile } = useStudentProfile();
   // Onboarding stores the SAT on the admissions profile instead; students who
   // only filled that in used to see no score here at all.
   const { data: admissions } = useGetAdmissionsProfileQuery();
-  const reported = profileSatScore(
-    profile?.academicProfile?.testScores?.sat,
-    admissions?.satScore,
-  );
+  const reported = profileSatScore(profile?.academicProfile?.testScores?.sat, admissions?.satScore);
   // Headline: latest mock estimate; until both mocks exist, the profile score.
   const headline = score.total ?? reported?.total ?? null;
   const fromProfile = score.total == null && reported?.total != null;
   const target = goal?.targetScore ?? null;
-  const scale = journeyScale({
-    current: headline,
-    baseline: baselineTotal(data?.mockSessions ?? []) ?? reported?.total ?? null,
-    target,
-  });
+  const allSessions = [...(data?.recentSessions ?? []), ...mockSessions, ...(data?.packSessions ?? [])];
   const streak = streakState({
     count: data?.streak.count ?? 0,
     lastPracticeDate: data?.streak.lastPracticeDate ?? null,
-    sessions: [
-      ...(data?.recentSessions ?? []),
-      ...(data?.mockSessions ?? []),
-      ...(data?.packSessions ?? []),
-    ],
+    sessions: allSessions,
   });
   const skills = weakestSkills(data?.masteryRows ?? []);
   const focus = skills[0];
   const next = continueAction({
-    resume: resumable
-      ? { answered: answeredCount(resumable.run), total: resumable.total }
-      : null,
+    resume: resumable ? { answered: answeredCount(resumable.run), total: resumable.total } : null,
     hasScore: score.total != null,
-    mockCount: data?.mockSessions.length ?? 0,
+    mockCount: mockSessions.length,
     focusSkill: focus?.skill ?? null,
   });
-  const runContinue = () => {
-    if (next.kind === "resume") navigate(`${BASE}/runner`);
-    else if (next.kind === "practice") void startPractice();
-    else navigate(`${BASE}/mock-tests`);
-  };
-  const startPractice = async () => {
-    if (!focus) {
+
+  const startPractice = async (skill: SkillMastery | undefined = focus) => {
+    if (!skill) {
       navigate(`${BASE}/practice`);
       return;
     }
+    setStartingSkill(skill.skill);
     try {
       const result = await getQuestions({
-        section: focus.section,
-        skill: focus.skill,
+        section: skill.section,
+        skill: skill.skill,
         limit: 10,
         order: "random",
       }).unwrap();
       if (!result.items.length) {
-        message.info(
-          "No questions available for this skill. Choose another topic.",
-        );
+        message.info("No questions available for this skill. Choose another topic.");
         navigate(`${BASE}/practice`);
         return;
       }
@@ -94,301 +88,358 @@ const SatDashboardPage: React.FC = () => {
       sessionStorage.setItem(
         "sat-mock-test-meta",
         JSON.stringify({
-          title: `${focus.skill} practice`,
-          section: focus.section,
+          title: `${skill.skill} practice`,
+          section: skill.section,
           mode: "practice",
         }),
       );
       navigate(`${BASE}/runner`);
     } catch {
       message.error("Could not start practice. Please try again.");
+    } finally {
+      setStartingSkill(null);
     }
   };
+  const runContinue = () => {
+    if (next.kind === "resume") navigate(`${BASE}/runner`);
+    else if (next.kind === "practice") void startPractice();
+    else navigate(`${BASE}/mock-tests`);
+  };
+
+  const headerActions = (
+    <SatxHeaderActions>
+      <Link className="satx-btn satx-btn--outline" to={`${BASE}/mock-tests`}>
+        <Timer size={16} aria-hidden /> Take a mock
+      </Link>
+      <Link className="satx-btn satx-btn--primary" to={`${BASE}/practice`}>
+        <Play size={14} fill="currentColor" aria-hidden /> Start practice
+      </Link>
+    </SatxHeaderActions>
+  );
+
   if (isLoading)
     return (
-      <div className="sat-platform sat-platform__empty" role="status">
-        Loading your SAT progress…
-      </div>
+      <>
+        {headerActions}
+        <div className="satx-state" role="status">
+          <Spinner />
+          Loading your SAT progress…
+        </div>
+      </>
     );
   if (isError)
     return (
-      <div className="sat-platform sat-platform__empty">
-        <h1>Your SAT overview</h1>
-        <p>We couldn’t load your progress.</p>
-        <button className="sat-action" onClick={() => refetch()}>
-          Try again
-        </button>
-      </div>
+      <>
+        {headerActions}
+        <ErrorState
+          title="We couldn’t load your progress"
+          description="Check your connection and try again."
+          onRetry={() => refetch()}
+        />
+      </>
     );
-  const hasMocks =
-    typeof score.math === "object" || typeof score.reading === "object";
+
+  const baseline = baselineTotal(mockSessions);
+  const since = baselineDate(mockSessions);
+  const totalDelta = score.total != null && baseline != null && since ? score.total - baseline : null;
+  const mathTrend = sectionTrend(mockSessions, "math");
+  const rwTrend = sectionTrend(mockSessions, "reading-writing");
+  const sections = [
+    { key: "math", label: "Math", value: score.math?.estimatedScore ?? reported?.math ?? null, delta: score.math ? mathTrend.delta : null },
+    {
+      key: "rw",
+      label: "Reading & Writing",
+      value: score.reading?.estimatedScore ?? reported?.readingWriting ?? null,
+      delta: score.reading ? rwTrend.delta : null,
+    },
+  ];
+  const week = currentWeek(allSessions.map((s) => s.completedAt).concat(data?.streak.lastPracticeDate ?? []));
+  const weekDays = week.filter((d) => d.practised).length;
+  const uniqueMocks = new Set(mockSessions.map((s) => s.mockId).filter(Boolean)).size;
+
+  const cta =
+    next.kind === "practice" && focus
+      ? { label: `Practise ${focus.skill}`, title: "Your weakest skill", detail: `${focus.pct}% accuracy · up to 10 questions` }
+      : next.kind === "resume"
+        ? { label: next.label, title: resumable?.title ?? "Your test", detail: next.detail }
+        : { label: next.label, title: next.detail, detail: next.kind === "first-mock" ? "Timed Math or Reading & Writing" : "Timed like test day" };
+
+  const steps = [
+    {
+      key: "practice",
+      done: didToday(allSessions, "practice"),
+      title: focus ? `Recover points from ${focus.skill}` : "Choose a practice topic",
+      meta: focus ? `${focus.pct}% accuracy · 10 questions` : "Math or Reading & Writing",
+      action: (primary: boolean) => (
+        <button
+          type="button"
+          className={`satx-btn satx-btn--sm ${primary ? "satx-btn--primary" : "satx-btn--outline"}`}
+          disabled={isFetching}
+          onClick={() => void startPractice()}
+        >
+          {startingSkill && startingSkill === focus?.skill ? "Preparing…" : "Practice"}
+        </button>
+      ),
+    },
+    {
+      key: "review",
+      done: false,
+      title: marked.length ? `Review ${marked.length} saved question${marked.length === 1 ? "" : "s"}` : "Revisit your saved questions",
+      meta: marked.length ? "Check your reasoning and the explanations" : "Flag questions during practice",
+      action: (primary: boolean) => (
+        <Link className={`satx-btn satx-btn--sm ${primary ? "satx-btn--primary" : "satx-btn--outline"}`} to={`${BASE}/library?tab=marked`}>
+          Review
+        </Link>
+      ),
+    },
+    {
+      key: "timed",
+      done: didToday(allSessions, "mock"),
+      title: "Practise under SAT timing",
+      meta: "Timed Math or Reading & Writing section",
+      action: (primary: boolean) => (
+        <Link className={`satx-btn satx-btn--sm ${primary ? "satx-btn--primary" : "satx-btn--outline"}`} to={`${BASE}/mock-tests`}>
+          Choose mock
+        </Link>
+      ),
+    },
+  ];
+  const doneCount = steps.filter((s) => s.done).length;
+  const currentStep = steps.find((s) => !s.done)?.key;
+
   return (
-    <div className="sat-platform">
+    <div className="satx-page satx-overview">
+      {headerActions}
+
       {resumable && (
-        <div className="sat-platform__resume" role="status">
-          <div>
-            <strong>Resume your test</strong>
+        <Card className="satx-resume" style={rise(0)}>
+          <IconTile size="lg">
+            <Timer size={20} aria-hidden />
+          </IconTile>
+          <div className="satx-resume__text">
+            <strong>Resume {resumable.title}</strong>
             <span>
-              {resumable.title} · {answeredCount(resumable.run)} of{" "}
-              {resumable.total} answered
+              {answeredCount(resumable.run)} of {resumable.total} answered
             </span>
           </div>
-          <button className="sat-action" onClick={() => navigate(`${BASE}/runner`)}>
-            Resume
-            <span>
-              <ArrowRight size={15} />
-            </span>
+          <Meter
+            className="satx-resume__meter"
+            value={resumable.total ? answeredCount(resumable.run) / resumable.total : 0}
+            tone="amber"
+            label={`${answeredCount(resumable.run)} of ${resumable.total} answered`}
+          />
+          <button type="button" className="satx-btn satx-btn--primary" onClick={() => navigate(`${BASE}/runner`)}>
+            Resume <span className="satx-hide-phone">test</span> <ArrowRight size={16} aria-hidden />
           </button>
-        </div>
+        </Card>
       )}
-      <section className="sat-platform__hero">
-        <div className="sat-platform__journey-top">
-          <h1 className="sat-platform__eyebrow">SAT score journey</h1>
-          {score.total != null ? <span>Latest section mock estimates</span> : fromProfile ? <span>From your Academic profile</span> : null}
-        </div>
-        <div className="sat-platform__score-line">
-          {headline != null ? (
-            <div>
-              <strong>{headline}</strong>
-              <span>{fromProfile ? "Your SAT score · from your profile" : "Latest combined estimate"}</span>
-              {!fromProfile && reported?.total != null && (
-                <small className="sat-platform__profile-score">Official SAT in your profile: {reported.total}</small>
+
+      <div className="satx-grid satx-grid--main">
+        <div className="satx-col">
+          <Card className="satx-score" style={rise(1)} aria-label="Your SAT score">
+            <div className="satx-score__gauge">
+              <ScoreGauge value={headline} target={target} caption={fromProfile ? "Previous SAT" : "Estimated score"} />
+              {headline == null ? (
+                <div className="satx-score__empty">
+                  <p>Add a SAT you’ve taken, or take a mock to estimate one.</p>
+                  <button type="button" className="satx-btn satx-btn--outline satx-btn--sm" onClick={() => setPreviousOpen(true)}>
+                    <Plus size={15} aria-hidden /> Add previous score
+                  </button>
+                </div>
+              ) : (
+                <div className="satx-score__meta">
+                  {totalDelta != null && totalDelta !== 0 && (
+                    <span className={`satx-pill ${totalDelta > 0 ? "satx-pill--ok" : "satx-pill--danger"}`}>
+                      {totalDelta > 0 ? "↑" : "↓"} {Math.abs(totalDelta)} since {fmtDay(since!)}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className="satx-chip satx-chip--sm"
+                    aria-label={reported?.total != null ? `Edit previous SAT score (${reported.total})` : "Add previous SAT score"}
+                    onClick={() => setPreviousOpen(true)}
+                  >
+                    {reported?.total != null ? (
+                      <>
+                        {fromProfile ? "Official score" : `Previous SAT ${reported.total}`} · <b>Edit</b>
+                      </>
+                    ) : (
+                      <>
+                        <Plus size={13} aria-hidden /> Add previous SAT
+                      </>
+                    )}
+                  </button>
+                </div>
               )}
             </div>
-          ) : (
-            <div />
-          )}
-          <SatTargetScore score={headline} />
-        </div>
-        <div className="sat-platform__score-track" aria-hidden="true">
-          <i style={{ width: `${scale.pct}%` }} />
-          {target != null && scale.markerPct != null && (
-            <b
-              className="sat-platform__score-marker"
-              style={{ left: `${scale.markerPct}%` }}
-            />
-          )}
-        </div>
-        {headline != null && (
-          <div className="sat-platform__journey-meta">
-            <span>
-              {fromProfile
-                ? [
-                    reported?.math != null ? `Math ${reported.math}` : null,
-                    reported?.readingWriting != null ? `Reading & Writing ${reported.readingWriting}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ") || "From your Academic profile"
-                : "Based on your latest Math and Reading & Writing mocks"}
-            </span>
-            {target != null && (
-              <span>
-                {scale.toGo
-                  ? `${scale.toGo} points to go · ${scale.min} → ${target}`
-                  : "Target reached"}
-              </span>
-            )}
-          </div>
-        )}
-        <div className="sat-platform__hero-action">
-          <button
-            className="sat-action sat-action--primary"
-            disabled={isFetching}
-            onClick={runContinue}
-          >
-            {isFetching ? "Preparing practice…" : `Continue: ${next.label}`}
-            <span>
-              <ArrowRight size={16} />
-            </span>
-          </button>
-          <p>{next.detail}</p>
-        </div>
-      </section>
-      <section
-        className={`sat-streak${streak.atRisk ? " sat-streak--risk" : ""}`}
-        aria-label="Study streak"
-      >
-        <Flame size={22} aria-hidden="true" />
-        <div>
-          <strong>
-            {streak.count
-              ? `${streak.count}-day streak`
-              : "Practise today to start a streak"}
-          </strong>
-          {streak.count > 0 && (
-            <span>
-              {streak.atRisk
-                ? "Practise today to keep it going"
-                : streak.doneToday
-                  ? "You practised today"
-                  : "One practice session today"}
-            </span>
-          )}
-        </div>
-        {streak.count > 0 && (
-          <span
-            className={`sat-streak__goal${streak.doneToday ? " is-done" : ""}`}
-          >
-            {streak.doneToday ? "Done today" : "Not done yet"}
-          </span>
-        )}
-      </section>
-      <section className="sat-platform__plan">
-        <header>
-          <h2>Your next steps</h2>
-        </header>
-        <div className="sat-platform__tasks">
-          <div className="sat-platform__task sat-platform__task--active">
-            <span className="sat-platform__step">01</span>
-            <div>
-              <h3>
-                {focus
-                  ? `Recover points from ${focus.skill}`
-                  : "Choose a practice topic"}
-              </h3>
-              <p>
-                {focus
-                  ? `${focus.pct}% accuracy · ${focus.attempts} tracked answers`
-                  : "Math or Reading & Writing"}
-              </p>
-            </div>
-            <button
-              className="sat-action"
-              disabled={isFetching}
-              onClick={startPractice}
-            >
-              Practice
-              <span>
-                <ArrowRight size={15} />
-              </span>
-            </button>
-          </div>
-          <div className="sat-platform__task">
-            <span className="sat-platform__step">02</span>
-            <div>
-              <h3>
-                {marked.length
-                  ? `Review ${marked.length} saved question${marked.length === 1 ? "" : "s"}`
-                  : "Revisit your saved questions"}
-              </h3>
-              <p>
-                {marked.length
-                  ? "Check your reasoning and read the explanation."
-                  : "Flag questions during practice."}
-              </p>
-            </div>
-            <Link className="sat-action" to={`${BASE}/library?tab=marked`}>
-              Review
-              <span>
-                <RotateCcw size={15} />
-              </span>
-            </Link>
-          </div>
-          <div className="sat-platform__task">
-            <span className="sat-platform__step">03</span>
-            <div>
-              <h3>Practise under SAT timing</h3>
-              <p>Choose Math or Reading & Writing</p>
-            </div>
-            <Link className="sat-action" to={`${BASE}/mock-tests`}>
-              Choose mock
-              <span>
-                <Timer size={15} />
-              </span>
-            </Link>
-          </div>
-        </div>
-      </section>
-      {focus && (
-        <div className="sat-platform__selection">
-          <span>Selected for practice</span>
-          <strong>{focus.skill}</strong>
-          <span>
-            {focus.pct}% accuracy ·{" "}
-            {Math.max(0, focus.attempts - focus.correct)} incorrect answers
-            tracked
-          </span>
-        </div>
-      )}
-      {(skills.length > 0 || hasMocks) && (
-        <section className="sat-platform__performance">
-          {skills.length > 0 && (
-            <div>
-              <header>
-                <h2>Where to focus next</h2>
-                <Link to={`${BASE}/review`}>
-                  All progress <ArrowRight size={14} />
-                </Link>
-              </header>
-              {skills.slice(0, 3).map((skill) => (
-                <div
-                  className="sat-platform__skill"
-                  key={`${skill.section}-${skill.skill}`}
-                >
-                  <div>
-                    <strong>{skill.skill}</strong>
-                    <span>{skill.pct}%</span>
+            <span className="satx-score__divider" aria-hidden />
+            <div className="satx-score__details">
+              <SatTargetScore score={headline} />
+              <div className="satx-score__sections">
+                {sections.map((s) => (
+                  <div className="satx-section" key={s.key}>
+                    <div className="satx-section__head">
+                      <span>{s.label}</span>
+                      {s.delta != null && s.delta !== 0 && (
+                        <b className={s.delta > 0 ? "is-up" : "is-down"}>
+                          {s.delta > 0 ? "↑" : "↓"} {Math.abs(s.delta)}
+                        </b>
+                      )}
+                    </div>
+                    <div className="satx-section__value">
+                      <strong className={s.value == null ? "is-empty" : undefined}>{s.value ?? "—"}</strong>
+                      <small>/ 800</small>
+                    </div>
+                    <Meter value={s.value != null ? s.value / 800 : 0} size="sm" label={`${s.label} ${s.value ?? "no score"} of 800`} />
                   </div>
-                  <p>
-                    {skill.domain} · {skill.attempts} answers
-                  </p>
-                  <div className="sat-platform__bar">
-                    <i
-                      style={{
-                        width: `${Math.min(100, Math.max(0, skill.pct))}%`,
-                      }}
-                    />
+                ))}
+              </div>
+              <div className="satx-score__cta">
+                <button
+                  type="button"
+                  className="satx-btn satx-btn--primary satx-btn--lg"
+                  disabled={isFetching}
+                  onClick={runContinue}
+                >
+                  {next.kind === "practice" && startingSkill != null && startingSkill === focus?.skill ? "Preparing practice…" : cta.label}
+                  <ArrowRight size={17} aria-hidden />
+                </button>
+                <p>
+                  <span>{cta.title}</span>
+                  <small>{cta.detail}</small>
+                </p>
+              </div>
+            </div>
+          </Card>
+        </div>
+
+        <Card className="satx-plan" style={rise(2)} aria-labelledby="satx-plan-title">
+          <div className="satx-card-head">
+            <h2 id="satx-plan-title">Today’s plan</h2>
+            <span className="satx-muted">
+              {doneCount} of {steps.length} done
+            </span>
+          </div>
+          <Meter value={doneCount / steps.length} label={`${doneCount} of ${steps.length} steps done today`} />
+          <ol className="satx-steps">
+            {steps.map((step, i) => {
+              const state = step.done ? "done" : step.key === currentStep ? "now" : "todo";
+              return (
+                <li key={step.key} className={`satx-step is-${state}`}>
+                  <span className="satx-step__marker" aria-hidden>
+                    {step.done ? <Check size={14} strokeWidth={2.6} /> : i + 1}
+                  </span>
+                  <div className="satx-step__text">
+                    <strong>{step.title}</strong>
+                    <span>{step.done ? "Done today" : step.meta}</span>
+                  </div>
+                  {!step.done && step.action(state === "now")}
+                </li>
+              );
+            })}
+          </ol>
+        </Card>
+      </div>
+
+      <div className="satx-grid satx-grid--main">
+        <Card className="satx-focus" style={rise(3)} aria-labelledby="satx-focus-title">
+          <div className="satx-card-head">
+            <h2 id="satx-focus-title">
+              Where to focus next {skills.length > 0 && <small>Your {Math.min(3, skills.length)} weakest skills</small>}
+            </h2>
+            <Link className="satx-link" to={`${BASE}/review`}>
+              All progress <ArrowRight size={14} aria-hidden />
+            </Link>
+          </div>
+          {skills.length ? (
+            <div className="satx-focus__grid">
+              {skills.slice(0, 3).map((skill) => (
+                <div className="satx-focus__item" key={`${skill.section}-${skill.skill}`}>
+                  <Ring pct={skill.pct} tone={accuracyTone(skill.pct)} label={`${skill.skill}: ${skill.pct}% accuracy`} />
+                  <div className="satx-focus__text">
+                    <strong>{skill.skill}</strong>
+                    <span>{skill.domain}</span>
+                    <button
+                      type="button"
+                      className="satx-link"
+                      disabled={isFetching}
+                      onClick={() => void startPractice(skill)}
+                    >
+                      {startingSkill === skill.skill ? "Preparing…" : "Practice"} <ArrowRight size={14} aria-hidden />
+                    </button>
                   </div>
                 </div>
               ))}
             </div>
+          ) : (
+            <p className="satx-empty">Complete a practice set to see which skills to focus on.</p>
           )}
-          {hasMocks && (
-            <div className="sat-platform__breakdown">
-              <header>
-                <h2>Your section mocks</h2>
-                {score.total != null && (
-                  <span className="sat-platform__combined">
-                    {score.total}
-                    <small> combined</small>
+        </Card>
+
+        <Card className="satx-activity" style={rise(4)} aria-label="Your activity">
+          <div className="satx-activity__head">
+            <Flame size={18} aria-hidden className="satx-brand-icon" />
+            <strong>
+              {streak.count}-day streak
+            </strong>
+            <span
+              className={`satx-pill ${streak.doneToday ? "satx-pill--ok" : streak.atRisk || !streak.count ? "satx-pill--warn" : ""}`}
+            >
+              {streak.doneToday ? "You practised today" : streak.count ? "Practise today to keep it" : "Practise today to start one"}
+            </span>
+          </div>
+          <div className="satx-week__head">
+            <span>This week</span>
+            <span>
+              <b>{weekDays}</b> of 7 days
+            </span>
+          </div>
+          <ol className="satx-week" aria-label="Practice this week, Monday to Sunday">
+            {week.map((day) => {
+              const state = day.practised ? "practised" : day.future ? "upcoming" : day.today ? "not yet today" : "no practice";
+              return (
+                <li
+                  key={day.key}
+                  className={`${day.practised ? "is-on" : ""}${day.today ? " is-today" : ""}${day.future ? " is-future" : ""}`}
+                  title={`${day.long}: ${state}`}
+                >
+                  <span className="satx-week__day" aria-hidden>
+                    {day.short}
                   </span>
-                )}
-              </header>
-              <div className="sat-platform__sections">
-                {[
-                  ["Math", score.math],
-                  ["Reading & Writing", score.reading],
-                ].map(([label, session]) => {
-                  const s = typeof session === "object" ? session : undefined;
-                  if (!s) return null;
-                  return (
-                    <div key={String(label)}>
-                      <span>{String(label)}</span>
-                      <strong>
-                        {s.estimatedScore ?? "—"}
-                        <small> / 800</small>
-                      </strong>
-                      {(() => {
-                        const official = label === "Math" ? reported?.math : reported?.readingWriting;
-                        return official != null ? <em className="sat-platform__profile-section">Profile: {official}</em> : null;
-                      })()}
-                      <p>
-                        {new Date(s.completedAt).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                        })}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-              <Link className="sat-platform__text-link" to={`${BASE}/review`}>
-                View your practice history <ArrowRight size={15} />
-              </Link>
-            </div>
-          )}
-        </section>
-      )}
+                  <i aria-hidden>{day.practised ? <Check size={14} strokeWidth={2.8} /> : day.date}</i>
+                  <span className="satx-sr">
+                    {day.long}: {state}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+          <Link className="satx-activity__row" to={`${BASE}/library?tab=marked`}>
+            <IconTile size="sm">
+              <Flag size={15} aria-hidden />
+            </IconTile>
+            <span>Saved questions</span>
+            <strong>{marked.length}</strong>
+            <ChevronRight size={16} aria-hidden />
+          </Link>
+          <Link className="satx-activity__row" to={`${BASE}/mock-tests`}>
+            <IconTile size="sm">
+              <Timer size={15} aria-hidden />
+            </IconTile>
+            <span>Section mocks</span>
+            <strong>
+              {uniqueMocks} <small>/ {MOCK_TESTS.length} done</small>
+            </strong>
+            <ChevronRight size={16} aria-hidden />
+          </Link>
+        </Card>
+      </div>
+      <SatPreviousScore
+        open={previousOpen}
+        onClose={() => setPreviousOpen(false)}
+        reported={reported}
+        removable={profileSatScore(profile?.academicProfile?.testScores?.sat)?.total != null}
+      />
     </div>
   );
 };

@@ -202,8 +202,12 @@ $lg-blush-solid: #f7e6e4;
   }
 }
 // Entrance for panels and cards (motion spec: docs/design-unification/MOTION.md).
+// Fill `backwards`, not `both`: with `both` the end frame sticks after the
+// animation and leaves `filter: blur(0px)` + a transform on every card for the
+// life of the page, which keeps each one on its own offscreen surface and makes
+// every glass (backdrop-filter) card inside it re-blur through it (scroll jank).
 @mixin lg-enter($delay: 0ms) {
-  animation: lg-materialize var(--tc-dur-enter, 460ms) var(--tc-ease, #{$lg-ease}) both;
+  animation: lg-materialize var(--tc-dur-enter, 460ms) var(--tc-ease, #{$lg-ease}) backwards;
   animation-delay: $delay;
 
   @media (prefers-reduced-motion: reduce) {

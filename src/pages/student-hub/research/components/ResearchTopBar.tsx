@@ -85,10 +85,14 @@ const ResearchTopBar: React.FC<ResearchTopBarProps> = ({
             'Research Program'
           )}
         </Breadcrumb>
-        <button type="button" className="rp-back" onClick={onBackToMain}>
-          <ArrowLeft size={15} aria-hidden />
-          {isModule ? 'All weeks' : 'My learning'}
-        </button>
+        {/* Overview has no Back (the trail and the workspace nav cover it);
+            a week returns to all weeks. */}
+        {isModule && (
+          <button type="button" className="rp-back" onClick={onBackToMain}>
+            <ArrowLeft size={15} aria-hidden />
+            All weeks
+          </button>
+        )}
       </div>
 
       <div className="rp-header__main">
