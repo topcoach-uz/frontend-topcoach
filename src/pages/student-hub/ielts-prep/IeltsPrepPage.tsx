@@ -4,7 +4,6 @@ import { useTypedSelector } from "src/app/store";
 import { displayName } from "src/utils/displayName";
 import IeltsWorkspace from "./IeltsWorkspace";
 import IeltsLessonPreview from "src/pages/learning/lesson-preview/IeltsLessonPreview";
-import Header from "src/components/layouts/components/header";
 import { ieltsStoragePrefix, toIeltsPath, toTopCoachPath } from "./routes";
 import { useGetIeltsListeningQuery, useGetIeltsReadingQuery, useGetIeltsWritingQuery, useGetIeltsSpeakingQuery, useGetIeltsCatalogQuery } from 'src/app/services/ieltsListeningApi';
 import { useLazyGetIeltsSubmissionsQuery, useCreateIeltsSubmissionMutation, useUploadIeltsRecordingMutation, useAssessIeltsSubmissionMutation, useDownloadIeltsRecordingMutation } from 'src/app/services/ieltsPracticeApi';
@@ -31,7 +30,6 @@ export default function IeltsPrepPage() {
   const speakingMatch = pagePath.match(/^\/ielts\/practice\/(academic|general-training)\/([^/]+)\/([1-8])\/speaking(?:\/([1-3]))?(?:\/|$)/);
   const speaking = useGetIeltsSpeakingQuery({ type: speakingMatch?.[1] || '', book: speakingMatch?.[2] || '', test: Number(speakingMatch?.[3] || 1), part: Number(speakingMatch?.[4] || 1), topic: new URLSearchParams(location.search).get('topic') || undefined }, { skip: !speakingMatch || !profile?.id, refetchOnMountOrArgChange: true });
   const { data: catalog } = useGetIeltsCatalogQuery(undefined, { skip: !profile?.id });
-  const browsing = ["/", "/ielts/practice/home", "/ielts/practice/general-training"].includes(pagePath);
 
   // Parent StudentHubGate owns authentication, role routing and profile loading.
   // Never create a demo session or reuse another user's local practice namespace.
@@ -46,7 +44,6 @@ export default function IeltsPrepPage() {
 
   return (
     <>
-      {browsing && <Header workspace />}
       {storageError && (
         <div
           role="alert"

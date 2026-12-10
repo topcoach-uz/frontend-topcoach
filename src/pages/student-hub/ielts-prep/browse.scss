@@ -1,0 +1,392 @@
+// IELTS prep dashboard (overview + Academic / General Training catalogs).
+// Renders inside the student workspace with the shared UI kit; this file only
+// lays out what the kit doesn't: the top row, toolbar, skill tiles and the
+// test cards. Tokens only (var(--tc-*)); glass via the lg-* mixins.
+@use '/src/styles/liquid-glass' as lg;
+
+.ielts-browse {
+  min-width: 0;
+}
+
+.ielts-dash {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tc-space-4);
+  min-width: 0;
+  width: 100%;
+  font-family: var(--tc-font);
+  color: var(--tc-text);
+
+  // Trail on the left, Back on the right (same row as the program overviews).
+  &__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--tc-space-3);
+    min-width: 0;
+
+    .applicant-breadcrumb {
+      min-width: 0;
+    }
+  }
+
+  &__page {
+    gap: var(--tc-space-5);
+  }
+
+  // Links styled as kit buttons keep their own colour inside .applicant-page.
+  .applicant-page a.tc-btn--primary,
+  .applicant-page a.tc-btn--primary:hover {
+    color: #fff;
+  }
+  .applicant-page a.tc-btn--secondary,
+  .applicant-page a.tc-btn--secondary:hover {
+    color: var(--tc-ink);
+  }
+
+  &__next .tc-section-head {
+    align-items: center;
+  }
+
+  &__rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tc-space-2);
+  }
+
+  &__go {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--tc-brand);
+    font-size: var(--tc-text-small);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  // ── Overview skill tiles ──────────────────────────────────────────────
+  &__skills {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: var(--tc-space-3);
+  }
+
+  &__skill {
+    @include lg.lg-inset;
+    display: flex;
+    flex-direction: column;
+    gap: var(--tc-space-2);
+    padding: var(--tc-space-5);
+    border-radius: var(--tc-radius-md);
+    color: var(--tc-text);
+    text-decoration: none;
+    transition:
+      border-color var(--tc-dur-1) var(--tc-ease-fade),
+      transform var(--tc-dur-2) var(--tc-ease);
+
+    h3 {
+      color: var(--tc-ink);
+    }
+    p {
+      font-size: var(--tc-text-small);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        border-color: rgba(139, 0, 0, 0.25);
+        transform: translateY(-1px);
+      }
+    }
+  }
+
+  &__skill-icon,
+  &__book-icon,
+  &__mini-icon {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    border-radius: var(--tc-radius-md);
+    background: var(--tc-blush);
+    color: var(--tc-brand);
+  }
+  &__skill-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  // ── Catalog ───────────────────────────────────────────────────────────
+  &__format {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tc-space-2) var(--tc-space-4);
+  }
+  &__hint {
+    color: var(--tc-muted);
+    font-size: var(--tc-text-small);
+  }
+
+  &__stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--tc-space-3);
+  }
+
+  &__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--tc-space-3);
+  }
+  &__search {
+    flex: 1 1 320px;
+    min-width: 0;
+    margin: 0;
+  }
+  &__book.ant-select {
+    flex: 0 0 200px;
+    min-height: 44px;
+
+    .ant-select-selector {
+      min-height: 44px;
+      border-radius: 12px;
+      align-items: center;
+    }
+  }
+
+  &__results {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--tc-space-3);
+    min-height: 32px;
+    color: var(--tc-muted);
+    font-size: var(--tc-text-small);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__book-title {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--tc-space-3);
+  }
+  &__book-icon {
+    width: 36px;
+    height: 36px;
+  }
+  &__book-kind {
+    color: var(--tc-muted);
+    font-weight: 400;
+  }
+  // Subtitle lines up under the title text, past the icon.
+  &__book-panel .tc-section-head__titles p {
+    padding-left: calc(36px + var(--tc-space-3));
+  }
+
+  // At most four columns that always span the panel (books have up to four
+  // tests), so cards line up with the panel edge whether the workspace panel
+  // is open or folded; narrower screens drop to 3/2/1 columns.
+  &__tests {
+    --ielts-test-gap: var(--tc-space-3);
+    display: grid;
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(max(230px, calc((100% - 3 * var(--ielts-test-gap)) / 4)), 1fr)
+    );
+    gap: var(--ielts-test-gap);
+  }
+
+  // ── Test card ─────────────────────────────────────────────────────────
+  // Head (title, count, progress), one row per skill with its state, and a
+  // quiet "Score & answers" footer.
+  &__test {
+    @include lg.lg-inset;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-radius: var(--tc-radius-md);
+    overflow: hidden;
+    transition: border-color var(--tc-dur-1) var(--tc-ease-fade);
+
+    &.is-complete {
+      border-color: rgba(43, 122, 75, 0.22);
+    }
+    @media (hover: hover) {
+      &:hover {
+        border-color: rgba(48, 43, 40, 0.14);
+      }
+    }
+  }
+  &__test-head {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: var(--tc-space-4) var(--tc-space-4) var(--tc-space-3);
+
+    .tc-progress__bar {
+      height: 4px;
+    }
+  }
+  &__test-title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--tc-space-2);
+
+    h3 {
+      color: var(--tc-ink);
+      font-size: var(--tc-text-body);
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+  }
+  &__test-count {
+    color: var(--tc-muted);
+    font-size: var(--tc-text-caption);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  &__test-skills {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0 var(--tc-space-2);
+    list-style: none;
+
+    li + li {
+      border-top: 1px solid rgba(48, 43, 40, 0.06);
+    }
+  }
+  &__test-skill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 6px var(--tc-space-2);
+    border-radius: 10px;
+    color: var(--tc-text);
+    text-decoration: none;
+    transition: background-color var(--tc-dur-1) var(--tc-ease-fade);
+
+    .applicant-page & {
+      color: var(--tc-text);
+    }
+    .tc-pill {
+      flex-shrink: 0;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background: rgba(48, 43, 40, 0.04);
+      }
+      &:hover .ielts-dash__start {
+        color: var(--tc-brand);
+      }
+      &:hover .ielts-dash__start svg {
+        transform: translateX(2px);
+      }
+    }
+  }
+  &__mini-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+  // Untouched skills read quieter than started ones.
+  &__test-skill.is-not-started &__mini-icon {
+    background: rgba(48, 43, 40, 0.05);
+    color: var(--tc-muted);
+  }
+  &__test-skill-label {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--tc-text-body-sm);
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &__start {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 4px;
+    color: var(--tc-muted);
+    font-size: var(--tc-text-small);
+    font-weight: 500;
+    transition: color var(--tc-dur-1) var(--tc-ease-fade);
+
+    svg {
+      transition: transform var(--tc-dur-2) var(--tc-ease);
+    }
+  }
+
+  &__review {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    margin-top: auto;
+    padding: 12px var(--tc-space-4);
+    border-top: 1px solid rgba(48, 43, 40, 0.06);
+    color: var(--tc-muted);
+    font-size: var(--tc-text-small);
+    font-weight: 500;
+    white-space: nowrap;
+    text-decoration: none;
+    transition:
+      color var(--tc-dur-1) var(--tc-ease-fade),
+      background-color var(--tc-dur-1) var(--tc-ease-fade);
+
+    .applicant-page & {
+      color: var(--tc-muted);
+    }
+    @media (hover: hover) {
+      &:hover,
+      .applicant-page &:hover {
+        background: rgba(48, 43, 40, 0.03);
+        color: var(--tc-brand);
+      }
+    }
+  }
+}
+
+@media (max-width: 760px) {
+  .ielts-dash {
+    &__top {
+      flex-wrap: wrap;
+    }
+    // Stats stay one row of three; tiles tighten instead of stacking.
+    &__stats {
+      gap: var(--tc-space-2);
+
+      .tc-stat {
+        padding: var(--tc-space-3) var(--tc-space-4);
+      }
+      .tc-stat__value {
+        font-size: var(--tc-text-h2);
+      }
+    }
+    &__book.ant-select {
+      flex: 1 1 100%;
+    }
+    &__book-panel .tc-section-head__titles p {
+      padding-left: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ielts-dash__skill,
+  .ielts-dash__test,
+  .ielts-dash__test-skill,
+  .ielts-dash__start,
+  .ielts-dash__start svg,
+  .ielts-dash__review {
+    transition: none;
+  }
+  .ielts-dash__skill:hover,
+  .ielts-dash__test-skill:hover .ielts-dash__start svg {
+    transform: none;
+  }
+}

@@ -1,22 +1,35 @@
 import React, { useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
-import { useMyLearningPath } from "../applicant/useMyLearningPath";
-import { Breadcrumb } from "../applicant/Breadcrumb";
+import { Input, Select } from "antd";
 import {
   ArrowRight,
   BookOpen,
+  Check,
+  ChevronRight,
   Headphones,
+  Languages,
   Mic,
   PenLine,
-  House,
-  Library,
   Search,
-  ChevronRight,
 } from "lucide-react";
+import { useMyLearningPath } from "../applicant/useMyLearningPath";
+import { ApplicantPage } from "../applicant/ApplicantPageShell";
+import { Breadcrumb } from "../applicant/Breadcrumb";
+import {
+  BackButton,
+  EmptyState,
+  ListRow,
+  Panel,
+  ProgressBar,
+  StatTile,
+  StatusPill,
+  ViewTabs,
+} from "../../../components/student-hub/ui";
 import { testPath, route, skills, booksFor, testCount } from "./model.js";
 import { testProgress, unfinishedPractices, STATE_LABEL } from "./progress.js";
 import { availableLibrary } from "./catalog.js";
-import "./browse.css";
+import { IELTS_BASE, toTopCoachPath } from "./routes";
+import "./browse.scss";
 
 const academicPath = "/ielts/practice/home";
 const generalPath = "/ielts/practice/general-training";
@@ -67,83 +80,94 @@ const years = {
   eg: 2014,
   og: 2014,
 };
+const STATE_TONE = { "not-started": "neutral", "in-progress": "warning", done: "success" };
 const bookLabel = (book) =>
   book === "og"
     ? "Official Guide"
     : book === "eg"
       ? "Exam Essentials"
       : `IELTS ${book}`;
-export default function IeltsBrowse({ pagePath, Link, profile, last, progress, catalog }) {
-  const myLearningPath = useMyLearningPath();
-  const overview = pagePath === "/";
-  const type = pagePath === generalPath ? "general-training" : "academic";
-  const nav = [
-    { to: "/", label: "Overview", Icon: House },
-    { to: academicPath, label: "Academic", hint: "For university study", Icon: Library },
-    { to: generalPath, label: "General Training", hint: "For work or migration", Icon: BookOpen },
-  ];
-  return (
-    <div className="ib-layout">
-      <div className="ib-workspace">
-        <aside className="ib-sidebar">
-          <div className="ib-profile">
-            <span className="ib-avatar">
-              {profile?.name?.slice(0, 1).toUpperCase() || "S"}
-            </span>
-            <div>
-              <strong>{profile?.name || "Student"}</strong>
-            </div>
-          </div>
-          <div className="ib-nav-label">IELTS prep</div>
-          <nav aria-label="IELTS prep">
-            {nav.map(({ to, label, hint, Icon }) => (
-              <Link
-                key={to}
-                to={to}
-                className={`ib-nav ${pagePath === to ? "is-active" : ""}`}
-                aria-current={pagePath === to ? "page" : undefined}
-              >
-                <Icon size={18} />
-                <span className="ib-nav-text">
-                  {label}
-                  {hint && <small>{hint}</small>}
-                </span>
-              </Link>
-            ))}
-          </nav>
-          <div className="ib-sidebar-note">
-            <Link to="/ielts/vocabulary">
-              Vocabulary <ArrowRight size={14} />
-            </Link>
-          </div>
-        </aside>
-        <main className="ib-main">
-          <Breadcrumb>
-            <RouterLink to={myLearningPath}>My learning</RouterLink>
-            <span>/</span>
-            {overview ? (
-              "IELTS prep"
-            ) : (
-              <>
-                <Link to="/">IELTS prep</Link>
-                <span>/</span>
-                {type === "academic" ? "Academic" : "General Training"}
-              </>
-            )}
-          </Breadcrumb>
-          {overview ? (
-            <Overview Link={Link} last={last} progress={progress} />
-          ) : (
-            <PracticeLibrary key={type} type={type} Link={Link} progress={progress} catalog={catalog} />
-          )}
-        </main>
-      </div>
-    </div>
-  );
-}
 const skillName = (skill) => skillMeta[skill]?.label || skill;
 const readableTitle = (r) =>
   `${bookLabel(r.book)}${r.type === "general-training" ? " General Training" : ""} · Test ${r.test} · ${skillName(r.skill)}`;
+
+/**
+ * IELTS prep dashboard: the overview and the Academic / General Training
+ * catalogs. Renders inside the student workspace (rail + My learning panel)
+ * with the shared student UI kit. `Link` takes the practice renderer's
+ * internal paths; workspace links use TopCoach paths.
+ */
+export default function IeltsBrowse({ pagePath, Link, last, progress, catalog }) {
+  const myLearningPath = useMyLearningPath();
+  const overview = pagePath === "/";
+  const type = pagePath === generalPath ? "general-training" : "academic";
+  return (
+    <div className="ielts-dash">
+      <div className="ielts-dash__top">
+        <Breadcrumb>
+          <RouterLink to={myLearningPath}>My learning</RouterLink>
+          <span>/</span>
+          {overview ? (
+            "IELTS prep"
+          ) : (
+            <>
+              <RouterLink to={IELTS_BASE}>IELTS prep</RouterLink>
+              <span>/</span>
+              {type === "academic" ? "Academic" : "General Training"}
+            </>
+          )}
+        </Breadcrumb>
+        {overview ? (
+          <BackButton to={myLearningPath}>Back to My learning</BackButton>
+        ) : (
+          <BackButton to={IELTS_BASE}>Back to IELTS prep</BackButton>
+        )}
+      </div>
+      {overview ? (
+        <Overview Link={Link} last={last} progress={progress} />
+      ) : (
+        <PracticeLibrary key={type} type={type} Link={Link} progress={progress} catalog={catalog} />
+      )}
+    </div>
+  );
+}
+
+function VocabularyLink({ Link }) {
+  return (
+    <Link to="/ielts/vocabulary" className="tc-btn tc-btn--secondary">
+      <Languages size={16} aria-hidden />
+      Vocabulary
+    </Link>
+  );
+}
+
+/** "Pick up where you left off": the latest unfinished practices. */
+function ContinuePanel({ items }) {
+  if (!items.length) return null;
+  return (
+    <Panel title="Continue practicing" subtitle="Your unfinished tests, most recent first.">
+      <div className="ielts-dash__rows">
+        {items.map((item) => {
+          const Icon = skillMeta[item.skill]?.Icon ?? BookOpen;
+          return (
+            <ListRow
+              key={item.path}
+              to={toTopCoachPath(item.path)}
+              leading={<Icon size={18} aria-hidden />}
+              title={item.label}
+              trailing={
+                <span className="ielts-dash__go">
+                  Continue <ArrowRight size={15} aria-hidden />
+                </span>
+              }
+            />
+          );
+        })}
+      </div>
+    </Panel>
+  );
+}
+
 function Overview({ Link, last, progress }) {
   const unfinished = progress
     ? unfinishedPractices(progress.entries, progress.markers, progress.recent, 3)
@@ -155,53 +179,34 @@ function Overview({ Link, last, progress }) {
   const readingPath =
     lastRoute?.type === "general-training" ? generalPath : academicPath;
   return (
-    <>
-      <div className="ib-heading">
-        <h1>IELTS prep</h1>
-        <p>{validLast ? "Pick up where you left off." : "Choose a skill to start."}</p>
-      </div>
-      <section className="ib-next" aria-label="Your next step">
-        <div>
-          <h2>
-            {validLast
-              ? `Continue: ${readableTitle(lastRoute)}`
-              : "Start with a Reading test"}
-          </h2>
-        </div>
-        <Link
-          className="ib-button"
-          to={validLast ? last.path : `${academicPath}?skill=reading`}
-        >
-          {validLast ? "Continue" : "Start Reading test"}
-          <ArrowRight size={17} />
-        </Link>
-      </section>
-      {unfinished.length > 0 && (
-        <section aria-labelledby="ib-unfinished-title">
-          <h2 id="ib-unfinished-title" className="ib-section-title">
-            Unfinished
-          </h2>
-          <ul className="ib-unfinished">
-            {unfinished.map((item) => (
-              <li key={item.path}>
-                <span>{item.label}</span>
-                <Link className="ib-button" to={item.path}>
-                  Continue
-                  <ArrowRight size={16} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <section aria-label="Choose a skill">
-        <div className="ib-tiles">
+    <ApplicantPage
+      className="ielts-dash__page"
+      title="IELTS prep"
+      subtitle={validLast ? "Pick up where you left off." : "Choose a skill to start."}
+      actions={<VocabularyLink Link={Link} />}
+    >
+      <Panel
+        className="ielts-dash__next"
+        title={validLast ? `Continue: ${readableTitle(lastRoute)}` : "Start with a Reading test"}
+        actions={
+          <Link
+            className="tc-btn tc-btn--primary"
+            to={validLast ? last.path : `${academicPath}?skill=reading`}
+          >
+            {validLast ? "Continue" : "Start Reading test"}
+            <ArrowRight size={17} aria-hidden />
+          </Link>
+        }
+      />
+      <ContinuePanel items={unfinished} />
+      <Panel title="Choose a skill">
+        <div className="ielts-dash__skills">
           {skills.map((skill) => {
             const { label, Icon, description } = skillMeta[skill];
             return (
               <Link
                 key={skill}
-                className="ib-tile"
+                className="ielts-dash__skill"
                 to={
                   skill === "reading"
                     ? readingPath === generalPath
@@ -210,8 +215,8 @@ function Overview({ Link, last, progress }) {
                     : `${academicPath}?skill=${skill}`
                 }
               >
-                <span className="ib-tile-icon">
-                  <Icon size={20} />
+                <span className="ielts-dash__skill-icon">
+                  <Icon size={20} aria-hidden />
                 </span>
                 <h3>{label}</h3>
                 <p>{description}</p>
@@ -219,10 +224,11 @@ function Overview({ Link, last, progress }) {
             );
           })}
         </div>
-      </section>
-    </>
+      </Panel>
+    </ApplicantPage>
   );
 }
+
 function PracticeLibrary({ type, Link, progress, catalog }) {
   const [query, setQuery] = useState("");
   const [bookFilter, setBookFilter] = useState("all");
@@ -266,187 +272,229 @@ function PracticeLibrary({ type, Link, progress, catalog }) {
         (bookFilter === "all" || String(book) === bookFilter) && tests.length,
     );
   const count = groups.reduce((n, g) => n + g.tests.length, 0);
+  const totalTests = library.reduce((n, g) => n + g.tests.length, 0);
+
+  // Library-wide progress for the stat row (every skill of every test here).
+  let done = 0;
+  let started = 0;
+  if (progress) {
+    for (const { book, tests } of library) {
+      for (const { test, skills: have } of tests) {
+        const summary = testProgress(progress.entries, progress.markers, { type, book: String(book), test }, have);
+        for (const s of have) {
+          const state = summary.skills[s]?.state;
+          if (state === "done") done += 1;
+          else if (state === "in-progress") started += 1;
+        }
+      }
+    }
+  }
+  const unfinished = progress
+    ? unfinishedPractices(progress.entries, progress.markers, progress.recent, 3).filter((item) =>
+        item.path.includes(`/practice/${type}/`),
+      )
+    : [];
+
+  const filtered = query || bookFilter !== "all" || (isAcademic && skill !== "all");
+  const clear = () => {
+    setQuery("");
+    setBookFilter("all");
+    setSkill(isAcademic ? "all" : "reading");
+  };
+  const skillQuery = isAcademic && skill !== "all" ? `?skill=${skill}` : "";
+
   return (
-    <>
-      <div className="ib-heading">
-        <h1>
-          {isAcademic ? "Academic tests" : "General Training tests"}
-        </h1>
-        <p>
-          {isAcademic
-            ? "Find your next test. Choose a book, then focus on the skill you want to build."
-            : "Reading tests only for now."}
-        </p>
+    <ApplicantPage
+      className="ielts-dash__page"
+      title={isAcademic ? "Academic tests" : "General Training tests"}
+      subtitle={
+        isAcademic
+          ? "Find your next test. Choose a book, then focus on the skill you want to build."
+          : "Reading tests only for now."
+      }
+      actions={<VocabularyLink Link={Link} />}
+    >
+      <div className="ielts-dash__format">
+        <ViewTabs
+          ariaLabel="IELTS format"
+          value={type}
+          items={[
+            { key: "academic", label: "Academic", to: toTopCoachPath(academicPath) + skillQuery },
+            { key: "general-training", label: "General Training", to: toTopCoachPath(generalPath) },
+          ]}
+        />
+        <span className="ielts-dash__hint">
+          {isAcademic ? "Academic is for university study." : "General Training is for work or migration."}
+        </span>
       </div>
-      <div className="ib-seg" role="group" aria-label="IELTS format">
-        <Link
-          to={`${academicPath}${skill !== "all" ? `?skill=${skill}` : ""}`}
-          className={isAcademic ? "is-active" : ""}
-          aria-current={isAcademic ? "page" : undefined}
-        >
-          Academic
-        </Link>
-        <Link
-          to={generalPath}
-          className={!isAcademic ? "is-active" : ""}
-          aria-current={!isAcademic ? "page" : undefined}
-        >
-          General Training
-        </Link>
-      </div>
-      <p className="ib-format-hint">
-        {isAcademic ? "Academic is for university study." : "General Training is for work or migration."}
-      </p>
-      <div className="ib-filters">
-        <label className="ib-search">
-          <Search size={18} />
-          <input
+
+      {progress && (
+        <div className="ielts-dash__stats">
+          <StatTile label="Tests in this library" value={totalTests} />
+          <StatTile label="Skills completed" value={done} tone="success" />
+          <StatTile label="In progress" value={started} tone="brand" />
+        </div>
+      )}
+
+      <ContinuePanel items={unfinished} />
+
+      <div className="ielts-dash__toolbar">
+        <form role="search" className="ielts-dash__search" onSubmit={(e) => e.preventDefault()}>
+          <Input
             aria-label="Search tests"
             placeholder="Search books or tests…"
+            prefix={<Search size={16} className="tc-search-icon" aria-hidden />}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            allowClear
           />
-        </label>
-        <label className="ib-select">
-          <span className="ib-sr-only">Book</span>
-          <select
-            value={bookFilter}
-            onChange={(e) => setBookFilter(e.target.value)}
-          >
-            {<option value="all">All books</option>}
-            {books.map((book) => (
-              <option key={book} value={book}>
-                {bookLabel(book)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {isAcademic && (
-          <label className="ib-select">
-            <span className="ib-sr-only">Skill</span>
-            <select value={skill} onChange={(e) => setSkill(e.target.value)}>
-              <option value="all">All skills</option>
-              {skills.map((s) => (
-                <option key={s} value={s}>
-                  {skillMeta[s].label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        </form>
+        <Select
+          aria-label="Book"
+          className="ielts-dash__book"
+          value={bookFilter}
+          onChange={setBookFilter}
+          popupMatchSelectWidth={false}
+          options={[
+            { value: "all", label: "All books" },
+            ...books.map((book) => ({ value: String(book), label: bookLabel(book) })),
+          ]}
+        />
       </div>
-      <div className="ib-results">
+      {isAcademic && (
+        <ViewTabs
+          ariaLabel="Skill"
+          className="ielts-dash__skill-tabs"
+          value={skill}
+          onChange={setSkill}
+          items={[
+            { key: "all", label: "All skills" },
+            ...skills.map((s) => ({ key: s, label: skillMeta[s].label })),
+          ]}
+        />
+      )}
+
+      <div className="ielts-dash__results">
         <span aria-live="polite">
           {count} {skill !== "all" || !isAcademic ? `${skillMeta[isAcademic ? skill : "reading"].label} ` : ""}
           {count === 1 ? "test" : "tests"}
         </span>
-        {(query || bookFilter !== "all" || (isAcademic && skill !== "all")) && (
-          <button
-            onClick={() => {
-              setQuery("");
-              setBookFilter("all");
-              setSkill(isAcademic ? "all" : "reading");
-            }}
-          >
+        {filtered && (
+          <button type="button" className="tc-btn tc-btn--ghost tc-btn--sm" onClick={clear}>
             Clear filters
           </button>
         )}
       </div>
+
       {groups.map(({ book, tests, total }) => (
-        <section className="ib-book" key={book}>
-          <div className="ib-book-heading">
-            <span className="ib-book-icon">
-              <BookOpen size={21} />
+        <Panel
+          key={book}
+          className="ielts-dash__book-panel"
+          title={
+            <span className="ielts-dash__book-title">
+              <span className="ielts-dash__book-icon">
+                <BookOpen size={18} aria-hidden />
+              </span>
+              <span>
+                {bookLabel(book)} <span className="ielts-dash__book-kind">{isAcademic ? "Academic" : "General Training"}</span>
+              </span>
             </span>
-            <div>
-              <h2>
-                {bookLabel(book)}{" "}
-                <span>{isAcademic ? "Academic" : "General Training"}</span>
-              </h2>
-              <p>
-                {years[book]} · {total} {total === 1 ? "test" : "tests"}
-              </p>
-            </div>
-            {book === books[0] && <span className="ib-badge">Newest</span>}
-          </div>
-          <div className="ib-tests">
+          }
+          subtitle={`${years[book]} · ${total} ${total === 1 ? "test" : "tests"}`}
+          actions={book === books[0] ? <StatusPill tone="brand">Newest</StatusPill> : undefined}
+        >
+          <div className="ielts-dash__tests">
             {tests.map(({ test, skills: have }) => (
               <TestCard
                 key={test}
-                {...{ type, book, test, Link, progress, isAcademic }}
+                {...{ type, book, test, Link, progress }}
                 availableSkills={have}
                 selectedSkills={selectedSkills.filter((s) => have.includes(s))}
               />
             ))}
           </div>
-        </section>
+        </Panel>
       ))}
       {!count && (
-        <div className="ib-empty">
-          <Search size={28} />
-          <h2>No tests found</h2>
-          <p>Try a different search or clear your filters.</p>
-          <button
-            className="ib-button"
-            onClick={() => {
-              setQuery("");
-              setBookFilter("all");
-              setSkill(isAcademic ? "all" : "reading");
-            }}
-          >
-            Clear filters
-          </button>
-        </div>
+        <EmptyState
+          panel
+          level={2}
+          icon={Search}
+          title="No tests found"
+          description="Try a different search or clear your filters."
+          actions={
+            <button type="button" className="tc-btn tc-btn--primary" onClick={clear}>
+              Clear filters
+            </button>
+          }
+        />
       )}
-    </>
+    </ApplicantPage>
   );
 }
+
 function TestCard({ type, book, test, Link, progress, selectedSkills, availableSkills }) {
-  const trackable = availableSkills;
   const summary = progress
     ? testProgress(
         progress.entries,
         progress.markers,
         { type, book: String(book), test },
-        trackable,
+        availableSkills,
       )
     : null;
+  const complete = summary && summary.total > 0 && summary.done === summary.total;
   return (
-              <article className="ib-test">
-                <div className="ib-test-top">
-                  <h3>Test {test}</h3>
-                  <Link
-                    to={testPath({ type, book, test }, "score")}
-                    className="ib-review"
-                  >
-                    Score &amp; answers <ChevronRight size={14} />
-                  </Link>
-                </div>
-                {summary && (
-                  <p className="ib-test-progress">
-                    {summary.done} of {summary.total}{" "}
-                    {summary.total === 1 ? "skill" : "skills"} done
-                  </p>
+    <article className={`ielts-dash__test${complete ? " is-complete" : ""}`}>
+      <header className="ielts-dash__test-head">
+        <div className="ielts-dash__test-title">
+          <h3>Test {test}</h3>
+          {summary && (
+            <span className="ielts-dash__test-count">
+              {summary.done} of {summary.total} {summary.total === 1 ? "skill" : "skills"} done
+            </span>
+          )}
+        </div>
+        {summary && (
+          <ProgressBar
+            value={summary.total ? (summary.done / summary.total) * 100 : 0}
+            ariaLabel={`Test ${test} progress`}
+          />
+        )}
+      </header>
+      <ul className="ielts-dash__test-skills">
+        {selectedSkills.map((s) => {
+          const { Icon, label } = skillMeta[s];
+          const state = summary?.skills[s]?.state ?? "not-started";
+          return (
+            <li key={s}>
+              <Link
+                to={testPath({ type, book, test }, s)}
+                className={`ielts-dash__test-skill is-${state}`}
+                aria-label={`${label}, ${STATE_LABEL[state]}`}
+              >
+                <span className="ielts-dash__mini-icon">
+                  <Icon size={15} aria-hidden />
+                </span>
+                <span className="ielts-dash__test-skill-label">{label}</span>
+                {state === "not-started" ? (
+                  <span className="ielts-dash__start">
+                    Start <ArrowRight size={14} aria-hidden />
+                  </span>
+                ) : state === "done" ? (
+                  <StatusPill tone="success" icon={<Check size={12} aria-hidden />}>
+                    {STATE_LABEL.done}
+                  </StatusPill>
+                ) : (
+                  <StatusPill tone="warning">{STATE_LABEL["in-progress"]}</StatusPill>
                 )}
-                <div className="ib-test-skills">
-                  {selectedSkills.map((s) => {
-                    const { Icon, label } = skillMeta[s];
-                    return (
-                      <Link key={s} to={testPath({ type, book, test }, s)}>
-                        <span className="ib-mini-icon">
-                          <Icon size={16} />
-                        </span>
-                        {label}
-                        {summary && (
-                          <span className={`ib-state ib-state-${summary.skills[s].state}`}>
-                            {STATE_LABEL[summary.skills[s].state]}
-                          </span>
-                        )}
-                        <ArrowRight size={14} />
-                      </Link>
-                    );
-                  })}
-                </div>
-              </article>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <Link to={testPath({ type, book, test }, "score")} className="ielts-dash__review">
+        Score &amp; answers <ChevronRight size={14} aria-hidden />
+      </Link>
+    </article>
   );
 }

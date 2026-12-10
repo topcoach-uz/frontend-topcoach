@@ -284,8 +284,9 @@ $spring: linear(
     width: 60%;
     aspect-ratio: 1;
     border-radius: 50%;
-    background: rgba(214, 150, 142, 0.28);
-    filter: blur(70px);
+    // A radial fade gives the same soft glow as blur(70px) on a solid disc,
+    // without an offscreen filter surface under the glass.
+    background: radial-gradient(closest-side, rgba(214, 150, 142, 0.26), rgba(214, 150, 142, 0.1) 55%, transparent);
     pointer-events: none;
   }
   > * {
@@ -1013,9 +1014,11 @@ $vibrant-muted: #5f5650;
 }
 
 // Materialize on enter: blur and scale arrive together, staggered.
+// `backwards` so no filter/transform is left on the cards once they've arrived
+// (see lg-enter in src/styles/_liquid-glass.scss).
 .ov > *,
 .ov-stat {
-  animation: lg-materialize 520ms $ease-out both;
+  animation: lg-materialize 520ms $ease-out backwards;
 }
 .ov-stats .ov-stat:nth-child(2) { animation-delay: 60ms; }
 .ov-stats .ov-stat:nth-child(3) { animation-delay: 120ms; }
@@ -1111,7 +1114,8 @@ $vibrant-muted: #5f5650;
       radial-gradient(38% 46% at 8% 10%, rgba(139, 0, 0, 0.16), transparent 70%),
       radial-gradient(34% 40% at 92% 38%, rgba(232, 160, 150, 0.32), transparent 72%),
       radial-gradient(40% 44% at 22% 92%, rgba(246, 205, 170, 0.36), transparent 72%);
-    filter: blur(14px);
+    // No blur filter: these gradients already fade to transparent, and a
+    // filtered layer here is re-sampled by every glass card stacked on it.
   }
 }
 

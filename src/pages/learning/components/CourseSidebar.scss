@@ -54,12 +54,39 @@ $active: rgba(139, 0, 0, 0.08);
   }
 
   &__title {
+    flex: 1;
+    min-width: 0;
     margin: 0;
     color: var(--tc-ink);
     font-size: 22px;
     font-weight: 500;
     letter-spacing: -0.02em;
     line-height: 1.15;
+  }
+
+  // Back to the course overview: icon-only, same chip as the close button.
+  &__back {
+    @include lg.lg-thin;
+    @include lg.tc-press;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--tc-radius-pill);
+    color: var(--tc-ink);
+    transition: color var(--tc-dur-1) var(--tc-ease-fade);
+
+    svg { transition: transform var(--tc-dur-2) var(--tc-ease); }
+
+    @media (hover: hover) {
+      &:hover { color: var(--tc-brand); }
+      &:hover svg { transform: translateX(-2px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      &, svg { transition: none; }
+      &:hover svg { transform: none; }
+    }
   }
 
   &__close {

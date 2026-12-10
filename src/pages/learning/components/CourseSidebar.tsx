@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Button } from 'antd';
-import { Check, FileText, Lock, Menu, Radio, Type, Video, X } from 'lucide-react';
+import { ArrowLeft, Check, FileText, Lock, Menu, Radio, Type, Video, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { ProgressBar } from 'src/components/student-hub/ui';
 import { useTranslation } from 'react-i18next';
 import './CourseSidebar.scss';
@@ -60,6 +61,8 @@ interface CourseSidebarProps {
   collapsed: boolean;
   onToggleCollapse: () => void;
   courseLabel?: string;
+  /** The course overview page; shows an icon Back button in the header. */
+  backTo?: { to: string; label: string };
 }
 
 const formatDuration = (minutes?: number): string => {
@@ -99,6 +102,7 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
   collapsed,
   onToggleCollapse,
   courseLabel,
+  backTo,
 }) => {
   const { t } = useTranslation();
 
@@ -203,6 +207,16 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
             {courseLabel ? `${t('Course')} · ${courseLabel}` : t('Course')}
           </div>
           <div className="cs-header__title-row">
+            {backTo && (
+              <Link
+                to={backTo.to}
+                className="cs-header__back"
+                aria-label={backTo.label}
+                title={backTo.label}
+              >
+                <ArrowLeft size={16} aria-hidden />
+              </Link>
+            )}
             <h2 className="cs-header__title">{t('Course Content')}</h2>
             <button
               type="button"

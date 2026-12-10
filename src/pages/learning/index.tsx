@@ -23,6 +23,7 @@ import { baseUrl } from 'src/app/services/api/const';
 
 import StudentThemeProvider from 'src/lib/antd/StudentThemeProvider';
 import { Spinner, StatusPill } from 'src/components/student-hub/ui';
+import { applicantLinks } from 'src/lib/applicantWorkspace';
 const { Sider, Content } = Layout;
 
 const LAST_VIEWED_KEY = 'topcoach-last-viewed-lesson';
@@ -877,6 +878,11 @@ const LearningPage: React.FC<LearningPageProps> = () => {
             collapsed={collapsed}
             onToggleCollapse={() => setCollapsed(!collapsed)}
             courseLabel={courseName === 'sat' ? 'SAT Prep' : 'Admissions Program'}
+            backTo={
+              courseName === 'sat'
+                ? { to: applicantLinks.satCourse, label: t('Back to SAT prep') }
+                : { to: applicantLinks.admissions, label: t('Back to Admissions course') }
+            }
           />
         ) : (
           <div className="sidebar-loading">

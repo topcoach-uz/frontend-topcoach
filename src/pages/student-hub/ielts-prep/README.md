@@ -22,7 +22,7 @@ Local work uses `topcoach:ielts:v1:<encoded-user-id>:` keys. There is no migrati
 
 ## TopCoach browsing design
 
-Only the overview and Academic / General Training catalogs use `IeltsBrowse.jsx` and `browse.css`. The `ielts-browse` root class scopes their student-hub red, DM Sans, warm workspace and responsive navigation. The shared site header renders outside this root to keep its navigation and account controls consistent with the hub. The browsing hero uses a simple white practice panel and the hub’s muted outline icons. The practice shell, vocabulary and results keep their existing components and theme preference; their light-mode fonts, controls and score cards use the hub’s warm surfaces and red accents.
+The IELTS dashboard (the overview and the Academic / General Training catalogs, `IeltsBrowse.jsx` + `browse.scss`) renders inside the student workspace shell (rail + My learning panel), like the IELTS landing page, using the shared student UI kit: `ApplicantPage`, `Breadcrumb`, `BackButton`, `ViewTabs`, `FilterChips`, `Panel`, `StatTile`, `ListRow`, `ProgressBar`, `StatusPill`, `EmptyState`, and the plain antd search field and `Select`. `isIeltsWorkspacePath` (`src/lib/applicantWorkspace.ts`) decides which IELTS routes get the workspace; everything else (practice, vocabulary, results) keeps the practice shell's own full-window chrome and the `.ielts-workspace` theme.
 
 The overview resumes the account-scoped last practice and links each skill to the Academic catalog with a skill filter. Catalogs retain the existing books, test counts and practice/results URLs, with local search, book selection, skill selection and an empty-results reset. General Training retains its reading-only catalog.
 

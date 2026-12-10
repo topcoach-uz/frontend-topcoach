@@ -143,6 +143,63 @@ export function baselineTotal(sessions: SessionRecord[]): number | null {
   return math && rw ? math.estimatedScore! + rw.estimatedScore! : null;
 }
 
+const validMocks = (sessions: SessionRecord[]) =>
+  sessions
+    .filter(
+      (s) =>
+        s.mode === "mock" &&
+        s.estimatedScore != null &&
+        s.estimatedScore >= 200 &&
+        s.estimatedScore <= 800,
+    )
+    .sort((a, b) => Date.parse(a.completedAt) - Date.parse(b.completedAt));
+
+/**
+ * When the first combined score existed: the later of the earliest Math and
+ * earliest R&W mock. Pairs with baselineTotal for "+60 since Apr 12".
+ */
+export function baselineDate(sessions: SessionRecord[]): string | null {
+  const valid = validMocks(sessions);
+  const math = valid.find((s) => s.section === "math");
+  const rw = valid.find((s) => s.section === "reading-writing");
+  if (!math || !rw) return null;
+  return Date.parse(math.completedAt) > Date.parse(rw.completedAt) ? math.completedAt : rw.completedAt;
+}
+
+/** A section's first and latest mock estimate and the change between them. */
+export function sectionTrend(sessions: SessionRecord[], section: SessionRecord["section"]) {
+  const valid = validMocks(sessions).filter((s) => s.section === section);
+  const first = valid[0] ?? null;
+  const latest = valid[valid.length - 1] ?? null;
+  return {
+    first,
+    latest,
+    count: valid.length,
+    delta:
+      first && latest && first.id !== latest.id
+        ? latest.estimatedScore! - first.estimatedScore!
+        : null,
+  };
+}
+
+/** Every valid section mock, oldest first (the score trajectory). */
+export function mockTimeline(sessions: SessionRecord[], limit = 8) {
+  return validMocks(sessions).slice(-limit);
+}
+
+/** Whether a session of this kind was completed today (local time). */
+export function didToday(
+  sessions: SessionRecord[],
+  mode: SessionRecord["mode"],
+  now: Date = new Date(),
+) {
+  const today = localDay(now);
+  return sessions.some((s) => s.mode === mode && localDay(new Date(s.completedAt)) === today);
+}
+
+/** "+60" / "−20" / "±0" for a score change. */
+export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "±0");
+
 export interface JourneyScale {
   /** 0–100 fill. */
   pct: number;
@@ -237,4 +294,31 @@ export function streakState(input: {
     doneToday,
     atRisk: input.count > 0 && !doneToday,
   };
+}
+
+const weekDayKey = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** This calendar week, Monday first, and whether any practice landed on each day. */
+export function currentWeek(dates: string[], now = new Date()) {
+  const practised = new Set(
+    dates
+      .map((value) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? value : weekDayKey(new Date(value))))
+      .filter(Boolean),
+  );
+  const todayKey = weekDayKey(now);
+  const sinceMonday = (now.getDay() + 6) % 7; // getDay: Sunday 0 … Saturday 6
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - sinceMonday + i);
+    const key = weekDayKey(d);
+    return {
+      key,
+      date: d.getDate(),
+      short: d.toLocaleDateString("en-US", { weekday: "narrow" }),
+      long: d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }),
+      practised: practised.has(key),
+      today: key === todayKey,
+      future: i > sinceMonday,
+    };
+  });
 }

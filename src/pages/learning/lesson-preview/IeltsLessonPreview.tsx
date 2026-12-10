@@ -102,7 +102,9 @@ export default function IeltsLessonPreview({ userId }: { userId?: string }) {
         label: lastPath
           ? t('studentHub.hub.continuePractice', 'Continue practice')
           : t('studentHub.hub.startPractice', 'Start practicing'),
-        onClick: () => navigate(toTopCoachPath(lastPath ?? PRACTICE_HOME)),
+        // Always the practice dashboard (Academic catalog); it lists the
+        // unfinished tests, so the student picks what to continue.
+        onClick: () => navigate(toTopCoachPath(PRACTICE_HOME)),
       }}
     >
       <CourseOverview
