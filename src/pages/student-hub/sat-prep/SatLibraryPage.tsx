@@ -39,7 +39,6 @@ import { EmptyState, ErrorState, Spinner, ViewTabs } from "src/components/studen
 import { useSatSkillCountsQuery } from "src/app/services/sat-prep";
 import SatHtml from "src/components/sat-prep/SatHtml";
 import { ConfirmDialog, RunnerModal } from "src/components/sat-prep/RunnerModal";
-import { SatxHeaderActions } from "src/components/sat-prep/satx/SatxHeader";
 import { Card, IconTile, Meter, rise } from "src/components/sat-prep/satx/primitives";
 import {
   useClearVocabularyMutation,
@@ -281,7 +280,6 @@ const SatLibraryPage: React.FC = () => {
 
   return (
     <div className="satx-page satx-library">
-      {searchable && <SatxHeaderActions>{searchBox}</SatxHeaderActions>}
       <div className="satx-grid satx-grid--library">
         <aside className="satx-libnav" aria-label="Library navigation">
           <Card className="satx-libnav__card" style={rise(0)}>
@@ -398,6 +396,7 @@ const SatLibraryPage: React.FC = () => {
                 { key: "vocabulary", label: "Vocabulary", count: vocab.length || undefined },
               ]}
             />
+            {searchable && searchBox}
           </div>
 
           {/* Phones: the navigation card collapses into these controls. */}
