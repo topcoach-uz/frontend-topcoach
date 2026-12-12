@@ -1,132 +1,250 @@
-// Full Support payment gate: a two-column glass panel (pitch | what's
-// included) replacing the centred text over a blurred mock preview.
-@use '/src/styles/liquid-glass' as lg;
+// Full Support pages (Overview / My Programs), built to the Figma frame
+// "Akb · Full Support · Overview". Flat white surfaces with a warm hairline,
+// as in the design. Values the design system has tokens for use them; the
+// rest are the design's exact values.
+$fsx-ink: var(--tc-text); // #302b28
+$fsx-muted: #655c55;
+$fsx-faint: #9a918a;
+$fsx-line: #ece6e0;
+$fsx-tonal: #f8f6f3;
+$fsx-blush: var(--tc-blush); // #f7e6e4
+$fsx-brand: var(--tc-brand); // #8b0000
+$fsx-green: #1f7a4d;
 
-$ink: #221d1a;
-$muted: #6b625b;
-$brand: #8b0000;
-$line: rgba(48, 43, 40, 0.07);
-
-.applicant-full-support-page .fseditorial__access-lock.fsgate {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr);
-  place-items: stretch;
-  gap: 0;
-  min-height: 0;
-  padding: 0;
-  overflow: hidden;
-  border-radius: 28px;
-  @include lg.lg-thick;
-  @include lg.lg-enter;
-
-  .fseditorial__access-content {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    max-width: none;
-    padding: 48px 48px 44px;
-    text-align: left;
-  }
-  .fseditorial__eyebrow {
-    margin: 0 0 14px;
-    color: $brand;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .fseditorial__access-title {
-    max-width: 18ch;
-    margin: 0 0 14px;
-    font-family: inherit;
-    font-size: clamp(1.7rem, 2.6vw, 2.25rem);
-    font-weight: 600;
-    line-height: 1.12;
-    letter-spacing: -0.03em;
-    color: $ink;
-  }
-  .fseditorial__access-copy {
-    max-width: 46ch;
-    margin: 0;
-    color: $muted;
-    font-size: 15px;
-    line-height: 1.6;
-  }
-  .fseditorial__access-note {
-    margin: 16px 0 0;
-    color: $muted;
-    font-size: 13px;
-    font-style: normal;
-
-    strong {
-      color: $ink;
-      font-weight: 600;
-    }
-  }
-  .fseditorial__access-actions {
-    justify-content: flex-start;
-    gap: 10px;
-    margin-top: 28px;
-  }
-  .fseditorial__btn {
-    min-height: 44px;
-    padding: 0 22px;
-    border-radius: 999px;
-    font-size: 14px;
-    font-weight: 600;
-    transition: transform 160ms lg.$lg-ease;
-
-    &:active {
-      transform: scale(0.97);
-    }
-  }
-  .fseditorial__btn--primary {
-    @include lg.lg-tint;
-  }
-  .fseditorial__btn--ghost {
-    @include lg.lg-thin;
-    color: $brand;
-
-    &:hover {
-      color: #6e0000;
-    }
-  }
-}
-
-// Two-column layout: the card grows to fill the window (sized in
-// FullSupportPaymentGate's useFillViewport). The extra `.fseditorial` outranks
-// full-support.scss's `min-height: 420px`, which loads later.
-@media (min-width: 901px) {
-  .applicant-full-support-page.fseditorial .fseditorial__access-lock.fsgate {
-    width: 100%;
-    min-height: 0;
-  }
-}
-// Desktop: end level with the side panel, which keeps a 12px gap at the bottom.
-@media (min-width: 1200px) {
-  .applicant-content:has(.fsgate) {
-    padding-bottom: 12px;
-  }
-}
-
-// Right column: what the program includes.
-.fsgate__includes {
+.fsx {
+  // Shell content has 28px padding; the design's main column has 36px top
+  // and 40px sides/bottom.
+  container: fsx / inline-size;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 40px 40px 40px 36px;
-  border-left: 1px solid $line;
-  @include lg.lg-blush;
-  border-top: 0;
-  border-right: 0;
-  border-bottom: 0;
-  border-radius: 0;
-  box-shadow: none;
+  gap: 24px;
+  padding: 8px 12px 12px;
+  color: $fsx-ink;
+  font-family: var(--tc-font);
+  line-height: normal;
 
-  ul {
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+}
+
+// ─── Breadcrumb ──────────────────────────────────────────────────────
+.fsx-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: $fsx-muted;
+
+  span[aria-hidden] {
+    color: $fsx-faint;
+  }
+  span[aria-current] {
+    color: $fsx-ink;
+    font-weight: 500;
+  }
+}
+
+// ─── Title ───────────────────────────────────────────────────────────
+.fsx-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  h1 {
+    color: $fsx-ink;
+    font-size: 34px;
+    font-weight: 500;
+    letter-spacing: -0.68px;
+  }
+  > p:last-child {
+    color: $fsx-muted;
+    font-size: 15px;
+  }
+}
+.fsx-eyebrow {
+  color: $fsx-brand;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.96px;
+  text-transform: uppercase;
+}
+
+// ─── Hero: copy + How it works ───────────────────────────────────────
+.fsx-hero {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 28px 32px;
+  border: 1px solid $fsx-line;
+  border-radius: 20px;
+  background: linear-gradient(to right, #fff 45%, #f5dedb);
+
+  &__copy {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    min-width: 0;
+
+    h2 {
+      color: $fsx-ink;
+      font-size: 26px;
+      font-weight: 500;
+      letter-spacing: -0.26px;
+    }
+    > p:not([class]),
+    > p[role='status'] {
+      color: $fsx-muted;
+      font-size: 15px;
+      line-height: 23px;
+    }
+  }
+  &__state {
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 14px;
+  }
+}
+
+.fsx-account {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #fff;
+  color: $fsx-ink;
+  font-size: 13px;
+  font-weight: 500;
+
+  svg {
+    flex: none;
+    color: $fsx-brand;
+  }
+  span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.fsx-price {
+  color: $fsx-ink;
+  font-size: 34px;
+  font-weight: 500;
+  letter-spacing: -0.68px;
+  font-variant-numeric: tabular-nums;
+
+  span {
+    color: $fsx-muted;
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+}
+.fsx-note {
+  color: $fsx-muted;
+  font-size: 13px;
+  line-height: 19px;
+}
+.fsx-error {
+  color: #b42332;
+  font-size: 14px;
+}
+
+.fsx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.fsx-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 12px 20px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font: 500 15px/normal var(--tc-font);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--tc-dur-2, 200ms) ease,
+    border-color var(--tc-dur-2, 200ms) ease,
+    transform 120ms ease;
+
+  svg {
+    flex: none;
+  }
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 2px solid $fsx-brand;
+    outline-offset: 2px;
+  }
+
+  // Figma: the primary button has no border (44px tall); the secondary
+  // one has a 1px hairline (46px).
+  &--primary {
+    border: 0;
+    background: $fsx-brand;
+    color: #fff;
+
+    &:hover:not(:disabled) {
+      background: var(--tc-brand-hover, #6e0000);
+      color: #fff;
+    }
+  }
+  &--secondary {
+    border-color: $fsx-line;
+    background: #fff;
+    color: $fsx-ink;
+
+    &:hover:not(:disabled) {
+      border-color: #ddd4cc;
+      background: $fsx-tonal;
+      color: $fsx-ink;
+    }
+  }
+}
+// The workspace colours links; buttons keep their own.
+.applicant-shell .applicant-content .fsx a.fsx-btn--primary {
+  color: #fff;
+}
+.applicant-shell .applicant-content .fsx a.fsx-btn--secondary {
+  color: $fsx-ink;
+}
+
+.fsx-steps {
+  display: flex;
+  flex: 0 0 340px;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 24px;
+  border: 1px solid $fsx-line;
+  border-radius: 16px;
+  background: #fff;
+
+  h3 {
+    color: $fsx-ink;
+    font-size: 17px;
+    font-weight: 500;
+  }
+  ol {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -134,67 +252,186 @@ $line: rgba(48, 43, 40, 0.07);
   li {
     display: flex;
     align-items: flex-start;
-    gap: 14px;
+    gap: 12px;
 
     > span:last-child {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 3px;
       min-width: 0;
     }
+    strong {
+      color: $fsx-ink;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    small {
+      color: $fsx-muted;
+      font-size: 13px;
+    }
   }
-  strong {
-    color: $ink;
-    font-size: 15px;
+  &__num {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 14px;
+    background: $fsx-blush;
+    color: $fsx-brand;
+    font-size: 13px;
     font-weight: 600;
   }
-  small {
-    color: $muted;
+  li.is-current &__num {
+    background: $fsx-brand;
+    color: #fff;
+  }
+}
+
+// ─── Includes ────────────────────────────────────────────────────────
+.fsx-includes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 24px;
+  border: 1px solid $fsx-line;
+  border-radius: 16px;
+  background: #fff;
+
+  h2 {
+    flex: 1 1 auto;
+    color: $fsx-ink;
+    font-size: 17px;
+    font-weight: 500;
+  }
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: $fsx-tonal;
+    color: $fsx-ink;
     font-size: 13px;
-    line-height: 1.45;
-  }
-}
-.fsgate__includes-title {
-  margin: 0 0 20px;
-  color: $muted;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.fsgate__includes-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.8);
-  color: $brand;
-  box-shadow: inset 0 1px 1px #fff, 0 4px 10px -6px rgba(139, 0, 0, 0.35);
-}
+    font-weight: 500;
 
-@media (max-width: 900px) {
-  .applicant-full-support-page .fseditorial__access-lock.fsgate {
-    grid-template-columns: minmax(0, 1fr);
-    border-radius: 22px;
-
-    .fseditorial__access-content {
-      padding: 32px 24px 28px;
+    svg {
+      flex: none;
+      color: $fsx-green;
     }
   }
-  .fsgate__includes {
-    padding: 28px 24px;
-    border-left: 0;
-    border-top: 1px solid $line;
+}
+
+// ─── My Programs ─────────────────────────────────────────────────────
+.fsx-section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  h2 {
+    flex: 1 1 auto;
+    color: $fsx-ink;
+    font-size: 20px;
+    font-weight: 500;
+  }
+  p {
+    color: $fsx-muted;
+    font-size: 13px;
   }
 }
-@media (max-width: 480px) {
-  .applicant-full-support-page .fseditorial__access-lock.fsgate .fseditorial__access-actions {
+
+.fsx-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 24px;
+  border: 1px solid $fsx-line;
+  border-radius: 16px;
+  background: #fff;
+  text-align: center;
+
+  &__icon {
+    display: inline-grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 24px;
+    background: $fsx-tonal;
+    color: $fsx-muted;
+  }
+  h3 {
+    color: $fsx-ink;
+    font-size: 16px;
+    font-weight: 500;
+  }
+  p {
+    color: $fsx-muted;
+    font-size: 14px;
+  }
+}
+
+// ─── Narrower columns ────────────────────────────────────────────────
+@container fsx (max-width: 860px) {
+  .fsx-hero {
     flex-direction: column;
+    align-items: stretch;
+    background: linear-gradient(to bottom, #fff 55%, #f5dedb);
+  }
+  .fsx-steps {
+    flex-basis: auto;
+  }
+  .fsx-includes {
+    flex-wrap: wrap;
 
-    .fseditorial__btn {
-      justify-content: center;
+    h2 {
+      flex-basis: 100%;
     }
+    ul {
+      justify-content: flex-start;
+    }
+  }
+}
+@container fsx (max-width: 520px) {
+  .fsx-head h1 {
+    font-size: 28px;
+    letter-spacing: -0.56px;
+  }
+  .fsx-hero {
+    padding: 22px 20px;
+  }
+  .fsx-hero__copy h2 {
+    font-size: 22px;
+  }
+  .fsx-actions .fsx-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .fsx-section-head {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+}
+@media (max-width: 760px) {
+  .fsx {
+    padding: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fsx-btn {
+    transition: none;
+  }
+  .fsx-btn:active:not(:disabled) {
+    transform: none;
   }
 }
