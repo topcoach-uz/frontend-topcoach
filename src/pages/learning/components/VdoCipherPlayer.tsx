@@ -17,7 +17,14 @@ interface VdoCipherPlayerProps {
   /** Render the Mark-as-complete row under the video (off when the page
    *  puts that action in its own header). */
   showCompleteAction?: boolean;
+  /** Fired on the first real `play` — stops the parent refreshing the OTP. */
+  onPlay?: () => void;
+  /** Ask the parent for a fresh OTP (resolves true when one was applied). */
+  onRequestNewOtp?: () => Promise<boolean>;
 }
+
+/** Automatic recoveries from a player error before asking the student to retry. */
+const MAX_AUTO_RECOVERIES = 2;
 
 const VDO_API_SRC = 'https://player.vdocipher.com/v2/api.js';
 
@@ -86,10 +93,14 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
   canComplete = true,
   completeLockReason,
   showCompleteAction = true,
+  onPlay,
+  onRequestNewOtp,
+  videoId,
 }) => {
   const playerRef = useRef<HTMLDivElement>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reconnecting, setReconnecting] = useState(false);
 
   // The parent passes inline arrow functions, so their identity changes on
   // every render. Holding them in refs keeps them out of the effect deps —
@@ -103,6 +114,48 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
   onCompleteRef.current = onComplete;
   canCompleteRef.current = canComplete;
   isCompletedRef.current = isCompleted;
+  const onPlayRef = useRef(onPlay);
+  const onRequestNewOtpRef = useRef(onRequestNewOtp);
+  onPlayRef.current = onPlay;
+  onRequestNewOtpRef.current = onRequestNewOtp;
+
+  // Playback bookkeeping that must survive the iframe being rebuilt with a new OTP.
+  const lastTimeRef = useRef(0);
+  const pendingSeekRef = useRef(0);
+  const maxReportedRef = useRef(0);
+  const recoveriesRef = useRef(0);
+  const recoveringRef = useRef(false);
+
+  // New lesson → forget everything about the previous one.
+  useEffect(() => {
+    lastTimeRef.current = 0;
+    pendingSeekRef.current = 0;
+    maxReportedRef.current = 0;
+    recoveriesRef.current = 0;
+    recoveringRef.current = false;
+    setReconnecting(false);
+  }, [videoId]);
+
+  const requestRecovery = React.useCallback(async () => {
+    const request = onRequestNewOtpRef.current;
+    if (!request) {
+      window.location.reload();
+      return;
+    }
+    recoveringRef.current = true;
+    pendingSeekRef.current = lastTimeRef.current;
+    setError(null);
+    setReconnecting(true);
+    const ok = await request().catch(() => false);
+    if (!ok) {
+      // No new token arrived (iframe is not being rebuilt): surface the error.
+      recoveringRef.current = false;
+      setReconnecting(false);
+      setError(
+        'Video playback error. Please reload the page, or contact support if the problem continues.',
+      );
+    }
+  }, []);
 
   useEffect(() => {
     const container = playerRef.current;
@@ -125,6 +178,7 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
 
     setError(null);
     setIsLoading(true);
+    recoveringRef.current = false;
 
     container.innerHTML = '';
 
@@ -160,7 +214,29 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
 
         let lastReportedAt = 0;
 
-        const handleReady = () => setIsLoading(false);
+        const handleReady = () => {
+          setIsLoading(false);
+          setReconnecting(false);
+        };
+        const handlePlay = () => {
+          handleReady();
+          onPlayRef.current?.();
+        };
+        // Resume where the student was after the iframe was rebuilt.
+        let seekDone = false;
+        const handleMetadata = () => {
+          handleReady();
+          const target = pendingSeekRef.current;
+          if (!seekDone && target > 0) {
+            seekDone = true;
+            pendingSeekRef.current = 0;
+            try {
+              video.currentTime = target;
+            } catch {
+              /* player not seekable yet; the student can seek manually */
+            }
+          }
+        };
         // Reaching the end auto-completes, but only where the button would
         // have allowed it: the parent's onComplete warns about the unfinished
         // quiz, and that warning must not fire on its own at every playthrough.
@@ -171,6 +247,9 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
         };
         const handleTimeUpdate = () => {
           const { currentTime, duration } = video;
+          if (currentTime > 0 && Number.isFinite(currentTime)) {
+            lastTimeRef.current = currentTime;
+          }
           if (!duration || !Number.isFinite(duration)) {
             return;
           }
@@ -179,26 +258,39 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
             return;
           }
           lastReportedAt = now;
-          onProgressUpdateRef.current((currentTime / duration) * 100);
+          // Never report less than what was already reported for this lesson
+          // (a rebuilt iframe restarts at 0 until the resume seek lands).
+          const pct = Math.max((currentTime / duration) * 100, maxReportedRef.current);
+          maxReportedRef.current = pct;
+          onProgressUpdateRef.current(pct);
         };
         const handleError = () => {
+          if (recoveringRef.current) {
+            return;
+          }
+          setIsLoading(false);
+          if (recoveriesRef.current < MAX_AUTO_RECOVERIES && onRequestNewOtpRef.current) {
+            recoveriesRef.current += 1;
+            void requestRecovery();
+            return;
+          }
+          setReconnecting(false);
           setError(
             'Video playback error. Please reload the page, or contact support if the problem continues.',
           );
-          setIsLoading(false);
         };
 
-        video.addEventListener('loadedmetadata', handleReady);
+        video.addEventListener('loadedmetadata', handleMetadata);
         video.addEventListener('canplay', handleReady);
-        video.addEventListener('play', handleReady);
+        video.addEventListener('play', handlePlay);
         video.addEventListener('ended', handleEnded);
         video.addEventListener('timeupdate', handleTimeUpdate);
         video.addEventListener('error', handleError);
 
         detachListeners = () => {
-          video.removeEventListener('loadedmetadata', handleReady);
+          video.removeEventListener('loadedmetadata', handleMetadata);
           video.removeEventListener('canplay', handleReady);
-          video.removeEventListener('play', handleReady);
+          video.removeEventListener('play', handlePlay);
           video.removeEventListener('ended', handleEnded);
           video.removeEventListener('timeupdate', handleTimeUpdate);
           video.removeEventListener('error', handleError);
@@ -207,6 +299,9 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
         // The iframe renders its own poster and controls once it authenticates,
         // so stop showing our spinner even if no media event has fired yet.
         setIsLoading(false);
+        if (pendingSeekRef.current <= 0) {
+          setReconnecting(false);
+        }
       })
       .catch(() => {
         if (cancelled) {
@@ -215,6 +310,7 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
         // The iframe itself is already mounted and can still play — only our
         // progress tracking is lost, so do not replace it with an error screen.
         setIsLoading(false);
+        setReconnecting(false);
       });
 
     return () => {
@@ -223,7 +319,7 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
       detachListeners?.();
       container.innerHTML = '';
     };
-  }, [otp, playbackInfo]);
+  }, [otp, playbackInfo, requestRecovery]);
 
   // Security: Disable right-click and keyboard shortcuts
   useEffect(() => {
@@ -265,17 +361,25 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
         <div className="video-title">
           <h3>{title}</h3>
         </div>
-        <div className="error-overlay">
-          <div className="error-content">
-            <div className="error-icon">⚠️</div>
-            <h3>Video Error</h3>
-            <p>{error}</p>
-            <button
-              className="retry-button"
-              onClick={() => window.location.reload()}
-            >
-              Retry
-            </button>
+        <div className="vdocipher-player vdocipher-player--error">
+          <div className="error-overlay">
+            <div className="error-content">
+              <div className="error-icon">⚠️</div>
+              <h3>Video Error</h3>
+              <p>{error}</p>
+              <button
+                className="retry-button"
+                onClick={() => {
+                  if (onRequestNewOtp) {
+                    void requestRecovery();
+                  } else {
+                    window.location.reload();
+                  }
+                }}
+              >
+                Retry
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -292,10 +396,10 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
         className="vdocipher-player"
       />
 
-      {isLoading && (
+      {(isLoading || reconnecting) && (
         <div className="loading-overlay">
           <div className="loading-spinner"></div>
-          <span>Loading video...</span>
+          <span>{reconnecting ? 'Reconnecting…' : 'Loading video...'}</span>
         </div>
       )}
 
