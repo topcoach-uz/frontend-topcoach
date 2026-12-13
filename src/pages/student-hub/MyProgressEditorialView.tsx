@@ -48,6 +48,7 @@ import {
 } from 'src/app/services/caafForumApi';
 import { useGetTopcoachLaunchEventMeQuery } from 'src/app/services/topcoachLaunchEventApi';
 import { useLaunchEventPromoVisible } from 'src/lib/launchEventAccess';
+import { workshopHasVideo } from 'src/pages/events/_components/workshopReplay';
 import {
   REGISTRATION_FEE_USD_FALLBACK,
   formatCaafRegistrationFeeUsd,
@@ -408,10 +409,6 @@ const MyProgressEditorialView: React.FC = () => {
   // auto-hides after the cutoff in events/_components/ivyEssayWorkshop.ts,
   // handing the slot back to the Personal Statement Workshop replay.
   const showIvyEssayWorkshopPromo = isIvyEssayWorkshopLive();
-
-  // Personal Statement Workshop — now a recording with its own page at
-  // /events/personal-statement-workshop; the CTA navigates there.
-  const showWorkshopPromo = true;
 
   // Top Coach Launch Event — free event on May 24, 2026. While the
   // event hasn't passed, this card takes precedence over the CAAF
@@ -1079,7 +1076,7 @@ const MyProgressEditorialView: React.FC = () => {
               </button>
             </div>
           </LockedShell>
-        ) : showWorkshopPromo ? (
+        ) : workshopHasVideo ? (
           <LockedShell
             locked={mmLocked}
             isMastersGoal={isMastersGoal}

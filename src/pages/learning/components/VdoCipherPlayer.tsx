@@ -21,6 +21,8 @@ interface VdoCipherPlayerProps {
   /** Render the Mark-as-complete row under the video (off when the page
    *  puts that action in its own header). */
   showCompleteAction?: boolean;
+  /** Keep editing and clipboard shortcuts available in the research workspace. */
+  restrictShortcutsToPlayer?: boolean;
   /** Fired on the first sign of playback, even if we missed the play event. */
   onPlay?: () => void;
   /** The iframe may be playing without events. Suspend background OTP swaps. */
@@ -119,6 +121,7 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
   canComplete = true,
   completeLockReason,
   showCompleteAction = true,
+  restrictShortcutsToPlayer = false,
   onPlay,
   onTrackingUnavailable,
   onRequestNewOtp,
@@ -403,11 +406,16 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
 
   // Security: Disable right-click and keyboard shortcuts
   useEffect(() => {
+    const outsidePlayer = (event: Event) =>
+      restrictShortcutsToPlayer && !playerRef.current?.contains(event.target as Node);
+
     const handleContextMenu = (e: MouseEvent) => {
+      if (outsidePlayer(e)) return;
       e.preventDefault();
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (outsidePlayer(e)) return;
       // Prevent common screen recording shortcuts
       if (
         (e.ctrlKey || e.metaKey) &&
@@ -433,7 +441,7 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
       document.removeEventListener('contextmenu', handleContextMenu);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, []);
+  }, [restrictShortcutsToPlayer]);
 
   const retry = () => {
     if (onRequestNewOtp) {

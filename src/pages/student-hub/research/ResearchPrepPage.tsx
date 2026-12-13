@@ -9,10 +9,10 @@
  * later without component changes).
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useMyLearningPath } from 'src/pages/student-hub/applicant/useMyLearningPath';
 import { Spin, message } from 'antd';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useGetMyAssignmentSubmissionsQuery,
   useGetResearchLockStateQuery,
@@ -37,33 +37,48 @@ interface ResearchPrepPageProps {
 const ResearchPrepPage: React.FC<ResearchPrepPageProps> = ({ isFullSupport = false, onExit }) => {
   const myLearningPath = useMyLearningPath();
   const navigate = useNavigate();
-  const { data: weeks, isLoading: weeksLoading } = useGetResearchStructureQuery();
-  const { data: lockState, isLoading: lockLoading } = useGetResearchLockStateQuery();
+  const [search, setSearch] = useSearchParams();
+  const structure = useGetResearchStructureQuery();
+  const locks = useGetResearchLockStateQuery();
+  const { data: weeks } = structure;
+  const { data: lockState } = locks;
   const { data: summary } = useGetResearchProgressSummaryQuery();
   const { data: mySubmissions } = useGetMyAssignmentSubmissionsQuery();
-  const [view, setView] = useState<'overview' | 'module'>('overview');
-  const [openWeekNumber, setOpenWeekNumber] = useState<number | null>(null);
+
+  // A shared link may select only an existing, explicitly unlocked week.
+  // The video ID itself always comes from that week's server-side curriculum.
+  const openWeek = weeks?.find((week) => String(week.weekNumber) === search.get('week'));
+  const openLock = openWeek && lockState?.find(
+    (lock) => lock.weekId === openWeek.id && lock.weekNumber === openWeek.weekNumber,
+  );
+  const view = openLock?.weekLocked === false ? 'module' : 'overview';
+  const openWeekNumber = view === 'module' ? openWeek?.weekNumber : undefined;
+
+  const setClassroom = (weekNumber?: number, lessonId?: string) => {
+    const next = new URLSearchParams(search);
+    if (weekNumber) next.set('week', String(weekNumber));
+    else next.delete('week');
+    if (lessonId) next.set('lesson', lessonId);
+    else next.delete('lesson');
+    setSearch(next, { replace: !!lessonId });
+  };
 
   const handleOpenWeek = (weekNumber: number) => {
-    setOpenWeekNumber(weekNumber);
-    setView('module');
-    // Scroll to top so the user lands on the module header.
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (weekNumber === openWeekNumber) return;
+    setClassroom(weekNumber);
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const handleSwitchView = (next: 'overview' | 'module') => {
-    if (next === 'module' && !openWeekNumber) {
-      message.info('Pick a week from the dashboard first.');
-      return;
+    if (next === 'overview' && view !== 'overview') {
+      setClassroom();
+      window.scrollTo({ top: 0, behavior: 'auto' });
     }
-    setView(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleBackToMain = () => {
     if (view === 'module') {
-      setView('overview');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      handleSwitchView('overview');
       return;
     }
     if (onExit) {
@@ -81,16 +96,6 @@ const ResearchPrepPage: React.FC<ResearchPrepPageProps> = ({ isFullSupport = fal
     );
   };
 
-  const openWeek = useMemo(() => {
-    if (!weeks || !openWeekNumber) return undefined;
-    return weeks.find((w) => w.weekNumber === openWeekNumber);
-  }, [weeks, openWeekNumber]);
-
-  const openLock = useMemo(() => {
-    if (!lockState || !openWeekNumber) return undefined;
-    return lockState.find((l) => l.weekNumber === openWeekNumber);
-  }, [lockState, openWeekNumber]);
-
   // Progress comes from the same per-week lock state the module view uses, so
   // the chip can never disagree with "Week N complete".
   const progress = useMemo(() => computeResearchProgress(lockState), [lockState]);
@@ -100,7 +105,27 @@ const ResearchPrepPage: React.FC<ResearchPrepPageProps> = ({ isFullSupport = fal
     return weeks.find((w) => w.weekNumber === openWeekNumber + 1);
   }, [weeks, openWeekNumber]);
 
-  if (weeksLoading || lockLoading || !weeks || !lockState) {
+  if ((!weeks && structure.isError) || (!lockState && locks.isError)) {
+    return (
+      <div className="applicant-page applicant-specialist-page rp">
+        <div className="rp-loading" role="alert">
+          <p>We couldn’t load your research lessons.</p>
+          <button
+            className="rp-btn rp-btn--secondary"
+            type="button"
+            onClick={() => {
+              if (!weeks) void structure.refetch();
+              if (!lockState) void locks.refetch();
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!weeks || !lockState) {
     return (
       <div className="applicant-page applicant-specialist-page rp">
         <div className="rp-loading">
@@ -115,10 +140,10 @@ const ResearchPrepPage: React.FC<ResearchPrepPageProps> = ({ isFullSupport = fal
   const allWeeksDone = weeks.length > 0 && weeksCompleted >= weeks.length;
 
   return (
-    <div className="applicant-page applicant-specialist-page rp">
+    <div className={`applicant-page applicant-specialist-page rp${view === 'module' ? ' rp--classroom' : ''}`}>
       <ResearchTopBar
         view={view}
-        selectedWeekNumber={openWeekNumber ?? undefined}
+        selectedWeekNumber={openWeekNumber}
         weeksCompleted={weeksCompleted}
         totalWeeks={weeks.length}
         overallPercent={overallPercent}
@@ -144,6 +169,8 @@ const ResearchPrepPage: React.FC<ResearchPrepPageProps> = ({ isFullSupport = fal
             key={openWeek.id}
             week={openWeek}
             lock={openLock}
+            initialLessonId={search.get('lesson') ?? undefined}
+            onSelectLesson={(lessonId) => setClassroom(openWeek.weekNumber, lessonId)}
             nextWeek={nextWeek}
             mySubmissions={mySubmissions ?? []}
             isFullSupport={isFullSupport}

@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Empty, Input, Modal, Popconfirm, Spin } from 'antd';
 import { Trash2, Pencil } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from 'src/app/api';
 import { EventsSchema, MediaSchema } from 'src/app/api/Api';
 import EventCard from '../card';
 import { formatDateRange, getLatestCreatedImg } from 'src/utils';
 import { MEDIA_TAGS } from 'src/app/api/Api';
+import styles from '../../events.module.scss';
 
 export interface PlaylistModalProps {
   visible: boolean;
@@ -30,7 +30,6 @@ const PlaylistModal: React.FC<PlaylistModalProps> = ({
   onDeleted,
 }) => {
   const showRenameDelete = canManagePlaylist && (onRenamed != null || onDeleted != null);
-  const navigate = useNavigate();
   const { t } = useTranslation();
   const [events, setEvents] = useState<EventsSchema[]>([]);
   const [loading, setLoading] = useState(false);
@@ -68,11 +67,6 @@ const PlaylistModal: React.FC<PlaylistModalProps> = ({
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleEventClick = (eventId: string) => {
-    navigate(`/events/${eventId}`);
-    onClose();
   };
 
   const handleSaveName = async () => {
@@ -150,6 +144,8 @@ const PlaylistModal: React.FC<PlaylistModalProps> = ({
 
   return (
     <Modal
+      className={styles.playlistDialog}
+      zIndex={showRenameDelete ? undefined : 10000}
       title={titleNode}
       open={visible}
       onCancel={onClose}
@@ -176,7 +172,7 @@ const PlaylistModal: React.FC<PlaylistModalProps> = ({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))',
             gap: '24px',
             padding: '20px 0',
           }}
@@ -189,7 +185,7 @@ const PlaylistModal: React.FC<PlaylistModalProps> = ({
             const hasValidStart = event.startDate && !Number.isNaN(new Date(event.startDate).getTime());
             const isUpcoming = !!(hasValidStart && new Date(event.startDate) > new Date());
             return (
-              <div key={event.id} onClick={() => handleEventClick(event.id)} style={{ cursor: 'pointer' }}>
+              <div key={event.id} onClick={onClose}>
                 <EventCard
                   id={event.id}
                   name={eventTitle}

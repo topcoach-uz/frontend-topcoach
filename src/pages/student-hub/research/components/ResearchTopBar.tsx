@@ -52,7 +52,12 @@ const ResearchTopBar: React.FC<ResearchTopBarProps> = ({
   // Keep the open tab visible when the strip is wider than the screen.
   useEffect(() => {
     const active = trackEl?.querySelector<HTMLElement>('[aria-current="page"]');
-    active?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    const strip = trackEl?.parentElement;
+    if (strip && active && strip.scrollWidth > strip.clientWidth) {
+      // Move only the horizontal strip, leaving the player's scroll position alone.
+      const offset = active.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+      strip.scrollLeft += offset + (active.offsetWidth - strip.clientWidth) / 2;
+    }
   }, [trackEl, view, selectedWeekNumber]);
 
   const lensRef = lens.ref;

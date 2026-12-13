@@ -26,6 +26,7 @@ export default function PersonalStatementWorkshopPage() {
             onClick={() => navigate('/events')}
             style={{
               display: 'inline-flex',
+              minHeight: 44,
               alignItems: 'center',
               gap: 6,
               border: 'none',

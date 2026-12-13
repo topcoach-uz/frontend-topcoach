@@ -197,3 +197,116 @@ $ev-brand: #7B1F2F;
     color: $ev-muted;
   }
 }
+
+.replayPlayer {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: #000;
+}
+
+.replayRecovery {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding-top: 12px;
+
+  p { flex-basis: 100%; }
+
+  button, a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  a {
+    color: $ev-brand;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+@media (max-width: 768px), (max-width: 1024px) and (max-height: 540px) {
+  .container { padding: 20px 12px 36px; }
+
+  .card {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .replayDialog:global(.ant-modal),
+  .playlistDialog:global(.ant-modal) {
+    top: max(12px, env(safe-area-inset-top));
+    margin: 0 auto;
+    max-width: calc(100% - 16px);
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+
+    :global(.ant-modal-content) {
+      padding: 0 !important;
+      border-radius: 16px !important;
+      overflow: hidden;
+    }
+
+    :global(.ant-modal-header) {
+      padding: 14px 52px 0 16px;
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+
+    :global(.ant-modal-close) {
+      inset: 4px 4px auto auto;
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  .replayWrap:global(.ant-modal-wrap) {
+    display: flex;
+    flex-direction: column;
+
+    .replayDialog:global(.ant-modal) {
+      flex: none;
+      top: 0;
+      margin: auto;
+      padding-top: max(12px, env(safe-area-inset-top));
+    }
+  }
+
+  .replaySpeaker {
+    padding: 4px 16px 14px;
+    font-size: 14px;
+    color: $ev-ink-soft;
+  }
+
+  .replayRecovery { padding: 12px 16px; }
+  .playlistDialog :global(.ant-modal-body) { padding: 0 12px; }
+  .playlistDialog .card img { object-position: center 25%; }
+}
+
+// Keep the same video mounted while fitting the native controls below the
+// title and above the bottom safe area, including when browser bars expand.
+@media (orientation: landscape) and (max-width: 1024px) and (max-height: 540px) {
+  .replayDialog:global(.ant-modal) {
+    max-width: min(100% - 16px, (100vh - 76px) * 16 / 9);
+    max-width: min(100% - 16px, (100dvh - 52px - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))) * 16 / 9);
+
+    :global(.ant-modal-header) { padding: 0 52px 0 16px; }
+    :global(.ant-modal-title) {
+      line-height: 52px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  .replaySpeaker { display: none; }
+
+  // Keep retry in reach when the recording fills a short screen.
+  .replayDialog :global(.ant-modal-body) {
+    display: flex;
+    flex-direction: column;
+  }
+  .replayRecovery { order: -1; }
+}
