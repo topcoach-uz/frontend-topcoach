@@ -2,9 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { Layout, Button, message, Spin } from 'antd';
 import { PanelLeftClose, PanelLeftOpen, Clock, Rocket, Video, FileText, ChevronLeft, ChevronRight, CheckCircle2, Target } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { signInForLesson } from 'src/lib/router/lessonSignIn';
+import { lessonPath, readSavedLesson, resolveLessonId, saveLesson } from './utils/lessonNavigation';
 import { useGetCourseStructureQuery, useGetUserProgressQuery, useUpdateLessonProgressMutation, useGetEnrollmentStatusQuery, useGetTasksByLessonQuery, useGetLessonTaskSubmissionsQuery } from 'src/app/services/courses';
-import type { CourseModuleDto, CourseLessonDto } from 'src/app/services/courses';
+import type { CourseLessonDto } from 'src/app/services/courses';
 import CourseSidebar from './components/CourseSidebar';
 import VideoPlayer from './components/VideoPlayer';
 import VdoCipherPlayer from './components/VdoCipherPlayer';
@@ -24,8 +26,6 @@ import StudentThemeProvider from 'src/lib/antd/StudentThemeProvider';
 import { Spinner, StatusPill } from 'src/components/student-hub/ui';
 const { Sider, Content } = Layout;
 
-const LAST_VIEWED_KEY = 'topcoach-last-viewed-lesson';
-
 interface LearningPageProps {}
 
 const LearningPage: React.FC<LearningPageProps> = () => {
@@ -38,7 +38,6 @@ const LearningPage: React.FC<LearningPageProps> = () => {
   const [collapsedMobile, setCollapsedMobile] = useState(false);
   
   // ALL STATE HOOKS - MUST BE DECLARED BEFORE ANY CONDITIONAL LOGIC
-  const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [lastCompletionTime, setLastCompletionTime] = useState<number>(0);
   const [isCurrentLessonCompleted, setIsCurrentLessonCompleted] = useState(false);
@@ -53,142 +52,55 @@ const LearningPage: React.FC<LearningPageProps> = () => {
     const ua = navigator.userAgent;
     return /Safari/.test(ua) && !/Chrome/.test(ua) && !/Chromium/.test(ua);
   }, []);
-  const [isInitialized, setIsInitialized] = useState(false);
   const [isCompletingLesson, setIsCompletingLesson] = useState(false);
 
-  // Get courseName from URL query params, or from enrollment, or default to 'admissions'
-  const searchParams = new URLSearchParams(window.location.search);
-  const urlCourseName = searchParams.get('course') as 'admissions' | 'sat' | null;
+  const { pathname, search } = useLocation();
+  const { lessonId: requestedId } = useParams<'lessonId'>();
+  const courseParam = new URLSearchParams(search).get('course');
+  const urlCourseName = pathname.startsWith('/programs/admissions/learning/')
+    ? 'admissions'
+    : courseParam === 'admissions' || courseParam === 'sat' ? courseParam : undefined;
 
-  // API hooks - ALL HOOKS MUST BE DECLARED BEFORE ANY CONDITIONAL LOGIC
-  // If courseName is in URL, use it; otherwise get from enrollment
-  const { data: enrollmentStatus, isLoading: enrollmentLoading } = useGetEnrollmentStatusQuery(
-    urlCourseName || undefined
-  );
-  const courseName = urlCourseName || enrollmentStatus?.enrollment?.courseName || 'admissions';
-  
-  const { data: courseStructure, isLoading: structureLoading, error: structureError, refetch: refetchCourseStructure } = useGetCourseStructureQuery(courseName, {
+  // Only consider the current course's enrollment and lessons during route changes.
+  const { currentData: enrollmentStatus, isLoading: enrollmentLoading } = useGetEnrollmentStatusQuery(urlCourseName);
+  const courseName = urlCourseName ?? enrollmentStatus?.enrollment?.courseName ?? 'admissions';
+  const courseOptions = {
     refetchOnMountOrArgChange: true,
     skip: !enrollmentStatus?.canAccessLearning,
-  });
-  const { data: userProgress, isLoading: progressLoading, error: progressError, refetch: refetchUserProgress } = useGetUserProgressQuery(courseName, {
-    refetchOnMountOrArgChange: true,
-    skip: !enrollmentStatus?.canAccessLearning,
-  });
+  };
+  const { currentData: courseStructure, isLoading: structureLoading, error: structureError } =
+    useGetCourseStructureQuery(courseName, courseOptions);
+  const { currentData: userProgress, isLoading: progressLoading, error: progressError, refetch: refetchUserProgress } =
+    useGetUserProgressQuery(courseName, courseOptions);
   const [updateLessonProgress] = useUpdateLessonProgressMutation();
 
-  // Helper function to get all lessons in order (including from submodules)
-  const getAllLessonsInOrder = React.useCallback((courseStructure: CourseModuleDto[]) => {
-    const allLessons: (CourseLessonDto & { moduleId: string; moduleTitle: string; submoduleId?: string; submoduleTitle?: string })[] = [];
-    courseStructure.forEach((module: CourseModuleDto) => {
-      // Add lessons directly under module
-      if (module.lessons && Array.isArray(module.lessons)) {
-        module.lessons.forEach((lesson: CourseLessonDto) => {
-          allLessons.push({
-            ...lesson,
-            moduleId: module.id,
-            moduleTitle: module.title
-          });
-        });
-      }
-      // Add lessons from submodules
-      if (module.submodules && Array.isArray(module.submodules)) {
-        module.submodules.forEach((submodule: any) => {
-          if (submodule.lessons && Array.isArray(submodule.lessons)) {
-            submodule.lessons.forEach((lesson: CourseLessonDto) => {
-              allLessons.push({
-                ...lesson,
-                moduleId: module.id,
-                moduleTitle: module.title,
-                submoduleId: submodule.id,
-                submoduleTitle: submodule.title
-              });
-            });
-          }
-        });
-      }
-    });
-    return allLessons;
-  }, []);
+  // Match the sidebar's order. Nested lessons may also appear in module.lessons.
+  const lessons = React.useMemo(() => (courseStructure ?? []).flatMap(module => [
+    ...(module.lessons ?? []).filter(lesson => !lesson.submoduleId),
+    ...(module.submodules ?? []).flatMap(submodule => submodule.lessons ?? []),
+  ]), [courseStructure]);
 
-  // Helper function to find the next incomplete lesson (including from submodules)
-  const findNextIncompleteLesson = React.useCallback((courseStructure: any[], userProgress: any) => {
-    if (!userProgress?.progress) return null;
-    
-    const completedLessonIds = new Set(
-      userProgress.progress
-        .filter((p: any) => p.isCompleted)
-        .map((p: any) => String(p.lessonId))
-    );
-    
-    for (const module of courseStructure) {
-      // Check direct lessons
-      if (module.lessons) {
-        for (const lesson of module.lessons) {
-          if (!lesson.submoduleId && !completedLessonIds.has(String(lesson.id))) {
-            return lesson;
-          }
-        }
-      }
-      // Check lessons in submodules
-      if (module.submodules) {
-        for (const submodule of module.submodules) {
-          if (submodule.lessons) {
-            for (const lesson of submodule.lessons) {
-              if (!completedLessonIds.has(String(lesson.id))) {
-                return lesson;
-              }
-            }
-          }
-        }
-      }
-    }
-    
-    return null;
-  }, []);
+  const resolvedLessonId = React.useMemo(() => {
+    if (!lessons.length || progressLoading) return null;
+    return resolveLessonId(lessons, requestedId, readSavedLesson(courseName), userProgress?.progress ?? []);
+  }, [lessons, requestedId, courseName, progressLoading, userProgress]);
+  // A course-less URL is resolved using enrollment first. Wait for its final
+  // route before fetching tasks or issuing a single-use playback token.
+  const selectedLessonId = urlCourseName && requestedId === resolvedLessonId ? resolvedLessonId : null;
 
-  // Navigation helpers
-  const getAdjacentLessons = React.useCallback(() => {
-    if (!courseStructure || !selectedLessonId) {
-      return { previousLesson: null, nextLesson: null, currentIndex: -1, totalLessons: 0 };
-    }
-
-    const allLessons = getAllLessonsInOrder(courseStructure);
-    const currentIndex = allLessons.findIndex(lesson => String(lesson.id) === String(selectedLessonId));
-    
-    return {
-      previousLesson: currentIndex > 0 ? allLessons[currentIndex - 1] : null,
-      nextLesson: currentIndex < allLessons.length - 1 ? allLessons[currentIndex + 1] : null,
-      currentIndex,
-      totalLessons: allLessons.length
-    };
-  }, [courseStructure, selectedLessonId, getAllLessonsInOrder]);
-
-  const { previousLesson, nextLesson, currentIndex, totalLessons } = getAdjacentLessons();
-
-  const handlePreviousLesson = () => {
-    if (previousLesson) {
-      const lessonId = String(previousLesson.id);
-      setSelectedLessonId(lessonId);
-      const courseSpecificKey = `${LAST_VIEWED_KEY}-${courseName}`;
-      const courseSpecificLegacyKey = `topcoach-selected-lesson-${courseName}`;
-      localStorage.setItem(courseSpecificLegacyKey, lessonId);
-      localStorage.setItem(courseSpecificKey, JSON.stringify({ id: lessonId, ts: Date.now() }));
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+  const goToLesson = (id: string) => {
+    navigate(lessonPath(courseName, String(id)), { replace: true });
   };
 
-  const handleNextLesson = () => {
-    if (nextLesson) {
-      const lessonId = String(nextLesson.id);
-      setSelectedLessonId(lessonId);
-      const courseSpecificKey = `${LAST_VIEWED_KEY}-${courseName}`;
-      const courseSpecificLegacyKey = `topcoach-selected-lesson-${courseName}`;
-      localStorage.setItem(courseSpecificLegacyKey, lessonId);
-      localStorage.setItem(courseSpecificKey, JSON.stringify({ id: lessonId, ts: Date.now() }));
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+  // Save a fallback for course-only visits. The URL always wins on a shared link.
+  useEffect(() => {
+    if (!resolvedLessonId) return;
+    if (!selectedLessonId) {
+      navigate(lessonPath(courseName, resolvedLessonId), { replace: true });
+    } else {
+      saveLesson(courseName, selectedLessonId);
     }
-  };
+  }, [selectedLessonId, resolvedLessonId, courseName, navigate]);
 
   // Check if lesson has tasks and if they're all completed
   const { data: lessonTasks } = useGetTasksByLessonQuery(selectedLessonId || '', {
@@ -295,14 +207,15 @@ const LearningPage: React.FC<LearningPageProps> = () => {
     }
   };
 
-  // ALL useEffect HOOKS
-  useEffect(() => {
-    if (!isAuthenticated) {
-      message.warning('Please log in to access the learning content');
-      navigate('/auth/signin', { replace: true });
-    }
-  }, [isAuthenticated, navigate]);
+  const returnPath = selectedLessonId ? lessonPath(courseName, selectedLessonId) : pathname + search;
+  const handleUnauthorized = React.useCallback(() => {
+    message.warning('Please log in to access the learning content');
+    navigate(signInForLesson(returnPath), { replace: true });
+  }, [navigate, returnPath]);
 
+  useEffect(() => {
+    if (!isAuthenticated) handleUnauthorized();
+  }, [isAuthenticated, handleUnauthorized]);
 
   useEffect(() => {
     if (lastCompletionTime > 0) {
@@ -313,110 +226,6 @@ const LearningPage: React.FC<LearningPageProps> = () => {
       return () => clearTimeout(timer);
     }
   }, [lastCompletionTime, refetchUserProgress]);
-
-  // SINGLE EFFECT FOR LESSON INITIALIZATION - This runs once when course data is loaded
-  useEffect(() => {
-    // Only run once when we have course structure and haven't initialized yet
-    if (!courseStructure || courseStructure.length === 0 || isInitialized) {
-      return;
-    }
-
-    console.log('Initializing lesson selection...');
-
-    // Helper function to check if lesson exists in course structure (including submodules)
-    const lessonExists = (lessonId: string) => {
-      return courseStructure.some(module => {
-        // Check lessons directly under module
-        if (module.lessons?.some(lesson => String(lesson.id) === String(lessonId))) {
-          return true;
-        }
-        // Check lessons in submodules
-        if (module.submodules) {
-          return module.submodules.some(submodule =>
-            submodule.lessons?.some(lesson => String(lesson.id) === String(lessonId))
-          );
-        }
-        return false;
-      });
-    };
-
-    // Try to restore last viewed lesson - use course-specific keys
-    const courseSpecificKey = `${LAST_VIEWED_KEY}-${courseName}`;
-    const courseSpecificLegacyKey = `topcoach-selected-lesson-${courseName}`;
-    const lastViewedRaw = localStorage.getItem(courseSpecificKey);
-    const legacySelected = localStorage.getItem(courseSpecificLegacyKey);
-
-    let lastSelectedLessonId: string | null = null;
-
-    // Parse last viewed lesson
-    if (lastViewedRaw) {
-      try {
-        const parsed = JSON.parse(lastViewedRaw);
-        if (parsed && parsed.id) {
-          lastSelectedLessonId = String(parsed.id);
-          console.log('Found last viewed lesson:', lastSelectedLessonId, 'for course:', courseName);
-        }
-      } catch (e) {
-        console.error('Failed to parse last viewed lesson:', e);
-      }
-    } else if (legacySelected) {
-      lastSelectedLessonId = String(legacySelected);
-      console.log('Found legacy selected lesson:', lastSelectedLessonId, 'for course:', courseName);
-    }
-
-    // Validate and set the lesson
-    if (lastSelectedLessonId && lessonExists(lastSelectedLessonId)) {
-      console.log('Restoring lesson:', lastSelectedLessonId, 'for course:', courseName);
-      setSelectedLessonId(lastSelectedLessonId);
-      // Sync both storage keys with course-specific keys
-      localStorage.setItem(courseSpecificLegacyKey, lastSelectedLessonId);
-      localStorage.setItem(courseSpecificKey, JSON.stringify({ id: lastSelectedLessonId, ts: Date.now() }));
-    } else {
-      // Invalid or no saved lesson - pick a default
-      if (lastSelectedLessonId) {
-        console.log('Saved lesson not found in course structure, clearing...');
-        localStorage.removeItem(courseSpecificLegacyKey);
-        localStorage.removeItem(courseSpecificKey);
-      }
-
-      // Try next incomplete lesson, or fall back to first lesson
-      const nextIncompleteLesson = userProgress ? findNextIncompleteLesson(courseStructure, userProgress) : null;
-      if (nextIncompleteLesson) {
-        const nid = String(nextIncompleteLesson.id);
-        console.log('Setting next incomplete lesson:', nid, 'for course:', courseName);
-        setSelectedLessonId(nid);
-        localStorage.setItem(courseSpecificLegacyKey, nid);
-        localStorage.setItem(courseSpecificKey, JSON.stringify({ id: nid, ts: Date.now() }));
-      } else {
-        // Try to find first lesson from modules or submodules
-        let firstLesson = courseStructure[0]?.lessons?.[0];
-        if (!firstLesson && courseStructure[0]?.submodules?.[0]?.lessons?.[0]) {
-          firstLesson = courseStructure[0].submodules[0].lessons[0];
-        }
-        if (firstLesson?.id) {
-          const fid = String(firstLesson.id);
-          console.log('Setting first lesson:', fid, 'for course:', courseName);
-          setSelectedLessonId(fid);
-          localStorage.setItem(courseSpecificLegacyKey, fid);
-          localStorage.setItem(courseSpecificKey, JSON.stringify({ id: fid, ts: Date.now() }));
-        }
-      }
-    }
-
-    // Mark as initialized so this doesn't run again
-    setIsInitialized(true);
-  }, [courseStructure, userProgress, isInitialized, findNextIncompleteLesson, courseName]);
-  
-  // Update localStorage when lesson changes (but only after initialization)
-  // Store with courseName to avoid conflicts between courses
-  useEffect(() => {
-    if (selectedLessonId && isInitialized && courseName) {
-      const lessonIdStr = String(selectedLessonId);
-      localStorage.setItem(`topcoach-selected-lesson-${courseName}`, lessonIdStr);
-      localStorage.setItem(`${LAST_VIEWED_KEY}-${courseName}`, JSON.stringify({ id: lessonIdStr, ts: Date.now() }));
-      console.log('Updated localStorage with lesson:', lessonIdStr, 'for course:', courseName);
-    }
-  }, [selectedLessonId, isInitialized, courseName]);
 
   useEffect(() => {
     // Skip syncing while a completion is in flight. Otherwise the
@@ -448,30 +257,7 @@ const LearningPage: React.FC<LearningPageProps> = () => {
     console.log('Learning page - Enrollment status:', enrollmentStatus);
   }, [enrollmentStatus]);
 
-  // Find selected lesson - check both module lessons and submodule lessons
-  const selectedLesson = React.useMemo(() => {
-    if (!courseStructure || !selectedLessonId) return null;
-    
-    for (const module of courseStructure) {
-      // Check lessons directly under module
-      if (module.lessons) {
-        const lesson = module.lessons.find((lesson: CourseLessonDto) => String(lesson.id) === String(selectedLessonId));
-        if (lesson) return lesson;
-      }
-      
-      // Check lessons in submodules
-      if (module.submodules) {
-        for (const submodule of module.submodules) {
-          if (submodule.lessons) {
-            const lesson = submodule.lessons.find((lesson: CourseLessonDto) => String(lesson.id) === String(selectedLessonId));
-            if (lesson) return lesson;
-          }
-        }
-      }
-    }
-    
-    return null;
-  }, [courseStructure, selectedLessonId]);
+  const selectedLesson = lessons.find(lesson => String(lesson.id) === selectedLessonId);
 
   // Find selected module - check both module lessons and submodule lessons
   const selectedModule = React.useMemo(() => {
@@ -494,11 +280,6 @@ const LearningPage: React.FC<LearningPageProps> = () => {
     return null;
   }, [courseStructure, selectedLessonId]);
 
-  const handleOtpUnauthorized = React.useCallback(() => {
-    message.warning('Please log in to access the learning content');
-    navigate('/auth/signin', { replace: true });
-  }, [navigate]);
-
   const {
     otp: vdocipherOTP,
     playbackInfo: vdocipherPlaybackInfo,
@@ -509,7 +290,7 @@ const LearningPage: React.FC<LearningPageProps> = () => {
       selectedLesson?.useVdoCipher && selectedLesson?.vdocipherVideoId
         ? selectedLesson.vdocipherVideoId
         : null,
-    onUnauthorized: handleOtpUnauthorized,
+    onUnauthorized: handleUnauthorized,
   });
 
   const serverCompleted = userProgress?.progress?.find((l: any) => String(l.lessonId) === String(selectedLessonId))?.isCompleted || false;
@@ -659,7 +440,7 @@ const LearningPage: React.FC<LearningPageProps> = () => {
     );
   }
 
-  if (structureLoading || progressLoading) {
+  if (structureLoading || progressLoading || (resolvedLessonId && !selectedLessonId)) {
     return (
       <div className="learning-loading">
         <Spinner size={32} label={t('Loading course content…')} />
@@ -736,14 +517,7 @@ const LearningPage: React.FC<LearningPageProps> = () => {
             courseStructure={courseStructure}
             userProgress={userProgress}
             selectedLessonId={selectedLessonId}
-            onLessonSelect={(lessonId) => {
-              const lessonIdStr = String(lessonId);
-              setSelectedLessonId(lessonIdStr);
-              const courseSpecificKey = `${LAST_VIEWED_KEY}-${courseName}`;
-              const courseSpecificLegacyKey = `topcoach-selected-lesson-${courseName}`;
-              localStorage.setItem(courseSpecificLegacyKey, lessonIdStr);
-              localStorage.setItem(courseSpecificKey, JSON.stringify({ id: lessonIdStr, ts: Date.now() }));
-            }}
+            onLessonSelect={goToLesson}
             collapsed={collapsed}
             onToggleCollapse={() => setCollapsed(!collapsed)}
             courseLabel={courseName === 'sat' ? 'SAT Prep' : 'Admissions Program'}
@@ -867,6 +641,7 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                     )}
                     {selectedLesson.useVdoCipher && selectedLesson.vdocipherVideoId && vdocipherOTP && vdocipherPlaybackInfo && (
                       <VdoCipherPlayer
+                        lessonUrl={new URL(returnPath, window.location.origin).href}
                         videoId={selectedLesson.vdocipherVideoId}
                         otp={vdocipherOTP}
                         playbackInfo={vdocipherPlaybackInfo}

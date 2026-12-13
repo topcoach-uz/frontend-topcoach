@@ -36,6 +36,7 @@ const flush = () => act(async () => { await Promise.resolve(); await Promise.res
 const Wrapper = (props: Partial<React.ComponentProps<typeof VdoCipherPlayer>>) => (
   <VdoCipherPlayer
     videoId="vid-1"
+    lessonUrl="https://topcoachuni.com/learning/2?course=admissions"
     otp="otp-1"
     playbackInfo="pb-1"
     title="Lesson"
@@ -68,6 +69,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   delete (window as unknown as { VdoPlayer?: unknown }).VdoPlayer;
 });
 
@@ -209,6 +212,19 @@ describe('VdoCipherPlayer', () => {
       await act(async () => { fireEvent.click(screen.getByText('Try again')); });
       expect(onRequestNewOtp).toHaveBeenCalledTimes(1);
       vi.restoreAllMocks();
+    });
+
+    it('copies the active lesson link after switching lessons', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      vi.stubGlobal('navigator', { userAgent: TG, clipboard: { writeText } });
+      const view = mount();
+      await flush();
+      const lessonUrl = 'https://topcoachuni.com/learning/3?course=sat';
+      view.update({ lessonUrl, videoId: 'vid-3', otp: 'otp-3' });
+      await flush();
+      emit(videos[1], 'error');
+      await act(async () => { fireEvent.click(screen.getByText('Copy link')); });
+      expect(writeText).toHaveBeenCalledWith(lessonUrl);
     });
 
     it('18. notice bar only appears in an in-app browser', async () => {

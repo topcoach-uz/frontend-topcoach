@@ -9,6 +9,7 @@ import {
 import { api } from '../api';
 import { GetMeResDto, MEDIA_TAGS, MediaEnum, UpdateUserDto } from '../api/Api';
 import { authApi } from '../services/users';
+import { signInForLesson } from 'src/lib/router/lessonSignIn';
 
 export interface IAuthState {
   access_token?: string;
@@ -72,7 +73,7 @@ const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
-    logout: (state) => {
+    logout: (state, { payload }: PayloadAction<'expired' | undefined>) => {
       state.access_token = '';
       state.refresh_token = '';
       state.isAuthenticated = false;
@@ -82,7 +83,10 @@ const authSlice = createSlice({
       localStorage.removeItem(REFRESH_TOKEN);
       // Clear any stale post-login redirect so the next sign-in isn't bounced.
       localStorage.removeItem('redirectAfterLogin');
-      window.location.href = '/auth/signin';
+      const { pathname, search, hash } = window.location;
+      window.location.href = payload === 'expired'
+        ? signInForLesson(pathname + search + hash)
+        : '/auth/signin';
     },
     login: (
       state,
