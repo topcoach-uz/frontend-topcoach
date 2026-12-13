@@ -4,6 +4,7 @@ import {
   Alert,
   Button,
   Card,
+  Grid,
   Input,
   Spin,
   Table,
@@ -16,7 +17,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import ReviewsPage from "./ReviewsPage";
 import MentorReports from "../components/MentorReports";
 import { isAccessDenied } from "../programCapabilities";
-import { rosterHoursLabel, rosterProgramLabel } from "../rosterDisplay";
+import { rosterHoursLabel } from "../rosterDisplay";
 import { useReviewCounts } from "../components/reviews/reviewCounts";
 import {
   useGetMentorRosterQuery,
@@ -58,6 +59,7 @@ const roleLabel = (role: string) => roleNames[role] ?? role;
 
 export default function MentorConsoleStudentsPage() {
   const navigate = useNavigate();
+  const compact = !Grid.useBreakpoint().lg;
   const [params, setParams] = useSearchParams();
   const activeTab = ["reviews", "reports"].includes(params.get("tab") ?? "")
     ? params.get("tab")!
@@ -151,55 +153,103 @@ export default function MentorConsoleStudentsPage() {
     return rows.filter((r) => r.name.toLowerCase().includes(s));
   }, [q, rows]);
 
+  const student = (row: ConsoleStudent) => (
+    <div className="mc-user-cell">
+      <div className="mc-avatar" style={avatarStyleForId(row.id)}>
+        {initialsFromName(row.name)}
+      </div>
+      <div className="mc-user-cell-text">
+        <div className="mc-user-cell-name">{row.name}</div>
+        {!compact && <div className="mc-user-cell-email">{row.initials}</div>}
+      </div>
+    </div>
+  );
+
+  const assignment = (row: ConsoleStudent) => {
+    if (!row.isProgramStudent)
+      return <McPill variant="info">1:1 mentee</McPill>;
+    return (
+      <div className="mc-assignment">
+        {row.programs.map((p) => {
+          const program = p.name || programLabel(p.program);
+          // Skip a role that only repeats the program ("Research · Research").
+          const roles = p.roles.map(roleLabel).filter((r) => r !== program);
+          return (
+            <div key={p.enrollmentId} className="mc-assignment-item">
+              <McPill variant="accent">{program}</McPill>
+              {roles.length > 0 && (
+                <span className="mc-assignment-roles">
+                  {roles.join(" · ")}
+                </span>
+              )}
+            </div>
+          );
+        })}
+        {row.hasLegacyFullSupport && (
+          <div className="mc-assignment-item">
+            <McPill variant="accent">Full Support</McPill>
+            <span className="mc-assignment-roles">All areas</span>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const openButton = (row: ConsoleStudent) => (
+    <Button
+      size="small"
+      type="primary"
+      ghost
+      onClick={() => navigate(`/mentor/students/${row.id}`)}
+      style={{
+        borderColor: "var(--mc-accent)",
+        color: "var(--mc-accent)",
+      }}
+    >
+      Open
+    </Button>
+  );
+
+  // The same table handles filtering and pagination in both orientations.
+  const compactColumns: ColumnsType<ConsoleStudent> = [{
+    key: "student",
+    render: (_, row) => (
+      <div className="mc-roster-entry">
+        <div className="mc-roster-entry-head">
+          {student(row)}
+          {openButton(row)}
+        </div>
+        {assignment(row)}
+        <dl className="mc-roster-entry-details">
+          {row.isProgramStudent && (
+            <div>
+              <dt>Lesson hours</dt>
+              <dd>{rosterHoursLabel(row)}</dd>
+            </div>
+          )}
+          <div>
+            <dt>Sessions</dt>
+            <dd>
+              {row.sessionsCount} total
+              {row.completedSessionsCount != null && ` · ${row.completedSessionsCount} completed`}
+            </dd>
+          </div>
+        </dl>
+      </div>
+    ),
+  }];
+
   const columns: ColumnsType<ConsoleStudent> = [
     {
       title: "Student",
       key: "name",
-      render: (_, row) => (
-        <div className="mc-user-cell">
-          <div className="mc-avatar" style={avatarStyleForId(row.id)}>
-            {initialsFromName(row.name)}
-          </div>
-          <div className="mc-user-cell-text">
-            <div className="mc-user-cell-name">{row.name}</div>
-            <div className="mc-user-cell-email">{row.initials}</div>
-          </div>
-        </div>
-      ),
+      render: (_, row) => student(row),
     },
     {
       title: "Assigned for",
       key: "type",
       width: 240,
-      render: (_, row) => {
-        if (!row.isProgramStudent)
-          return <McPill variant="info">1:1 mentee</McPill>;
-        return (
-          <div className="mc-assignment">
-            {row.programs.map((p) => {
-              const program = p.name || programLabel(p.program);
-              // Skip a role that only repeats the program ("Research · Research").
-              const roles = p.roles.map(roleLabel).filter((r) => r !== program);
-              return (
-                <div key={p.enrollmentId} className="mc-assignment-item">
-                  <McPill variant="accent">{program}</McPill>
-                  {roles.length > 0 && (
-                    <span className="mc-assignment-roles">
-                      {roles.join(" · ")}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-            {row.hasLegacyFullSupport && (
-              <div className="mc-assignment-item">
-                <McPill variant="accent">Full Support</McPill>
-                <span className="mc-assignment-roles">All areas</span>
-              </div>
-            )}
-          </div>
-        );
-      },
+      render: (_, row) => assignment(row),
     },
     {
       title: "Next session",
@@ -288,20 +338,7 @@ export default function MentorConsoleStudentsPage() {
       key: "actions",
       width: 80,
       fixed: "right",
-      render: (_, row) => (
-        <Button
-          size="small"
-          type="primary"
-          ghost
-          onClick={() => navigate(`/mentor/students/${row.id}`)}
-          style={{
-            borderColor: "var(--mc-accent)",
-            color: "var(--mc-accent)",
-          }}
-        >
-          Open
-        </Button>
-      ),
+      render: (_, row) => openButton(row),
     },
   ];
 
@@ -388,9 +425,12 @@ export default function MentorConsoleStudentsPage() {
           ) : (
             <Table<ConsoleStudent>
               rowKey="id"
-              columns={columns}
+              className="mc-student-roster"
+              columns={compact ? compactColumns : columns}
+              showHeader={!compact}
+              tableLayout={compact ? "fixed" : undefined}
               dataSource={filtered}
-              pagination={{ pageSize: 20 }}
+              pagination={{ pageSize: 20, simple: compact, hideOnSinglePage: compact }}
               size="middle"
             />
           )}

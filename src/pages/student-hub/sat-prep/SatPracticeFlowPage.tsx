@@ -1,32 +1,40 @@
 /**
- * Practice Flow — "Build a session" editorial layout. Difficulty + length
- * + Adaptive controls on top, two-column domain tree below, sticky CTA.
+ * Practice — build a session. Left: quick picks and the skill picker (one
+ * subject at a time, domains expand into skills). Right: the practice set
+ * (selected skills, difficulty, length, what you'll get) and Start. On
+ * phones the set follows the picker and a sticky bar keeps Start in reach.
  *
  * Skill rows show difficulty-availability dots only (no inventory totals,
- * no fake mastery numbers — empty states until attempt tracking lands).
+ * no fake mastery numbers).
  */
 
 import React, { useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { Spin, message } from "antd";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { message } from "antd";
 import {
+  AlertTriangle,
   BookOpen,
   Calculator,
+  Check,
   ChevronDown,
-  ChevronRight,
   Infinity as InfinityIcon,
+  Layers,
+  Minus,
   Play,
+  Timer,
+  X,
+  Zap,
 } from "lucide-react";
-import {
-  useLazyFilterSatQuestionsQuery,
-  useSatSkillCountsQuery,
-} from "src/app/services/sat-prep";
+import { useLazyFilterSatQuestionsQuery, useSatSkillCountsQuery } from "src/app/services/sat-prep";
 import type { SatDifficulty } from "src/app/services/sat-prep/types";
-import "src/components/sat-prep/sat-prep-shell.scss";
-import "./sat-practice-flow.scss";
-import "./sat-secondary-pages.scss";
+import { useGetSatProgressQuery } from "src/app/services/sat-prep/local-progress";
+import { weakestSkills } from "./sat-overview-model";
+import { EmptyState, ErrorState, Spinner, ViewTabs } from "src/components/student-hub/ui";
+import { SatxHeaderActions } from "src/components/sat-prep/satx/SatxHeader";
+import { Card, rise } from "src/components/sat-prep/satx/primitives";
 
 type DiffSet = Set<SatDifficulty>;
+type Section = "math" | "reading-writing";
 
 interface DomainNode {
   domain: string;
@@ -38,6 +46,8 @@ interface DomainNode {
 }
 
 const COUNT_OPTIONS: (number | "unlimited")[] = [10, 20, 30, 50, "unlimited"];
+const LEVELS: SatDifficulty[] = ["easy", "medium", "hard"];
+const SECTION_LABEL: Record<Section, string> = { math: "Math", "reading-writing": "Reading & Writing" };
 
 const SatPracticeFlowPage: React.FC = () => {
   const navigate = useNavigate();
@@ -46,50 +56,33 @@ const SatPracticeFlowPage: React.FC = () => {
   const presetDomain = params.get("domain");
   const presetSkill = params.get("skill");
   const presetKey =
-    (presetSection === "math" || presetSection === "reading-writing") &&
-    presetDomain &&
-    presetSkill
+    (presetSection === "math" || presetSection === "reading-writing") && presetDomain && presetSkill
       ? `${presetSection}/${presetDomain}/${presetSkill}`
       : null;
-  const {
-    data: counts,
-    isLoading,
-    isError,
-    refetch,
-  } = useSatSkillCountsQuery();
+  const { data: counts, isLoading, isError, refetch } = useSatSkillCountsQuery();
   const [fetchQuestions] = useLazyFilterSatQuestionsQuery();
 
-  const [selectedSkills, setSelectedSkills] = useState<Set<string>>(
-    () => new Set(presetKey ? [presetKey] : []),
-  );
-  const [difficulties, setDifficulties] = useState<DiffSet>(
-    new Set(["easy", "medium", "hard"]),
-  );
-  const [count, setCount] = useState<number | "unlimited">(
-    params.get("count") === "10" ? 10 : 20,
-  );
+  const [selectedSkills, setSelectedSkills] = useState<Set<string>>(() => new Set(presetKey ? [presetKey] : []));
+  const [showAllChips, setShowAllChips] = useState(false);
+  const [difficulties, setDifficulties] = useState<DiffSet>(new Set(["easy", "medium", "hard"]));
+  const [count, setCount] = useState<number | "unlimited">(params.get("count") === "10" ? 10 : 20);
   const [expanded, setExpanded] = useState<Set<string>>(
     () => new Set(presetKey ? [`${presetSection}/${presetDomain}`] : []),
   );
+  const [subject, setSubject] = useState<Section>(presetSection === "reading-writing" ? "reading-writing" : "math");
   const [composing, setComposing] = useState(false);
+  const { data: progress } = useGetSatProgressQuery();
 
   const tree = useMemo(() => {
-    const result: Record<"math" | "reading-writing", DomainNode[]> = {
-      math: [],
-      "reading-writing": [],
-    };
+    const result: Record<Section, DomainNode[]> = { math: [], "reading-writing": [] };
     if (!counts) return result;
-    const bySection: Record<
-      string,
-      Map<string, Map<string, Record<SatDifficulty, number>>>
-    > = {};
+    const bySection: Record<string, Map<string, Map<string, Record<SatDifficulty, number>>>> = {};
     for (const r of counts) {
       bySection[r.section] ??= new Map();
       const dMap = bySection[r.section];
       if (!dMap.has(r.domain)) dMap.set(r.domain, new Map());
       const sMap = dMap.get(r.domain)!;
-      if (!sMap.has(r.skill))
-        sMap.set(r.skill, { easy: 0, medium: 0, hard: 0 });
+      if (!sMap.has(r.skill)) sMap.set(r.skill, { easy: 0, medium: 0, hard: 0 });
       sMap.get(r.skill)![r.difficulty] += r.count;
     }
     for (const section of ["math", "reading-writing"] as const) {
@@ -121,6 +114,16 @@ const SatPracticeFlowPage: React.FC = () => {
     return n;
   }, [counts, selectedSkills, difficulties]);
 
+  // Questions per difficulty in the selected skills (shown on the toggles).
+  const levelCounts = useMemo(() => {
+    const out: Record<SatDifficulty, number> = { easy: 0, medium: 0, hard: 0 };
+    if (!counts) return out;
+    for (const r of counts) {
+      if (selectedSkills.has(`${r.section}/${r.domain}/${r.skill}`)) out[r.difficulty] += r.count;
+    }
+    return out;
+  }, [counts, selectedSkills]);
+
   const toggleSkill = (key: string) => {
     setSelectedSkills((prev) => {
       const next = new Set(prev);
@@ -140,13 +143,8 @@ const SatPracticeFlowPage: React.FC = () => {
     });
   };
 
-  const selectAllDomain = (
-    section: "math" | "reading-writing",
-    domain: DomainNode,
-  ) => {
-    const keys = domain.skills.map(
-      (s) => `${section}/${domain.domain}/${s.skill}`,
-    );
+  const selectAllDomain = (section: Section, domain: DomainNode) => {
+    const keys = domain.skills.map((s) => `${section}/${domain.domain}/${s.skill}`);
     const allSelected = keys.every((k) => selectedSkills.has(k));
     setSelectedSkills((prev) => {
       const next = new Set(prev);
@@ -155,13 +153,9 @@ const SatPracticeFlowPage: React.FC = () => {
     });
   };
 
-  const selectAllSection = (section: "math" | "reading-writing") => {
+  const selectAllSection = (section: Section) => {
     const allKeys: string[] = [];
-    tree[section].forEach((d) =>
-      d.skills.forEach((s) =>
-        allKeys.push(`${section}/${d.domain}/${s.skill}`),
-      ),
-    );
+    tree[section].forEach((d) => d.skills.forEach((s) => allKeys.push(`${section}/${d.domain}/${s.skill}`)));
     const allSelected = allKeys.every((k) => selectedSkills.has(k));
     setSelectedSkills((prev) => {
       const next = new Set(prev);
@@ -177,9 +171,7 @@ const SatPracticeFlowPage: React.FC = () => {
     }
     setComposing(true);
     try {
-      const skillNames = Array.from(selectedSkills).map((k) =>
-        k.split("/").slice(2).join("/"),
-      );
+      const skillNames = Array.from(selectedSkills).map((k) => k.split("/").slice(2).join("/"));
       const requested = count === "unlimited" ? 200 : count;
       const result = await fetchQuestions({
         skill: Array.from(new Set(skillNames)).join(","),
@@ -208,322 +200,419 @@ const SatPracticeFlowPage: React.FC = () => {
     }
   };
 
+  const headerActions = (
+    <SatxHeaderActions phone="hide">
+      <Link className="satx-btn satx-btn--outline" to="/student-hub/sat-prep/mock-tests">
+        <Timer size={16} aria-hidden /> Timed mock instead
+      </Link>
+    </SatxHeaderActions>
+  );
+
   if (isLoading) {
     return (
-      <div style={{ display: "flex", justifyContent: "center", padding: 96 }}>
-        <Spin size="large" />
-      </div>
+      <>
+        {headerActions}
+        <div className="satx-state" role="status">
+          <Spinner />
+          Loading practice topics…
+        </div>
+      </>
     );
   }
 
-  return (
-    <div className="sat-flow">
-      {/* Header */}
-      <header className="sat-flow__header">
-        <div className="sat-eyebrow">Build a session</div>
-        <h1 className="sat-page-title">Build your practice set.</h1>
-        <p className="sat-page-desc">
-          Choose your skills, difficulty, and question count. Start a focused
-          set when you’re ready.
-        </p>
-      </header>
+  // Quick picks: one tap selects a useful set and opens its domains.
+  const knownKeys = new Set(
+    (["math", "reading-writing"] as const).flatMap((section) =>
+      tree[section].flatMap((d) => d.skills.map((sk) => `${section}/${d.domain}/${sk.skill}`)),
+    ),
+  );
+  const weakKeys = weakestSkills(progress?.masteryRows ?? [])
+    .map((sk) => `${sk.section}/${sk.domain}/${sk.skill}`)
+    .filter((key) => knownKeys.has(key))
+    .slice(0, 3);
+  const sectionKeys = (section: Section) => Array.from(knownKeys).filter((key) => key.startsWith(`${section}/`));
+  const pick = (keys: string[]) => {
+    setSelectedSkills(new Set(keys));
+    setExpanded(new Set(keys.map((key) => key.split("/").slice(0, 2).join("/"))));
+    const first = keys[0]?.split("/")[0];
+    if (first === "math" || first === "reading-writing") setSubject(first);
+  };
+  const sameSelection = (keys: string[]) =>
+    keys.length > 0 && keys.length === selectedSkills.size && keys.every((key) => selectedSkills.has(key));
+  const quickPicks = [
+    ...(weakKeys.length ? [{ key: "weak", label: "My weakest skills", keys: weakKeys, Icon: Zap }] : []),
+    { key: "math", label: "All Math", keys: sectionKeys("math"), Icon: Calculator },
+    { key: "rw", label: "All Reading & Writing", keys: sectionKeys("reading-writing"), Icon: BookOpen },
+  ];
 
+  const toggleExpand = (d: string) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(d)) next.delete(d);
+      else next.add(d);
+      return next;
+    });
+  };
+
+  const selectedIn = (section: Section) =>
+    Array.from(selectedSkills).filter((k) => k.startsWith(`${section}/`)).length;
+  const domains = tree[subject];
+  const subjectKeys = sectionKeys(subject);
+  const subjectAll = subjectKeys.length > 0 && subjectKeys.every((k) => selectedSkills.has(k));
+  const requested = count === "unlimited" ? 200 : count;
+  const questions = selectedSkills.size ? Math.min(eligibleTotal, requested) : 0;
+  const short = selectedSkills.size > 0 && eligibleTotal > 0 && eligibleTotal < requested;
+  const minutes = Math.max(1, Math.round((selectedSkills.size ? questions : requested) * 1.4));
+  const questionsLabel =
+    count === "unlimited"
+      ? selectedSkills.size
+        ? `${questions} of up to 200`
+        : "Up to 200"
+      : short
+        ? `${eligibleTotal} of ${count}`
+        : String(count);
+  const canStart = !composing && selectedSkills.size > 0 && eligibleTotal > 0;
+  const skillWord = (n: number) => `${n} ${n === 1 ? "skill" : "skills"}`;
+
+  return (
+    <div className="satx-page satx-practice">
+      {headerActions}
       {isError && (
-        <div className="sat-secondary-notice" role="alert">
-          We couldn’t load the practice topics.{" "}
-          <button className="sat-action" onClick={() => refetch()}>
-            Try again
-          </button>
-        </div>
+        <ErrorState
+          title="We couldn’t load the practice topics"
+          description="Check your connection and try again."
+          onRetry={() => refetch()}
+        />
       )}
       {!isError && counts?.length === 0 && (
-        <p className="sat-secondary-notice">
-          No practice topics are available yet.
-        </p>
+        <EmptyState
+          panel
+          icon={Layers}
+          title="No practice topics yet"
+          description="Practice topics will appear here once questions are added."
+        />
       )}
-      {/* Controls bar */}
-      <section className="sat-flow__controls">
-        <div className="sat-flow__controls-row">
-          <div className="sat-flow__control-label">Difficulty</div>
-          <div className="sat-chips">
-            {(["easy", "medium", "hard"] as SatDifficulty[]).map((d) => (
-              <button
-                key={d}
-                aria-pressed={difficulties.has(d)}
-                className={`sat-chip sat-chip--${d} ${difficulties.has(d) ? "sat-chip--active" : ""}`}
-                onClick={() => toggleDifficulty(d)}
-              >
-                <span
-                  className={`sat-flow__diff-dot sat-flow__diff-dot--${d}`}
-                />
-                {d.charAt(0).toUpperCase() + d.slice(1)}
-              </button>
-            ))}
-          </div>
 
-          <div className="sat-flow__control-divider" />
-
-          <div className="sat-flow__control-label">Length</div>
-          <div className="sat-chips">
-            {COUNT_OPTIONS.map((c) => (
-              <button
-                key={String(c)}
-                aria-pressed={count === c}
-                aria-label={
-                  c === "unlimited"
-                    ? "Unlimited, up to 200 questions"
-                    : `${c} questions`
-                }
-                className={`sat-chip ${count === c ? "sat-chip--active" : ""}`}
-                onClick={() => setCount(c)}
-              >
-                {c === "unlimited" ? <InfinityIcon size={13} /> : c}
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Two-column */}
-      <div className="sat-flow__grid">
-        <SectionPanel
-          title="Reading & Writing"
-          icon={<BookOpen size={15} />}
-          section="reading-writing"
-          domains={tree["reading-writing"]}
-          selectedSkills={selectedSkills}
-          onToggleSkill={toggleSkill}
-          onToggleDomain={selectAllDomain}
-          onSelectAllSection={() => selectAllSection("reading-writing")}
-          expanded={expanded}
-          onToggleExpand={(d) => {
-            setExpanded((prev) => {
-              const next = new Set(prev);
-              if (next.has(d)) next.delete(d);
-              else next.add(d);
-              return next;
-            });
-          }}
-        />
-        <SectionPanel
-          title="Math"
-          icon={<Calculator size={15} />}
-          section="math"
-          domains={tree["math"]}
-          selectedSkills={selectedSkills}
-          onToggleSkill={toggleSkill}
-          onToggleDomain={selectAllDomain}
-          onSelectAllSection={() => selectAllSection("math")}
-          expanded={expanded}
-          onToggleExpand={(d) => {
-            setExpanded((prev) => {
-              const next = new Set(prev);
-              if (next.has(d)) next.delete(d);
-              else next.add(d);
-              return next;
-            });
-          }}
-        />
-      </div>
-
-      {/* Sticky CTA */}
-      <div className="sat-flow__sticky">
-        <div className="sat-flow__sticky-stat">
-          <strong>{selectedSkills.size}</strong>
-          <span>
-            {" "}
-            {selectedSkills.size === 1 ? "skill" : "skills"} selected
-          </span>
-        </div>
-        <div className="sat-flow__sticky-sep" />
-        <div className="sat-flow__sticky-stat">
-          <strong>{count === "unlimited" ? "∞" : count}</strong>
-          <span> questions</span>
-        </div>
-        <div className="sat-flow__sticky-sep" />
-        <div className="sat-flow__sticky-stat sat-flow__sticky-stat--muted">
-          ~{count === "unlimited" ? "?" : Math.round((count as number) * 1.4)}{" "}
-          min
-        </div>
-        <div className="sat-flow__sticky-sep" />
-        <div className="sat-flow__sticky-stat sat-flow__sticky-stat--muted">
-          {Array.from(difficulties).map(cap).join(" · ") || "—"}
-        </div>
-        <button
-          className="sat-flow__sticky-cta"
-          disabled={
-            composing || selectedSkills.size === 0 || eligibleTotal === 0
-          }
-          onClick={startPractice}
-        >
-          <Play size={13} />
-          {composing ? "Loading…" : "Start practice session"}
-        </button>
-      </div>
-    </div>
-  );
-};
-
-const SectionPanel: React.FC<{
-  title: string;
-  icon: React.ReactNode;
-  section: "math" | "reading-writing";
-  domains: DomainNode[];
-  selectedSkills: Set<string>;
-  onToggleSkill: (key: string) => void;
-  onToggleDomain: (
-    section: "math" | "reading-writing",
-    domain: DomainNode,
-  ) => void;
-  onSelectAllSection: () => void;
-  expanded: Set<string>;
-  onToggleExpand: (key: string) => void;
-}> = ({
-  title,
-  icon,
-  section,
-  domains,
-  selectedSkills,
-  onToggleSkill,
-  onToggleDomain,
-  onSelectAllSection,
-  expanded,
-  onToggleExpand,
-}) => {
-  return (
-    <div className="sat-flow__panel">
-      <div className="sat-flow__panel-header">
-        <div className="sat-flow__panel-title-row">
-          <span className="sat-flow__panel-icon">{icon}</span>
-          <h2 className="sat-flow__panel-title">{title}</h2>
-          <span className="sat-flow__panel-count">
-            {domains.length} {domains.length === 1 ? "domain" : "domains"}
-          </span>
-        </div>
-        <button className="sat-flow__select-all" onClick={onSelectAllSection}>
-          Select all
-        </button>
-      </div>
-
-      <div className="sat-flow__domains">
-        {domains.map((dom) => {
-          const skillKeys = dom.skills.map(
-            (s) => `${section}/${dom.domain}/${s.skill}`,
-          );
-          const selectedInDomain = skillKeys.filter((k) =>
-            selectedSkills.has(k),
-          ).length;
-          const allSelected =
-            selectedInDomain === skillKeys.length && skillKeys.length > 0;
-          const isExpanded = expanded.has(`${section}/${dom.domain}`);
-          return (
-            <div key={dom.domain} className="sat-flow__domain">
-              <div className="sat-flow__domain-header">
-                <input
-                  type="checkbox"
-                  className="sat-flow__check"
-                  aria-label={`Select all ${dom.domain} skills`}
-                  checked={allSelected}
-                  ref={(el) => {
-                    if (el)
-                      el.indeterminate = selectedInDomain > 0 && !allSelected;
-                  }}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={() => onToggleDomain(section, dom)}
-                />
+      <div className="satx-grid satx-grid--practice">
+        <div className="satx-col">
+          <div className="satx-picks" role="group" aria-label="Quick picks">
+            <span className="satx-picks__label">Quick picks</span>
+            <div className="satx-picks__row">
+              {quickPicks.map(({ key, label, keys, Icon }) => (
                 <button
+                  key={key}
                   type="button"
-                  className="sat-flow__domain-disclosure"
-                  aria-expanded={isExpanded}
-                  onClick={() => onToggleExpand(`${section}/${dom.domain}`)}
+                  className={`satx-pick${sameSelection(keys) ? " is-on" : ""}`}
+                  aria-pressed={sameSelection(keys)}
+                  onClick={() => (sameSelection(keys) ? setSelectedSkills(new Set()) : pick(keys))}
                 >
-                  <span className="sat-flow__domain-name">{dom.domain}</span>
-                  <span className="sat-flow__domain-skills">
-                    {dom.skills.length}{" "}
-                    {dom.skills.length === 1 ? "skill" : "skills"}
-                  </span>
-                  <Dots domain={dom} />
-                  {isExpanded ? (
-                    <ChevronDown size={14} />
-                  ) : (
-                    <ChevronRight size={14} />
-                  )}
+                  <Icon size={15} aria-hidden />
+                  {label}
+                  <small>{keys.length}</small>
                 </button>
-              </div>
-              {isExpanded && (
-                <ul className="sat-flow__skills">
-                  {dom.skills.map((s) => {
-                    const key = `${section}/${dom.domain}/${s.skill}`;
-                    return (
-                      <li key={s.skill} className="sat-flow__skill">
-                        <label className="sat-flow__skill-label">
-                          <input
-                            type="checkbox"
-                            className="sat-flow__check"
-                            checked={selectedSkills.has(key)}
-                            onChange={() => onToggleSkill(key)}
-                          />
-                          <span className="sat-flow__skill-name">
-                            {s.skill}
+              ))}
+            </div>
+          </div>
+
+          <Card className="satx-picker" style={rise(1)} aria-labelledby="satx-picker-title">
+            <div className="satx-card-head">
+              <h2 id="satx-picker-title">Choose skills</h2>
+              <ViewTabs
+                ariaLabel="Subject"
+                className="satx-seg"
+                value={subject}
+                onChange={(key) => setSubject(key as Section)}
+                items={(["reading-writing", "math"] as const).map((key) => ({
+                  key,
+                  label: SECTION_LABEL[key],
+                  count: selectedIn(key) || undefined,
+                }))}
+              />
+            </div>
+            <div className="satx-picker__meta">
+              <span>
+                {subjectKeys.length} skills
+              </span>
+              <span className="satx-legend" aria-label="Dots show which difficulty levels a topic has">
+                <span aria-hidden>Difficulty</span>
+                {LEVELS.map((d) => (
+                  <span key={d} className="satx-legend__key" aria-hidden>
+                    <i className={`satx-dot satx-dot--${d}`} />
+                    {cap(d)}
+                  </span>
+                ))}
+              </span>
+              {subjectKeys.length > 0 && (
+                <button type="button" className="satx-link" onClick={() => selectAllSection(subject)}>
+                  {subjectAll ? "Clear all" : "Select all"} {SECTION_LABEL[subject]}
+                </button>
+              )}
+            </div>
+            <ul className="satx-domains">
+              {domains.map((dom) => {
+                const skillKeys = dom.skills.map((s) => `${subject}/${dom.domain}/${s.skill}`);
+                const selectedInDomain = skillKeys.filter((k) => selectedSkills.has(k)).length;
+                const domainAll = selectedInDomain === skillKeys.length && skillKeys.length > 0;
+                const isExpanded = expanded.has(`${subject}/${dom.domain}`);
+                const listId = `sat-skills-${subject}-${dom.domain.replace(/\W+/g, "-")}`;
+                return (
+                  <li
+                    key={dom.domain}
+                    className={`satx-domain${isExpanded ? " is-open" : ""}${selectedInDomain ? " has-selection" : ""}`}
+                  >
+                    <div className="satx-domain__head">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={domainAll ? true : selectedInDomain > 0 ? "mixed" : false}
+                        aria-label={`Select all ${dom.domain} skills`}
+                        className={`satx-check${domainAll ? " is-on" : selectedInDomain ? " is-mixed" : ""}`}
+                        onClick={() => selectAllDomain(subject, dom)}
+                      >
+                        {domainAll ? (
+                          <Check size={13} strokeWidth={3} aria-hidden />
+                        ) : selectedInDomain ? (
+                          <Minus size={13} strokeWidth={3} aria-hidden />
+                        ) : null}
+                      </button>
+                      <button
+                        type="button"
+                        className="satx-domain__toggle"
+                        aria-expanded={isExpanded}
+                        aria-controls={listId}
+                        onClick={() => toggleExpand(`${subject}/${dom.domain}`)}
+                      >
+                        <span className="satx-domain__text">
+                          <strong>{dom.domain}</strong>
+                          <span>
+                            {selectedInDomain > 0
+                              ? `${selectedInDomain} of ${dom.skills.length} selected`
+                              : skillWord(dom.skills.length)}
                           </span>
-                        </label>
-                        <div className="sat-flow__skill-pips">
-                          {s.byDiff.easy > 0 && (
-                            <span
-                              className="sat-flow__skill-dot sat-flow__skill-dot--easy"
-                              title="Easy items"
-                            />
-                          )}
-                          {s.byDiff.medium > 0 && (
-                            <span
-                              className="sat-flow__skill-dot sat-flow__skill-dot--medium"
-                              title="Medium items"
-                            />
-                          )}
-                          {s.byDiff.hard > 0 && (
-                            <span
-                              className="sat-flow__skill-dot sat-flow__skill-dot--hard"
-                              title="Hard items"
-                            />
-                          )}
-                        </div>
+                        </span>
+                        <Dots domain={dom} />
+                        <ChevronDown size={18} aria-hidden className="satx-domain__chevron" />
+                      </button>
+                    </div>
+                    <div className="satx-domain__body" id={listId}>
+                      <div className="satx-domain__inner">
+                        <ul className="satx-skills">
+                          {dom.skills.map((s) => {
+                            const key = `${subject}/${dom.domain}/${s.skill}`;
+                            const checked = selectedSkills.has(key);
+                            return (
+                              <li key={s.skill}>
+                                <button
+                                  type="button"
+                                  role="checkbox"
+                                  aria-checked={checked}
+                                  tabIndex={isExpanded ? 0 : -1}
+                                  className={`satx-skill${checked ? " is-on" : ""}`}
+                                  onClick={() => toggleSkill(key)}
+                                >
+                                  <span className={`satx-check${checked ? " is-on" : ""}`} aria-hidden>
+                                    {checked && <Check size={13} strokeWidth={3} />}
+                                  </span>
+                                  <span className="satx-skill__name">{s.skill}</span>
+                                  <span className="satx-dots" aria-hidden>
+                                    {LEVELS.map((d) => (
+                                      <i
+                                        key={d}
+                                        className={`satx-dot satx-dot--${d}${s.byDiff[d] > 0 ? "" : " is-off"}`}
+                                        title={`${cap(d)} ${s.byDiff[d] > 0 ? "available" : "unavailable"}`}
+                                      />
+                                    ))}
+                                  </span>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        </div>
+
+        <aside className="satx-col satx-practice__side" aria-label="Your practice set">
+          <Card className="satx-set" style={rise(2)} aria-labelledby="satx-set-title">
+            <div className="satx-card-head">
+              <h2 id="satx-set-title">Your practice set</h2>
+              {selectedSkills.size > 0 && (
+                <button type="button" className="satx-link satx-link--muted" onClick={() => setSelectedSkills(new Set())}>
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="satx-set__block">
+              <span className="satx-label">Selected skills</span>
+              {selectedSkills.size ? (
+                <ul className="satx-chips">
+                  {Array.from(selectedSkills)
+                    .slice(0, showAllChips ? undefined : CHIP_LIMIT)
+                    .map((key) => {
+                    const name = key.split("/").slice(2).join("/");
+                    return (
+                      <li key={key} title={name}>
+                        <span>{name}</span>
+                        <button type="button" aria-label={`Remove ${name}`} onClick={() => toggleSkill(key)}>
+                          <X size={12} aria-hidden />
+                        </button>
                       </li>
                     );
                   })}
+                  {selectedSkills.size > CHIP_LIMIT && (
+                    <li className="satx-chips__more">
+                      <button type="button" aria-expanded={showAllChips} onClick={() => setShowAllChips((v) => !v)}>
+                        {showAllChips ? "Show less" : `+${selectedSkills.size - CHIP_LIMIT} more`}
+                      </button>
+                    </li>
+                  )}
                 </ul>
+              ) : (
+                <p className="satx-muted">Choose at least one skill to build your set.</p>
               )}
             </div>
-          );
-        })}
+            <hr className="satx-hr" />
+            <div className="satx-set__block">
+              <span className="satx-label" id="satx-diff-label">
+                Difficulty
+              </span>
+              <div className="satx-diffs" role="group" aria-labelledby="satx-diff-label">
+                {LEVELS.map((d) => {
+                  const on = difficulties.has(d);
+                  // The last one left can't be turned off (a set needs a difficulty).
+                  const locked = on && difficulties.size === 1;
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      className={`satx-diff satx-diff--${d}${on ? " is-on" : ""}`}
+                      aria-pressed={on}
+                      aria-disabled={locked || undefined}
+                      title={locked ? "Keep at least one difficulty" : undefined}
+                      onClick={() => toggleDifficulty(d)}
+                    >
+                      <span className="satx-diff__check" aria-hidden>
+                        <Check size={12} strokeWidth={3} />
+                      </span>
+                      <span className="satx-diff__label">{cap(d)}</span>
+                      {selectedSkills.size > 0 && (
+                        <small>
+                          {levelCounts[d]}
+                          <span className="satx-sr"> questions</span>
+                        </small>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="satx-set__block">
+              <span className="satx-label">Length</span>
+              <ViewTabs
+                ariaLabel="Number of questions"
+                className="satx-seg satx-seg--fill"
+                value={String(count)}
+                onChange={(key) => setCount(key === "unlimited" ? "unlimited" : Number(key))}
+                items={COUNT_OPTIONS.map((c) => ({
+                  key: String(c),
+                  label:
+                    c === "unlimited" ? (
+                      <span className="satx-inline-icon" aria-label="Unlimited, up to 200 questions">
+                        <InfinityIcon size={15} aria-hidden />
+                      </span>
+                    ) : (
+                      c
+                    ),
+                }))}
+              />
+            </div>
+            <hr className="satx-hr" />
+            <dl className="satx-rows">
+              <div>
+                <dt>Questions</dt>
+                <dd>{questionsLabel}</dd>
+              </div>
+              <div>
+                <dt>Estimated time</dt>
+                <dd>~{minutes} min</dd>
+              </div>
+            </dl>
+            {short && (
+              <p className="satx-warning" role="status">
+                <AlertTriangle size={15} aria-hidden />
+                Only {eligibleTotal} questions match these filters
+              </p>
+            )}
+            {selectedSkills.size > 0 && eligibleTotal === 0 && (
+              <p className="satx-warning" role="status">
+                <AlertTriangle size={15} aria-hidden />
+                No questions match. Try another difficulty.
+              </p>
+            )}
+            <button
+              type="button"
+              className="satx-btn satx-btn--primary satx-btn--lg satx-btn--block"
+              disabled={!canStart}
+              onClick={startPractice}
+            >
+              <Play size={14} fill="currentColor" aria-hidden />
+              {composing ? "Preparing…" : "Start practice session"}
+            </button>
+          </Card>
+        </aside>
+      </div>
+
+      {/* Phones: Start stays in reach while the skill list scrolls. */}
+      <div className={`satx-dock${selectedSkills.size ? " is-visible" : ""}`} aria-hidden={!selectedSkills.size}>
+        <div className="satx-dock__text">
+          <strong>
+            {skillWord(selectedSkills.size)} · {questions} questions
+          </strong>
+          <span>About {minutes} min</span>
+        </div>
+        <button
+          type="button"
+          className="satx-btn satx-btn--primary"
+          disabled={!canStart}
+          tabIndex={selectedSkills.size ? 0 : -1}
+          onClick={startPractice}
+        >
+          <Play size={13} fill="currentColor" aria-hidden />
+          {composing ? "Preparing…" : "Start"}
+        </button>
       </div>
     </div>
   );
 };
 
 const Dots: React.FC<{ domain: DomainNode }> = ({ domain }) => {
-  const levels = (["easy", "medium", "hard"] as const).map((level) => ({
+  const levels = LEVELS.map((level) => ({
     level,
     available: domain.skills.some((skill) => skill.byDiff[level] > 0),
   }));
   return (
     <span
-      className="sat-dots"
+      className="satx-dots"
+      role="img"
       aria-label={`Available difficulties: ${levels
         .filter((l) => l.available)
         .map((l) => cap(l.level))
         .join(", ")}`}
     >
       {levels.map(({ level, available }) => (
-        <span
-          key={level}
-          title={`${cap(level)} ${available ? "available" : "unavailable"}`}
-          className={`sat-dot ${available ? "sat-dot--filled" : ""}`}
-        />
+        <i key={level} className={`satx-dot satx-dot--${level}${available ? "" : " is-off"}`} />
       ))}
     </span>
   );
 };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Selected-skill chips shown before "+N more" (keeps Start in view). */
+const CHIP_LIMIT = 6;
 
 export default SatPracticeFlowPage;

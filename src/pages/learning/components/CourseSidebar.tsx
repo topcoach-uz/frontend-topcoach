@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
-import { Button } from 'antd';
-import { Check, FileText, Menu, Radio, Type, Video, X } from 'lucide-react';
+import { ArrowLeft, Check, FileText, Lock, Radio, Type, Video, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { ProgressBar } from 'src/components/student-hub/ui';
 import { useTranslation } from 'react-i18next';
 import './CourseSidebar.scss';
@@ -20,6 +20,8 @@ interface Lesson {
   duration?: number;
   isPremium?: boolean;
   submoduleId?: string | null;
+  /** Admissions lessons open in order; set until the previous one is completed. */
+  isLocked?: boolean;
 }
 
 interface Submodule {
@@ -58,6 +60,8 @@ interface CourseSidebarProps {
   collapsed: boolean;
   onToggleCollapse: () => void;
   courseLabel?: string;
+  /** The course overview page; shows an icon Back button in the header. */
+  backTo?: { to: string; label: string };
 }
 
 const formatDuration = (minutes?: number): string => {
@@ -97,8 +101,23 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
   collapsed,
   onToggleCollapse,
   courseLabel,
+  backTo,
 }) => {
   const { t } = useTranslation();
+  const listRef = React.useRef<HTMLElement>(null);
+
+  // The mobile drawer mounts on demand. Open long lists at the active lesson.
+  React.useLayoutEffect(() => {
+    if (collapsed) return;
+    const list = listRef.current;
+    const current = list?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!list || !current) return;
+    const row = current.getBoundingClientRect();
+    const viewport = list.getBoundingClientRect();
+    if (row.top < viewport.top || row.bottom > viewport.bottom) {
+      list.scrollTop += row.top - viewport.top - (viewport.height - row.height) / 2;
+    }
+  }, [collapsed, selectedLessonId]);
 
   const { totalLessons, completedLessons } = useMemo(() => {
     let total = 0;
@@ -127,6 +146,7 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
     runningLessonNo += 1;
     const completed = isLessonCompleted(lesson.id);
     const current = selectedLessonId === lesson.id;
+    const locked = !!lesson.isLocked && !completed;
     return (
       <button
         type="button"
@@ -135,14 +155,25 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
           'cs-row',
           current ? 'cs-row--current' : '',
           completed ? 'cs-row--done' : '',
+          locked ? 'cs-row--locked' : '',
         ]
           .filter(Boolean)
           .join(' ')}
-        onClick={() => onLessonSelect(lesson.id)}
+        onClick={() => {
+          if (!locked) onLessonSelect(lesson.id);
+        }}
         aria-current={current ? 'true' : undefined}
+        aria-disabled={locked || undefined}
+        title={locked ? (t('Finish the previous lesson to unlock this one') as string) : undefined}
       >
         <span className="cs-row__num" aria-hidden>
-          {completed ? <Check size={12} strokeWidth={3} /> : pad2(runningLessonNo)}
+          {completed ? (
+            <Check size={12} strokeWidth={3} />
+          ) : locked ? (
+            <Lock size={12} strokeWidth={2.5} />
+          ) : (
+            pad2(runningLessonNo)
+          )}
         </span>
         <span className="cs-row__body">
           <span className="cs-row__title">
@@ -159,26 +190,13 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
           )}
         </span>
         {completed && <span className="tc-visually-hidden">{t('Completed')}</span>}
+        {locked && <span className="tc-visually-hidden">{t('Locked')}</span>}
       </button>
     );
   };
 
   return (
     <>
-      {collapsed ? (
-        <Button
-          type="primary"
-          icon={<Menu size={16} />}
-          onClick={onToggleCollapse}
-          className="mobile-sidebar-toggle"
-          size="large"
-        >
-          Menu
-        </Button>
-      ) : (
-        <div className="mobile-sidebar-overlay" onClick={onToggleCollapse} />
-      )}
-
       {/* Stays mounted when folded so the slot can clip it as it closes;
           `is-hidden` takes it out of view and focus once folded. */}
       <div className={`course-sidebar${collapsed ? ' is-hidden' : ''}`} aria-hidden={collapsed || undefined}>
@@ -188,6 +206,16 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
             {courseLabel ? `${t('Course')} · ${courseLabel}` : t('Course')}
           </div>
           <div className="cs-header__title-row">
+            {backTo && (
+              <Link
+                to={backTo.to}
+                className="cs-header__back"
+                aria-label={backTo.label}
+                title={backTo.label}
+              >
+                <ArrowLeft size={16} aria-hidden />
+              </Link>
+            )}
             <h2 className="cs-header__title">{t('Course Content')}</h2>
             <button
               type="button"
@@ -207,7 +235,7 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
         </header>
 
         {/* Modules — all always-expanded */}
-        <nav className="cs-toc" aria-label={t('Course modules') as string}>
+        <nav ref={listRef} className="cs-toc" aria-label={t('Course modules') as string}>
           {courseStructure?.map((module, moduleIndex) => {
             const mentor = firstNameOf(module);
             const directLessonCount = module.lessons?.filter((l) => !l.submoduleId).length ?? 0;

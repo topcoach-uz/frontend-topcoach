@@ -80,20 +80,6 @@ export default function ResearchPrepLockedPreview() {
             <div style={{ width: '0%', height: '100%', background: '#8b1f2f' }} />
           </div>
           <span style={{ fontSize: 13, color: '#1a1a1a', fontWeight: 600 }}>0%</span>
-          <button
-            type="button"
-            style={{
-              padding: '8px 14px',
-              borderRadius: 999,
-              border: '1px solid #e5e3da',
-              background: '#fff',
-              fontSize: 13,
-              fontWeight: 500,
-              color: '#1a1a1a',
-            }}
-          >
-            ← Back to My learning
-          </button>
         </div>
       </div>
 

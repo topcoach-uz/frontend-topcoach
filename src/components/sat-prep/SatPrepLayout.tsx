@@ -1,91 +1,86 @@
 /**
- * SAT Prep shell — full-bleed inside the student hub. Compact one-row
- * header with brand badge, breadcrumb, and Back-to-main-menu. Tabs sit
- * directly below.
+ * SAT Prep shell inside the student workspace (rail + My learning panel):
+ * one compact header — the "SAT Prep" title, the page's own actions and the
+ * underlined tab bar for Overview / Practice / Mock tests / Review / Library.
  *
- * No bank-size numbers exposed to the student — keeps the focus on
- * progress, not inventory.
+ * Pages add their header buttons with <SatxHeaderActions>. The test runner
+ * renders without this shell.
  */
 
-import React from 'react';
-import { useMyLearningPath } from 'src/pages/student-hub/applicant/useMyLearningPath';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Breadcrumb } from 'src/pages/student-hub/applicant/ApplicantPage';
-import {
-  ArrowLeft,
-  BookmarkCheck,
-  Layers,
-  LayoutDashboard,
-  ListChecks,
-  Sparkles,
-} from 'lucide-react';
-import 'src/pages/student-hub/applicant/applicantPages.scss';
+import React, { useCallback, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { BarChart3, LayoutGrid, Library, Target, Timer, type LucideIcon } from 'lucide-react';
+import { useSegmentLens } from 'src/hooks/useSegmentLens';
+import { ApplicantMobileTrail } from 'src/pages/student-hub/applicant/ApplicantTopBarContext';
+import { SatxHeaderSlot } from './satx/SatxHeader';
 import './sat-prep-shell.scss';
-import 'src/pages/student-hub/sat-prep/sat-platform.scss';
+import 'src/pages/student-hub/sat-prep/sat-workspace.scss';
+import './satx/satx.scss';
+
+const BASE = '/student-hub/sat-prep';
 
 interface Tab {
+  key: string;
   to: string;
   label: string;
-  icon: React.ReactNode;
+  Icon: LucideIcon;
 }
 
 const TABS: Tab[] = [
-  { to: '/student-hub/sat-prep', label: 'Overview', icon: <LayoutDashboard size={15} /> },
-  { to: '/student-hub/sat-prep/practice', label: 'Practice', icon: <Layers size={15} /> },
-  { to: '/student-hub/sat-prep/mock-tests', label: 'Mock Tests', icon: <Sparkles size={15} /> },
-  { to: '/student-hub/sat-prep/review', label: 'Review', icon: <ListChecks size={15} /> },
-  { to: '/student-hub/sat-prep/library', label: 'Library', icon: <BookmarkCheck size={15} /> },
+  { key: 'overview', to: BASE, label: 'Overview', Icon: LayoutGrid },
+  { key: 'practice', to: `${BASE}/practice`, label: 'Practice', Icon: Target },
+  { key: 'mock-tests', to: `${BASE}/mock-tests`, label: 'Mock tests', Icon: Timer },
+  { key: 'review', to: `${BASE}/review`, label: 'Review', Icon: BarChart3 },
+  { key: 'library', to: `${BASE}/library`, label: 'Library', Icon: Library },
 ];
 
-const SatPrepLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const myLearningPath = useMyLearningPath();
-  const location = useLocation();
-  const navigate = useNavigate();
-
-  if (location.pathname.includes('/runner')) return <>{children}</>;
-
-  const activeTab = TABS.find((t) =>
-    t.to === '/student-hub/sat-prep'
-      ? location.pathname === '/student-hub/sat-prep'
-      : location.pathname.startsWith(t.to),
+/** Practice test packs live under Library (no tab of their own). */
+function activeTabFor(pathname: string): Tab {
+  if (pathname.startsWith(`${BASE}/test-packs`)) return TABS[4];
+  return (
+    TABS.find((t) => (t.to === BASE ? pathname === BASE || pathname === `${BASE}/` : pathname.startsWith(t.to))) ??
+    TABS[0]
   );
+}
+
+const SatPrepLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const location = useLocation();
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const slotRef = useCallback((el: HTMLDivElement | null) => setSlot(el), []);
+  const isRunner = location.pathname.includes('/runner');
+  const active = activeTabFor(location.pathname);
+  // The underline slides between tabs (spatial consistency); placed instantly on first paint.
+  const ink = useSegmentLens<HTMLElement>('[aria-current="page"]', [active.key]);
+
+  if (isRunner) return <>{children}</>;
 
   return (
-    <div className="applicant-page applicant-specialist-page sat-shell">
-      <header className="sat-shell__header">
-        <div className="sat-shell__header-inner">
-          <Breadcrumb>
-            <Link to={myLearningPath}>My learning</Link>
-            <span>/</span>
-            <span>SAT Test Prep</span>
-            <span>/</span>
-            {activeTab?.label ?? 'Overview'}
-          </Breadcrumb>
-          <button className="sat-shell__back-btn" onClick={() => navigate(myLearningPath)}>
-            <ArrowLeft size={13} />
-            Back to My learning
-          </button>
+    // `sat-ws` keeps the older SAT pages (test packs, coming soon) styled inside this shell.
+    <div className="satx sat-ws">
+      <ApplicantMobileTrail>SAT Prep · {active.label}</ApplicantMobileTrail>
+      <header className="satx-head">
+        <div className="satx-head__row">
+          <h1 className="satx-head__title">SAT Prep</h1>
+          <div className="satx-head__slot" ref={slotRef} />
         </div>
-        <nav className="sat-shell__tabs">
-          <div className="sat-shell__tabs-inner">
-            {TABS.map((t) => (
-              <NavLink
-                key={t.to}
-                to={t.to}
-                end={t.to === '/student-hub/sat-prep'}
-                className={({ isActive }) =>
-                  `sat-shell__tab ${isActive ? 'sat-shell__tab--active' : ''}`
-                }
-              >
-                {t.icon}
-                <span>{t.label}</span>
-              </NavLink>
-            ))}
-          </div>
-        </nav>
+        <div className="satx-tabs__scroller">
+          <nav ref={ink.ref} className="satx-tabs" aria-label="SAT prep">
+            {TABS.map(({ key, to, label, Icon }) => {
+              const on = key === active.key;
+              return (
+                <Link key={key} to={to} className={`satx-tabs__tab${on ? ' is-active' : ''}`} aria-current={on ? 'page' : undefined}>
+                  <Icon size={16} strokeWidth={1.9} aria-hidden />
+                  {label}
+                </Link>
+              );
+            })}
+            <span className="satx-tabs__ink" style={ink.lensStyle} aria-hidden />
+          </nav>
+        </div>
       </header>
-
-      <main className="sat-shell__body">{children}</main>
+      <SatxHeaderSlot.Provider value={slot}>
+        <div className="satx-body">{children}</div>
+      </SatxHeaderSlot.Provider>
     </div>
   );
 };

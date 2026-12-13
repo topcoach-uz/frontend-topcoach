@@ -1,234 +1,316 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
-import { useGetSatProgressQuery } from "src/app/services/sat-prep/local-progress";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight, BookOpen, Calculator, Flag, Target } from "lucide-react";
+import { message } from "antd";
+import { useLazyFilterSatQuestionsQuery } from "src/app/services/sat-prep";
+import { useGetSatProgressQuery, type SkillMastery } from "src/app/services/sat-prep/local-progress";
 import { useGetMarkedQuestionsQuery } from "src/app/services/sat-prep/library";
-import { scoreBreakdown, weakestSkills } from "./sat-overview-model";
-import "./sat-platform.scss";
-import "./sat-secondary-pages.scss";
+import { useGetSatStudyGoalQuery } from "src/app/services/sat-prep/study-goal";
+import { ErrorState, Spinner, ViewTabs } from "src/components/student-hub/ui";
+import { SatxHeaderActions } from "src/components/sat-prep/satx/SatxHeader";
+import { Card, IconTile, Meter, accuracyTone, rise } from "src/components/sat-prep/satx/primitives";
+import { baselineDate, baselineTotal, scoreBreakdown, sectionTrend, weakestSkills } from "./sat-overview-model";
+
+const BASE = "/student-hub/sat-prep";
+const sectionLabel = (section: string) => (section === "math" ? "Math" : "Reading & Writing");
+const shortSection = (section: string) => (section === "math" ? "Math" : "R&W");
+const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const plain = (html: string, max = 120) => {
+  const text = html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+  return text.length > max ? `${text.slice(0, text.lastIndexOf(" ", max) > max - 40 ? text.lastIndexOf(" ", max) : max)}…` : text;
+};
+const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
 export default function SatReviewPage() {
+  const navigate = useNavigate();
   const { data, isLoading, isError, refetch } = useGetSatProgressQuery();
   const { data: marked = [] } = useGetMarkedQuestionsQuery();
-  const [section, setSection] = useState<"all" | "math" | "reading-writing">(
-    "all",
+  const { data: goal } = useGetSatStudyGoalQuery();
+  const [getQuestions, { isFetching }] = useLazyFilterSatQuestionsQuery();
+  const [startingSkill, setStartingSkill] = useState<string | null>(null);
+  const [section, setSection] = useState<"all" | "math" | "reading-writing">("all");
+  const mockSessions = data?.mockSessions ?? [];
+  const scores = scoreBreakdown(mockSessions);
+  const sessions = (data?.recentSessions ?? []).filter((s) => section === "all" || s.section === section);
+  const skills = weakestSkills(data?.masteryRows ?? []).filter((s) => section === "all" || s.section === section);
+
+  const practise = async (skill: SkillMastery) => {
+    setStartingSkill(skill.skill);
+    try {
+      const result = await getQuestions({ section: skill.section, skill: skill.skill, limit: 10, order: "random" }).unwrap();
+      if (!result.items.length) {
+        message.info("No questions available for this skill. Choose another topic.");
+        navigate(`${BASE}/practice`);
+        return;
+      }
+      sessionStorage.setItem("sat-mock-test", JSON.stringify(result.items));
+      sessionStorage.setItem(
+        "sat-mock-test-meta",
+        JSON.stringify({ title: `${skill.skill} practice`, section: skill.section, mode: "practice" }),
+      );
+      navigate(`${BASE}/runner`);
+    } catch {
+      message.error("Could not start practice. Please try again.");
+    } finally {
+      setStartingSkill(null);
+    }
+  };
+
+  const headerActions = (
+    <SatxHeaderActions phone="hide">
+      <Link className="satx-btn satx-btn--outline" to={`${BASE}/library?tab=marked`}>
+        <Flag size={16} aria-hidden /> Review saved questions
+      </Link>
+    </SatxHeaderActions>
   );
-  const scores = scoreBreakdown(data?.mockSessions ?? []);
-  const sessions = (data?.recentSessions ?? []).filter(
-    (s) => section === "all" || s.section === section,
-  );
-  const skills = weakestSkills(data?.masteryRows ?? []).filter(
-    (s) => section === "all" || s.section === section,
-  );
-  const firstScore = (key: "math" | "reading-writing") =>
-    (data?.mockSessions ?? [])
-      .filter(
-        (s) =>
-          s.section === key &&
-          s.estimatedScore != null &&
-          s.estimatedScore >= 200 &&
-          s.estimatedScore <= 800,
-      )
-      .sort((a, b) => Date.parse(a.completedAt) - Date.parse(b.completedAt))[0];
+
+  if (isLoading)
+    return (
+      <>
+        {headerActions}
+        <div className="satx-state" role="status">
+          <Spinner />
+          Loading your progress…
+        </div>
+      </>
+    );
+  if (isError)
+    return (
+      <>
+        {headerActions}
+        <ErrorState
+          title="We couldn’t load your progress"
+          description="Check your connection and try again."
+          onRetry={() => refetch()}
+        />
+      </>
+    );
+
+  const baseline = baselineTotal(mockSessions);
+  const since = baselineDate(mockSessions);
+  const totalDelta = scores.total != null && baseline != null ? scores.total - baseline : null;
+  const target = goal?.targetScore ?? null;
+
   return (
-    <div className="sat-review">
-      <header className="sat-secondary-heading">
-        <div>
-          <div className="sat-eyebrow">Your practice record</div>
-          <h1>Review & analytics</h1>
-          <p>
-            Check your section scores, revisit saved questions, and choose what
-            to practise next.
-          </p>
-        </div>
-        <Link className="sat-review__back" to="/student-hub/sat-prep">
-          ← Back to Overview
-        </Link>
-      </header>
-      {isLoading ? (
-        <p role="status">Loading your progress…</p>
-      ) : isError ? (
-        <div className="sat-secondary-notice" role="alert">
-          We couldn’t load your progress.{" "}
-          <button className="sat-action" onClick={() => refetch()}>
-            Try again
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="sat-review__columns">
-            <section className="sat-review__telemetry">
-              <header>
-                <h2>Score breakdown</h2>
-                <span>Latest section mocks</span>
-              </header>
-              <div className="sat-review__scores">
-                {(["math", "reading-writing"] as const).map((key) => {
-                  const latest = key === "math" ? scores.math : scores.reading;
-                  const first = firstScore(key);
-                  const delta =
-                    latest?.estimatedScore != null &&
-                    first?.estimatedScore != null
-                      ? latest.estimatedScore - first.estimatedScore
-                      : null;
-                  return (
-                    <div key={key}>
-                      <p>{key === "math" ? "Math" : "Reading & Writing"}</p>
-                      <strong>
-                        {latest?.estimatedScore ?? "—"}
-                        <small>/ 800</small>
-                      </strong>
-                      <p
-                        className={
-                          delta != null && delta > 0 ? "sat-review__change" : ""
-                        }
-                      >
-                        {!latest
-                          ? "No completed mock yet"
-                          : first?.id === latest.id
-                            ? "First recorded mock"
-                            : delta === 0
-                              ? "Unchanged from first mock"
-                              : `${delta! > 0 ? "+" : ""}${delta} points since first mock`}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="sat-review__session-heading">
-                <h3>Latest section accuracy</h3>
-                <span>Correct answers</span>
-              </div>
-              {[scores.math, scores.reading]
-                .filter((s) => s != null)
-                .map((s) => (
-                  <div className="sat-review__accuracy" key={s!.id}>
-                    <div>
-                      <strong>
-                        {s!.section === "math" ? "Math" : "Reading & Writing"}
-                      </strong>
-                      <span>
-                        {s!.correctQ} / {s!.totalQ} correct
+    <div className="satx-page satx-review">
+      {headerActions}
+      <div className="satx-grid satx-grid--main">
+        <Card className="satx-breakdown" style={rise(0)} aria-labelledby="satx-breakdown-title">
+          <div className="satx-card-head">
+            <h2 id="satx-breakdown-title">Score breakdown</h2>
+          </div>
+          <div className="satx-breakdown__sections">
+            {(["math", "reading-writing"] as const).map((key) => {
+              const latest = key === "math" ? scores.math : scores.reading;
+              const trend = sectionTrend(mockSessions, key);
+              const acc = latest && latest.totalQ ? Math.round((latest.correctQ / latest.totalQ) * 100) : null;
+              return (
+                <div className="satx-section satx-section--lg" key={key}>
+                  <div className="satx-section__head">
+                    <IconTile size="sm">{key === "math" ? <Calculator size={15} /> : <BookOpen size={15} />}</IconTile>
+                    <span className="satx-section__name">
+                      <span className="satx-hide-phone">{sectionLabel(key)}</span>
+                      <span className="satx-only-phone">{shortSection(key)}</span>
+                    </span>
+                    {trend.delta != null && trend.delta !== 0 && (
+                      <span className={`satx-pill ${trend.delta > 0 ? "satx-pill--ok" : "satx-pill--danger"}`}>
+                        {trend.delta > 0 ? "↑" : "↓"} {Math.abs(trend.delta)}
+                        <span className="satx-hide-phone"> since first mock</span>
                       </span>
-                    </div>
-                    <div
-                      className="sat-review__accuracy-track"
-                      role="img"
-                      aria-label={`${s!.correctQ} of ${s!.totalQ} answers correct`}
-                    >
-                      <i
-                        style={{
-                          width: `${s!.totalQ ? Math.min(100, Math.max(0, (s!.correctQ / s!.totalQ) * 100)) : 0}%`,
-                        }}
-                      />
-                    </div>
+                    )}
                   </div>
-                ))}
-              {!scores.math && !scores.reading && (
-                <p className="sat-review__empty">
-                  Complete a section mock to see your score and accuracy.
-                </p>
-              )}
-              <p className="sat-review__caption">
-                Estimated scores from completed section mocks.
-              </p>
-            </section>
-            <aside className="sat-review__saved">
-              <span className="sat-eyebrow">Saved for review</span>
-              <h2>
-                {marked.length}
-                <small> question{marked.length === 1 ? "" : "s"}</small>
-              </h2>
-              <p>
-                {marked.length
-                  ? "Revisit the questions you flagged and read their explanations."
-                  : "Flag a question during practice to revisit it here."}
-              </p>
-              <Link
-                className="sat-action"
-                to="/student-hub/sat-prep/library?tab=marked"
-              >
-                Review saved questions{" "}
-                <span>
-                  <ArrowRight size={14} />
+                  <div className="satx-section__value">
+                    <strong className={latest?.estimatedScore == null ? "is-empty" : undefined}>{latest?.estimatedScore ?? "—"}</strong>
+                    <small>/ 800</small>
+                  </div>
+                  {latest ? (
+                    <>
+                      <div className="satx-section__acc">
+                        <span>Accuracy</span>
+                        <b>
+                          {latest.correctQ}/{latest.totalQ} · {acc}%
+                        </b>
+                      </div>
+                      <Meter value={(acc ?? 0) / 100} label={`${sectionLabel(key)} accuracy ${acc}%`} />
+                    </>
+                  ) : (
+                    <span className="satx-muted">No completed mock yet</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {scores.total != null ? (
+            <div className="satx-combined">
+              <div>
+                <span className="satx-label">Combined estimate</span>
+                <span className="satx-combined__value">
+                  <strong>{scores.total}</strong>
+                  <small>/ 1600</small>
                 </span>
-              </Link>
-            </aside>
-          </div>
-          <div className="sat-secondary-filters" aria-label="Progress section">
-            {(["all", "math", "reading-writing"] as const).map((s) => (
-              <button
-                key={s}
-                aria-pressed={section === s}
-                onClick={() => setSection(s)}
-              >
-                {s === "all"
-                  ? "All sections"
-                  : s === "math"
-                    ? "Math"
-                    : "Reading & Writing"}
-              </button>
-            ))}
-          </div>
-          <div className="sat-review__columns sat-review__detail-columns">
-            <section>
-              <h2 className="sat-review__section-title">Recent sessions</h2>
-              {sessions.map((s) => (
-                <div className="sat-review__record" key={s.id}>
-                  <div>
-                    <strong>{s.title}</strong>
-                    <p>
-                      {new Date(s.completedAt).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                      })}{" "}
-                      · {Math.round(s.durationSec / 60)} min · {s.correctQ}/
-                      {s.totalQ} correct
-                    </p>
-                  </div>
-                  <strong>
-                    {s.estimatedScore != null
-                      ? `${s.estimatedScore} / 800`
-                      : `${s.totalQ ? Math.round((s.correctQ / s.totalQ) * 100) : 0}%`}
-                  </strong>
-                </div>
-              ))}
-              {!sessions.length && (
-                <p className="sat-review__empty">
-                  Your completed sessions will appear here.
-                </p>
+              </div>
+              {totalDelta != null && totalDelta !== 0 && since && (
+                <span className={`satx-pill ${totalDelta > 0 ? "satx-pill--ok" : "satx-pill--danger"} satx-pill--solid`}>
+                  {totalDelta > 0 ? "↑" : "↓"} {Math.abs(totalDelta)} since {fmtDay(since)}
+                </span>
               )}
-            </section>
-            <section>
-              <h2 className="sat-review__section-title">Skill accuracy</h2>
-              {skills.map((s) => (
-                <div
-                  className="sat-review__skill"
-                  key={`${s.section}-${s.skill}`}
-                >
-                  <div>
-                    <strong>{s.skill}</strong>
-                    <span>{s.pct}%</span>
-                  </div>
-                  <p>
-                    {s.domain} · {s.correct} of {s.attempts} correct
-                  </p>
-                  <div className="sat-platform__bar">
-                    <i
-                      style={{ width: `${Math.min(100, Math.max(0, s.pct))}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-              {!skills.length && (
-                <p className="sat-review__empty">
-                  Complete a practice set to see your skill accuracy.
-                </p>
+              {target != null && (
+                <span className="satx-combined__goal">
+                  {scores.total < target ? `${target - scores.total} to target` : "Target reached"}
+                </span>
               )}
-            </section>
+            </div>
+          ) : (
+            <p className="satx-empty">Complete a Math and a Reading &amp; Writing mock to see your combined estimate.</p>
+          )}
+        </Card>
+
+        <Card className="satx-saved" style={rise(1)} aria-labelledby="satx-saved-title">
+          <div className="satx-saved__head">
+            <IconTile>
+              <Flag size={16} />
+            </IconTile>
+            <h2 id="satx-saved-title">Saved for review</h2>
+            <span className="satx-saved__count">
+              <strong>{marked.length}</strong> question{marked.length === 1 ? "" : "s"}
+            </span>
           </div>
-        </>
-      )}
+          {marked.length ? (
+            <ul className="satx-saved__list">
+              {marked.slice(0, 2).map((m) => (
+                <li key={m.id}>
+                  <span className="satx-pill">
+                    {m.question ? `${shortSection(m.question.section)} · ${cap(m.question.difficulty)}` : "Removed"}
+                  </span>
+                  <p>{m.question ? plain(m.question.stemHtml) : "This question is no longer in the bank."}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="satx-empty">Flag a question during practice to revisit it here.</p>
+          )}
+          <Link className="satx-btn satx-btn--primary satx-btn--lg satx-btn--block" to={`${BASE}/library?tab=marked`}>
+            Review saved questions <ArrowRight size={16} aria-hidden />
+          </Link>
+        </Card>
+      </div>
+
+      <section className="satx-history" aria-labelledby="satx-history-title">
+        <div className="satx-section-bar">
+          <h2 id="satx-history-title">Practice history</h2>
+          <ViewTabs
+            ariaLabel="Progress section"
+            className="satx-seg"
+            value={section}
+            onChange={(key) => setSection(key as typeof section)}
+            items={[
+              { key: "all", label: "All sections" },
+              { key: "math", label: "Math" },
+              { key: "reading-writing", label: "Reading & Writing" },
+            ]}
+          />
+        </div>
+
+        <div className="satx-grid satx-grid--main">
+          <Card className="satx-sessions" style={rise(2)} aria-labelledby="satx-sessions-title">
+            <div className="satx-card-head">
+              <h2 id="satx-sessions-title">Recent sessions</h2>
+              <span className="satx-muted">
+                {sessions.length} {sessions.length === 1 ? "session" : "sessions"}
+              </span>
+            </div>
+            {sessions.length ? (
+              <table className="satx-history-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Session</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Time</th>
+                    <th scope="col">Correct</th>
+                    <th scope="col">Result</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sessions.map((s) => {
+                    const pct = s.totalQ ? Math.round((s.correctQ / s.totalQ) * 100) : 0;
+                    const isMock = s.estimatedScore != null;
+                    return (
+                      <tr key={s.id}>
+                        <th scope="row">
+                          <span className="satx-history-table__title">
+                            <IconTile size="sm" tone={isMock ? "brand" : "muted"}>
+                              {s.mode === "practice" ? (
+                                <Target size={15} />
+                              ) : s.section === "math" ? (
+                                <Calculator size={15} />
+                              ) : (
+                                <BookOpen size={15} />
+                              )}
+                            </IconTile>
+                            <span>
+                              {s.title}
+                              <small className="satx-only-phone">
+                                {fmtDay(s.completedAt)} · {Math.round(s.durationSec / 60)} min · {s.correctQ}/{s.totalQ}
+                              </small>
+                            </span>
+                          </span>
+                        </th>
+                        <td>{fmtDay(s.completedAt)}</td>
+                        <td>{Math.round(s.durationSec / 60)} min</td>
+                        <td>
+                          {s.correctQ}/{s.totalQ}
+                        </td>
+                        <td>
+                          {isMock ? (
+                            <span className="satx-pill satx-pill--blush">
+                              {s.estimatedScore}
+                              <small>/ 800</small>
+                            </span>
+                          ) : (
+                            <span className={`satx-tone satx-tone--${accuracyTone(pct)}`}>{pct}%</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : (
+              <p className="satx-empty">No sessions yet. Your completed practice sets and mocks will appear here.</p>
+            )}
+          </Card>
+
+          <Card className="satx-skillacc" style={rise(3)} aria-labelledby="satx-skillacc-title">
+            <div className="satx-card-head">
+              <h2 id="satx-skillacc-title">Skill accuracy</h2>
+              <span className="satx-muted">Weakest first</span>
+            </div>
+            {skills.length ? (
+              <ul className="satx-skillacc__list">
+                {skills.map((s) => (
+                  <li key={`${s.section}-${s.skill}`}>
+                    <div className="satx-skillacc__top">
+                      <strong>{s.skill}</strong>
+                      <b className={`satx-tone satx-tone--${accuracyTone(s.pct)}`}>{s.pct}%</b>
+                    </div>
+                    <Meter value={s.pct / 100} tone={accuracyTone(s.pct)} size="sm" label={`${s.skill} ${s.pct}% accuracy`} />
+                    <div className="satx-skillacc__bottom">
+                      <span>
+                        {s.domain} · {s.correct} of {s.attempts} correct
+                      </span>
+                      <button type="button" className="satx-link" disabled={isFetching} onClick={() => void practise(s)}>
+                        {startingSkill === s.skill ? "Preparing…" : "Practice"}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="satx-empty">No skill data yet. Complete a practice set to see your accuracy by skill.</p>
+            )}
+          </Card>
+        </div>
+      </section>
     </div>
   );
 }

@@ -100,6 +100,10 @@ export interface CourseLessonDto {
   vdocipherOtp?: string;
   resources: CourseResourceDto[];
   tasks: CourseTaskDto[];
+  /** Admissions lessons open one after another: set when the previous
+   *  lesson isn't completed yet. Locked lessons come without content. */
+  isLocked?: boolean;
+  lockReason?: 'previous-lesson-incomplete' | null;
 }
 
 export interface CourseResourceDto {
@@ -363,7 +367,41 @@ export const coursesApi = RtkApi.injectEndpoints({
         );
 
         try {
-          await queryFulfilled;
+          const { data: saved } = await queryFulfilled;
+          if (data.isCompleted && saved?.isCompleted) {
+            // A progress refetch started before this request (e.g. by a quiz
+            // submit) can land after the optimistic patch with pre-completion
+            // data and undo it. Re-apply the confirmed completion.
+            dispatch(
+              coursesApi.util.updateQueryData('getUserProgress', courseName, (draft) => {
+                if (!draft) return;
+                const row = draft.progress.find((p) => p.lessonId === lessonId);
+                if (row) {
+                  row.isCompleted = true;
+                  row.completedAt = row.completedAt ?? new Date().toISOString();
+                } else {
+                  draft.progress.push({
+                    id: saved.id ?? `temp-${lessonId}`,
+                    userId: saved.userId ?? 'current-user',
+                    lessonId,
+                    isCompleted: true,
+                    progressPercentage: saved.progressPercentage ?? 100,
+                    timeWatched: saved.timeWatched ?? 0,
+                    lastWatchedAt: new Date().toISOString(),
+                    completedAt: new Date().toISOString(),
+                  });
+                }
+                draft.completedLessons = draft.progress.filter((p) => p.isCompleted).length;
+                if (totalLessons > 0) {
+                  draft.overallProgress = Math.round((draft.completedLessons / totalLessons) * 100);
+                }
+              }),
+            );
+            // Completing a lesson unlocks the next one, whose content the
+            // structure only carries once it's open: refetch it (completions
+            // only, never on progress ticks).
+            dispatch(coursesApi.util.invalidateTags(['CourseLearning']));
+          }
         } catch (error) {
           patch.undo();
         }
@@ -390,7 +428,7 @@ export const coursesApi = RtkApi.injectEndpoints({
         url: `courses/learning/progress/lesson/${lessonId}/complete`,
         method: 'POST',
       }),
-      invalidatesTags: ['CourseProgress'],
+      invalidatesTags: ['CourseProgress', 'CourseLearning'],
     }),
 
     // Task endpoints

@@ -589,9 +589,19 @@ function App() {
       {children}
     </a>
   );
+  // The dashboard (overview + catalogs) renders inside the student workspace
+  // with the shared UI kit, outside the practice shell's `.ielts-workspace`
+  // root so its element styles don't restyle the shared components.
+  if (browsing) {
+    return (
+      <div className="ielts-browse">
+        <IeltsBrowse pagePath={pagePath} Link={Link} profile={profile} last={readBrowse("workspace:last", null)} progress={progress} catalog={catalog} />
+      </div>
+    );
+  }
   return (
-    <div className={`ielts-workspace${browsing ? " ielts-browse" : dark ? " dark" : ""}`}>
-      {browsing ? <IeltsBrowse pagePath={pagePath} Link={Link} profile={profile} last={readBrowse("workspace:last", null)} progress={progress} catalog={catalog} /> : <>
+    <div className={`ielts-workspace${dark ? " dark" : ""}`}>
+      {<>
       <header>
         <div className="brand">
           <Link to="/student-hub" aria-label="Back to topCoach">

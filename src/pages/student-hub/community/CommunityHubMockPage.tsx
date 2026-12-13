@@ -6,7 +6,6 @@ import {
   UserPlus,
   GraduationCap,
   Play,
-  ArrowLeft,
   ArrowRight,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -451,14 +450,6 @@ export default function CommunityHubMockPage() {
                     <span>/</span>
                     {t('studentHub.hub.admissionsPageTitle', 'Admissions Program')}
                   </Breadcrumb>
-                  <button
-                    type="button"
-                    className={styles.admissionsBackBtn}
-                    onClick={() => navigate(myLearningPath)}
-                  >
-                    <ArrowLeft size={13} />
-                    {t('studentHub.hub.backToMainMenu', 'Back to My learning')}
-                  </button>
                 </div>
                 <div className={styles.admissionsHero}>
                   <div className={styles.admissionsEyebrow}>

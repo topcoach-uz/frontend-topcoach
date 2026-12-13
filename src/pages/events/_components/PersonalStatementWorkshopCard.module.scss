@@ -49,10 +49,7 @@ $serif: 'Iowan Old Style', 'Charter', 'Georgia', 'Times New Roman', serif;
   padding: 0;
   border: 0;
   background: none;
-  cursor: pointer;
   display: block;
-
-  &[disabled] { cursor: default; }
 
   img {
     display: block;
@@ -76,8 +73,9 @@ $serif: 'Iowan Old Style', 'Charter', 'Georgia', 'Times New Roman', serif;
     );
   }
 
-  &:not([disabled]):hover img { transform: scale(1.04); }
-  &:not([disabled]):hover .playBadge {
+  &[type='button'] { cursor: pointer; }
+  &[type='button']:hover img { transform: scale(1.04); }
+  &[type='button']:hover .playBadge {
     background: $crimson;
     transform: translate(-50%, -50%) scale(1.06);
   }
@@ -260,13 +258,6 @@ $serif: 'Iowan Old Style', 'Charter', 'Georgia', 'Times New Roman', serif;
       color: #fff !important;
     }
   }
-
-  /* Disabled (no recording yet) — a calm muted pill, not crimson. */
-  &:disabled {
-    background: #f0ece3 !important;
-    border-color: #e3ddd0 !important;
-    color: #a89e90 !important;
-  }
 }
 
 .ytLink {
@@ -282,6 +273,16 @@ $serif: 'Iowan Old Style', 'Charter', 'Georgia', 'Times New Roman', serif;
 }
 
 @media (max-width: 820px) {
-  .card { grid-template-columns: 1fr; gap: 18px; padding: 16px; }
+  .card { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 16px; overflow-wrap: anywhere; }
   .title { font-size: 1.5rem; }
+  .joinButton, .ytLink { min-height: 44px; }
+}
+
+@media (orientation: landscape) and (max-width: 1024px) and (max-height: 540px) {
+  .media {
+    width: min(100%, (100vh - 88px) * 16 / 9);
+    width: min(100%, (100dvh - 88px - env(safe-area-inset-bottom)) * 16 / 9);
+    justify-self: center;
+    scroll-margin-top: 72px;
+  }
 }

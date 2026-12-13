@@ -2291,6 +2291,7 @@
   "course.foundations": "Kollejga kirish asoslari",
   "course.lessons": "darslar",
   "course.lessonsCompleted": "dars tugallandi",
+  "course.videoUnavailable": "Videoni yuklab bo‘lmadi.",
   "course.loadingContent": "Kurs kontenti yuklanmoqda...",
   "course.loadingLessons": "Darslar yuklanmoqda...",
   "course.loadingProgress": "Jarayon yuklanmoqda...",

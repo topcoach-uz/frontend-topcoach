@@ -1,18 +1,14 @@
 import React, { useState } from "react";
 import { RunnerModal } from "src/components/sat-prep/RunnerModal";
+import { ScoreField, validScore } from "src/components/sat-prep/satx/ScoreField";
+// Target chips and the edit modal (rendered in a portal) are styled here.
+import "./sat-platform.scss";
 import {
   useGetSatStudyGoalQuery,
   useSetSatStudyGoalMutation,
 } from "src/app/services/sat-prep/study-goal";
 export function validTargetScore(value: string) {
-  const n = Number(value);
-  return (
-    value.trim() !== "" &&
-    Number.isInteger(n) &&
-    n >= 400 &&
-    n <= 1600 &&
-    n % 10 === 0
-  );
+  return validScore(value, 400, 1600);
 }
 const QUICK_TARGETS = [1300, 1400, 1500];
 export default function SatTargetScore({ score }: { score: number | null }) {
@@ -33,72 +29,71 @@ export default function SatTargetScore({ score }: { score: number | null }) {
   };
   return (
     <>
-      <div className="sat-platform__target">
-        <strong>{target ?? "—"}</strong>
-        <span>
-          {isLoading
-            ? "Loading target…"
-            : target
-              ? "Target score"
-              : "Set your target score"}
-        </span>
-        {!target && !isLoading && !isError && (
-          <div className="sat-target-quick" role="group" aria-label="Quick-pick target score">
-            <div className="sat-target-chips">
-              {QUICK_TARGETS.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  className="sat-target-chip"
-                  disabled={saving}
-                  onClick={() => void submit(t)}
-                >
-                  {t}
-                </button>
-              ))}
+      <div className="satx-target">
+        <div className="satx-target__main">
+          <span className="satx-label">
+            {isLoading ? "Loading target…" : target ? "Target score" : "Set your target score"}
+          </span>
+          {target ? (
+            <div className="satx-target__value">
+              <strong>{target}</strong>
               <button
                 type="button"
-                className="sat-target-chip sat-target-chip--custom"
-                disabled={saving}
+                className="satx-mini-btn"
+                disabled={isLoading}
+                aria-label="Edit target score"
                 onClick={() => {
-                  setValue("");
+                  setValue(target.toString());
                   setError("");
                   setOpen(true);
                 }}
               >
-                Custom
+                Edit
               </button>
             </div>
-            {error && !open && (
-              <p className="sat-target-error" role="status">
-                {error}
-              </p>
-            )}
-          </div>
-        )}
-        {isError ? (
-          <button className="sat-target-link" onClick={() => refetch()}>
-            Retry loading target
-          </button>
-        ) : !target ? null : (
-          <button
-            className="sat-target-link"
-            disabled={isLoading}
-            onClick={() => {
-              setValue(target?.toString() ?? "");
-              setError("");
-              setOpen(true);
-            }}
-          >
-            {target ? "Edit target" : "Set target"}
-          </button>
-        )}
-        {target && score != null && (
-          <p className="sat-target-gap">
-            {score < target
-              ? `${target - score} points to target`
-              : "Target reached"}
-          </p>
+          ) : isError ? (
+            <button type="button" className="satx-link" onClick={() => refetch()}>
+              Retry loading target
+            </button>
+          ) : (
+            !isLoading && (
+              <div className="satx-target__quick" role="group" aria-label="Quick-pick target score">
+                {QUICK_TARGETS.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    className="satx-mini-btn"
+                    disabled={saving}
+                    onClick={() => void submit(t)}
+                  >
+                    {t}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="satx-mini-btn"
+                  disabled={saving}
+                  onClick={() => {
+                    setValue("");
+                    setError("");
+                    setOpen(true);
+                  }}
+                >
+                  Custom
+                </button>
+              </div>
+            )
+          )}
+          {error && !open && (
+            <p className="satx-target__error" role="status">
+              {error}
+            </p>
+          )}
+        </div>
+        {target != null && score != null && (
+          <span className={`satx-pill ${score < target ? "satx-pill--blush" : "satx-pill--ok"}`}>
+            {score < target ? `${target - score} points to go` : "Target reached"}
+          </span>
         )}
       </div>
       <RunnerModal
@@ -130,38 +125,49 @@ export default function SatTargetScore({ score }: { score: number | null }) {
       >
         <form
           id="sat-target-form"
+          className="satx-scoreform"
           onSubmit={(e) => {
             e.preventDefault();
             if (validTargetScore(value)) void submit(Number(value));
           }}
         >
-          <label className="sat-target-label" htmlFor="sat-target-value">
-            Target score
-          </label>
-          <p id="sat-target-help">
-            Choose a score from 400 to 1600, in steps of 10.
-          </p>
-          <input
-            className="sat-target-input"
+          <p className="satx-scoreform__lead">Pick the score you’re aiming for. You can change it any time.</p>
+          <div className="satx-scoreform__quick" role="group" aria-label="Common targets">
+            {[1200, 1300, 1400, 1500, 1550].map((t) => (
+              <button
+                key={t}
+                type="button"
+                className={`satx-chip${value === String(t) ? " is-on" : ""}`}
+                aria-pressed={value === String(t)}
+                onClick={() => {
+                  setValue(String(t));
+                  setError("");
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          <ScoreField
             id="sat-target-value"
-            type="number"
-            min={400}
-            max={1600}
-            step={10}
-            required
+            label="Target score"
             value={value}
-            aria-describedby="sat-target-help sat-target-error"
-            aria-invalid={value !== "" && !validTargetScore(value)}
-            onChange={(e) => {
-              setValue(e.target.value);
+            onChange={(v) => {
+              setValue(v);
               setError("");
             }}
+            min={400}
+            max={1600}
           />
-          <p id="sat-target-error" className="sat-target-error" role="status">
-            {error ||
-              (value !== "" && !validTargetScore(value)
-                ? "Enter a whole score from 400 to 1600 in steps of 10."
-                : "")}
+          {score != null && validTargetScore(value) && (
+            <p className="satx-scoreform__note">
+              {Number(value) > score
+                ? `${Number(value) - score} points above your current ${score}`
+                : `At or below your current ${score}`}
+            </p>
+          )}
+          <p className="satx-scoreform__error" role="status">
+            {error}
           </p>
         </form>
       </RunnerModal>

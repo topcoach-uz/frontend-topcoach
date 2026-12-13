@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { message } from 'antd';
 import { ACCESS_TOKEN } from 'src/constants/storage';
 import { baseUrl } from 'src/app/services/api/const';
-import { OTP_TTL_SECONDS, OTP_REFRESH_MS, OTP_RETRY_DELAYS_MS, shouldRefresh, retryDelayMs } from './vdoOtpTiming';
+import { OTP_TTL_SECONDS, OTP_REFRESH_MS, OTP_REQUEST_TIMEOUT_MS, OTP_RETRY_DELAYS_MS, shouldRefresh, retryDelayMs } from './vdoOtpTiming';
 
 export { OTP_TTL_SECONDS, OTP_REFRESH_MS, OTP_RETRY_DELAYS_MS, shouldRefresh, retryDelayMs } from './vdoOtpTiming';
 
@@ -30,11 +29,24 @@ interface Options {
   onUnauthorized: () => void;
 }
 
+interface VideoState {
+  videoId: Options['videoId'];
+  otp: string | null;
+  playbackInfo: string | null;
+  loading: boolean;
+  hasPlayed: boolean;
+}
+
+const initialVideoState = (videoId: Options['videoId']): VideoState => ({
+  videoId,
+  otp: null,
+  playbackInfo: null,
+  loading: !!videoId,
+  hasPlayed: false,
+});
+
 export const useVdoCipherOtp = ({ videoId, onUnauthorized }: Options) => {
-  const [otp, setOtp] = useState<string | null>(null);
-  const [playbackInfo, setPlaybackInfo] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [hasPlayed, setHasPlayed] = useState(false);
+  const [state, setState] = useState(() => initialVideoState(videoId));
 
   const videoIdRef = useRef<string | null>(null);
   const requestIdRef = useRef(0);
@@ -43,7 +55,7 @@ export const useVdoCipherOtp = ({ videoId, onUnauthorized }: Options) => {
   const stoppedRef = useRef(false);
   const failuresRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inFlightRef = useRef<Promise<boolean> | null>(null);
+  const inFlightRef = useRef<{ controller: AbortController; result: Promise<boolean> } | null>(null);
   const hasOtpRef = useRef(false);
   const onUnauthorizedRef = useRef(onUnauthorized);
   onUnauthorizedRef.current = onUnauthorized;
@@ -55,13 +67,14 @@ export const useVdoCipherOtp = ({ videoId, onUnauthorized }: Options) => {
     }
   };
 
-  const requestOtp = useCallback(async (id: string) => {
+  const requestOtp = useCallback(async (id: string, signal: AbortSignal) => {
     const token = localStorage.getItem(ACCESS_TOKEN);
     if (!token) {
       throw new UnauthorizedError('No authentication token found');
     }
     const response = await fetch(`${baseUrl}/vdocipher/generate-otp`, {
       method: 'POST',
+      signal,
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
@@ -81,25 +94,37 @@ export const useVdoCipherOtp = ({ videoId, onUnauthorized }: Options) => {
         `Failed to generate OTP: ${response.status} - ${errorData.message || 'Unknown error'}`,
       );
     }
-    return (await response.json()) as { otp: string; playbackInfo: string };
+    const data: { otp?: unknown; playbackInfo?: unknown } | null = await response.json();
+    if (
+      typeof data?.otp !== 'string' || !data.otp.trim() ||
+      typeof data?.playbackInfo !== 'string' || !data.playbackInfo.trim()
+    ) {
+      throw new Error('Missing VdoCipher playback credentials');
+    }
+    return { otp: data.otp, playbackInfo: data.playbackInfo };
   }, []);
 
   const scheduleRef = useRef<(delay: number) => void>(() => {});
 
-  /** Returns true when a fresh token was applied (or the response was
-   *  intentionally discarded because it is no longer wanted). */
+  /** Returns true only when a fresh token was applied. */
   const doFetch = useCallback(
     (id: string, mode: 'initial' | 'background' | 'forced'): Promise<boolean> => {
       if (inFlightRef.current) {
-        return inFlightRef.current;
+        return inFlightRef.current.result;
       }
       const reqId = ++requestIdRef.current;
       if (mode !== 'background') {
-        setLoading(true);
+        setState((prev) => prev.loading ? prev : { ...prev, loading: true });
       }
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), OTP_REQUEST_TIMEOUT_MS);
+      // Release the UI even if a fetch wrapper fails to settle on abort.
+      const aborted = new Promise<never>((_, reject) => {
+        controller.signal.onabort = () => reject(new Error('Video access request aborted'));
+      });
       const run = (async () => {
         try {
-          const data = await requestOtp(id);
+          const data = await Promise.race([requestOtp(id, controller.signal), aborted]);
           // Stale-response guard: a newer request or another lesson won.
           if (reqId !== requestIdRef.current || videoIdRef.current !== id) {
             return false;
@@ -107,12 +132,13 @@ export const useVdoCipherOtp = ({ videoId, onUnauthorized }: Options) => {
           if (mode === 'background') {
             // The student may have started playing (or gone fullscreen) while
             // the request was in flight; swapping now would rebuild the iframe.
-            if (hasPlayedRef.current || document.fullscreenElement) {
+            if (hasPlayedRef.current || document.hidden) return false;
+            if (document.fullscreenElement) {
+              scheduleRef.current(OTP_RETRY_DELAYS_MS[0]);
               return false;
             }
           }
-          setOtp(data.otp);
-          setPlaybackInfo(data.playbackInfo);
+          setState((prev) => ({ ...prev, ...data, videoId: id }));
           hasOtpRef.current = true;
           fetchedAtRef.current = performance.now();
           failuresRef.current = 0;
@@ -132,22 +158,23 @@ export const useVdoCipherOtp = ({ videoId, onUnauthorized }: Options) => {
           }
           failuresRef.current += 1;
           console.error('Failed to generate VdoCipher OTP:', error);
-          // Only tell the user when there is no token to fall back on.
-          if (!hasOtpRef.current && failuresRef.current === 1) {
-            message.error('Failed to load secure video. Please try again.');
-          }
+          // The lesson page shows inline retry when the first load fails.
           if (!hasPlayedRef.current || !hasOtpRef.current) {
             scheduleRef.current(retryDelayMs(failuresRef.current));
           }
           return false;
         } finally {
+          clearTimeout(timeout);
+          controller.signal.onabort = null;
           if (reqId === requestIdRef.current) {
             inFlightRef.current = null;
-            setLoading(false);
+            if (mode !== 'background') {
+              setState((prev) => ({ ...prev, loading: false }));
+            }
           }
         }
       })();
-      inFlightRef.current = run;
+      inFlightRef.current = { controller, result: run };
       return run;
     },
     [requestOtp],
@@ -163,10 +190,7 @@ export const useVdoCipherOtp = ({ videoId, onUnauthorized }: Options) => {
     stoppedRef.current = false;
     failuresRef.current = 0;
     hasOtpRef.current = false;
-    setOtp(null);
-    setPlaybackInfo(null);
-    setHasPlayed(false);
-    setLoading(false);
+    setState(initialVideoState(videoId));
     clearTimer();
 
     if (!videoId) {
@@ -225,6 +249,7 @@ export const useVdoCipherOtp = ({ videoId, onUnauthorized }: Options) => {
       window.removeEventListener('online', catchUp);
       clearTimer();
       requestIdRef.current += 1;
+      inFlightRef.current?.controller.abort();
       inFlightRef.current = null;
       scheduleRef.current = () => {};
       videoIdRef.current = null;
@@ -234,7 +259,7 @@ export const useVdoCipherOtp = ({ videoId, onUnauthorized }: Options) => {
   const markPlayed = useCallback(() => {
     if (hasPlayedRef.current) return;
     hasPlayedRef.current = true;
-    setHasPlayed(true);
+    setState((prev) => ({ ...prev, hasPlayed: true }));
     clearTimer();
   }, []);
 
@@ -246,12 +271,16 @@ export const useVdoCipherOtp = ({ videoId, onUnauthorized }: Options) => {
     if (inFlightRef.current) {
       // A background refresh may be mid-flight (and may discard its result
       // because playback started); only trust it if it actually applied.
-      const applied = await inFlightRef.current;
+      const applied = await inFlightRef.current.result;
       if (applied) return true;
-      if (videoIdRef.current !== id) return false;
+      if (videoIdRef.current !== id || stoppedRef.current) return false;
     }
     return doFetch(id, 'forced');
   }, [doFetch]);
 
+  // A lesson switch renders before its effect runs. Never expose the previous
+  // lesson's credentials or flash the retry button during that first render.
+  const { otp, playbackInfo, loading, hasPlayed } =
+    state.videoId === videoId ? state : initialVideoState(videoId);
   return { otp, playbackInfo, loading, hasPlayed, markPlayed, refreshNow };
 };

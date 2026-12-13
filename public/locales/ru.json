@@ -2312,6 +2312,7 @@
   "course.foundations": "Основы поступления в колледж",
   "course.lessons": "уроков",
   "course.lessonsCompleted": "уроков завершено",
+  "course.videoUnavailable": "Не удалось загрузить видео.",
   "course.loadingContent": "Загрузка содержимого курса...",
   "course.loadingLessons": "Загрузка уроков...",
   "course.loadingProgress": "Загрузка прогресса...",

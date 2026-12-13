@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Button } from 'antd';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Lock, Play } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Lock, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Breadcrumb } from 'src/pages/student-hub/applicant/ApplicantPage';
 import { useMyLearningPath } from 'src/pages/student-hub/applicant/useMyLearningPath';
@@ -24,7 +24,7 @@ export interface LessonPreviewCard {
 
 /**
  * Lesson preview page for a program (SAT, IELTS), laid out like the
- * Admissions lesson preview: breadcrumb + back, hero, a list header with the
+ * Admissions lesson preview: breadcrumb, hero, a list header with the
  * program's one action, then lesson cards.
  */
 export function LessonPreviewPage({
@@ -52,7 +52,6 @@ export function LessonPreviewPage({
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const myLearningPath = useMyLearningPath();
 
   return (
@@ -67,10 +66,6 @@ export function LessonPreviewPage({
             <span>/</span>
             {title}
           </Breadcrumb>
-          <button type="button" className={styles.admissionsBackBtn} onClick={() => navigate(myLearningPath)}>
-            <ArrowLeft size={13} />
-            {t('studentHub.hub.backToMainMenu', 'Back to My learning')}
-          </button>
         </div>
         <div className={styles.admissionsHero}>
           <div className={styles.admissionsEyebrow}>{eyebrow}</div>

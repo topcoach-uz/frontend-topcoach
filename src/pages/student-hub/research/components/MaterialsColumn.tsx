@@ -15,7 +15,6 @@ import {
   FileText,
   Link2,
   Lock,
-  Play,
 } from "lucide-react";
 import {
   useMarkVideoCompleteMutation,
@@ -23,91 +22,30 @@ import {
   type ResearchVideoLesson,
   type WeekLockState,
 } from "src/app/services/research-prep";
-import { ACCESS_TOKEN } from "src/constants/storage";
-import { baseUrl } from "src/app/services/api/const";
+import { useKeepVideoInView } from "src/hooks/useKeepVideoInView";
+import VdoCipherPlayer from "src/pages/learning/components/VdoCipherPlayer";
+import { useVdoCipherOtp } from "src/pages/learning/hooks/useVdoCipherOtp";
 import RpPanel from "./RpPanel";
 
-interface VdoOtp {
-  otp: string;
-  playbackInfo: string;
-}
+// Browser handoffs and sign-in must go back through the Research access checks.
+// Only public classroom identifiers belong in a link, never playback credentials.
+const classroomPath = (weekNumber: number | undefined, lessonId: string) => {
+  const mentor = window.location.pathname.startsWith("/mentor/");
+  const query = new URLSearchParams();
+  if (!mentor) query.set("section", "research-program");
+  if (weekNumber) query.set("week", String(weekNumber));
+  query.set("lesson", lessonId);
+  return `${mentor ? "/mentor/research-prep" : "/student-hub"}?${query}`;
+};
 
-/**
- * Fetch a fresh VdoCipher OTP/playbackInfo pair for a given videoId. Mirrors
- * the flow used in `pages/learning/index.tsx` for Admissions/SAT lessons —
- * the backend calls VdoCipher's API and whitelists the requesting domain.
- */
-function useVdoCipherOtp(videoId: string | undefined) {
-  const [otp, setOtp] = useState<VdoOtp | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const lastVideoId = useRef<string | undefined>(undefined);
-
-  useEffect(() => {
-    if (!videoId) {
-      setOtp(null);
-      setError(null);
-      return;
-    }
-    if (videoId === lastVideoId.current && otp) return;
-    lastVideoId.current = videoId;
-
-    let cancelled = false;
-    const fetchOtp = async () => {
-      setIsLoading(true);
-      setError(null);
-      try {
-        const token = localStorage.getItem(ACCESS_TOKEN);
-        if (!token) throw new Error("Not authenticated.");
-
-        let domain = window.location.hostname;
-        if (domain.startsWith("www.")) domain = domain.slice(4);
-        const domains: string[] =
-          domain === "localhost" || domain === "127.0.0.1"
-            ? ["localhost", "127.0.0.1"]
-            : (() => {
-                const port = window.location.port;
-                return port && port !== "80" && port !== "443"
-                  ? [domain, `${domain}:${port}`]
-                  : [domain];
-              })();
-
-        const res = await fetch(`${baseUrl}/vdocipher/generate-otp`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ videoId, ttl: 300, domain: domains }),
-        });
-        if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
-          throw new Error(
-            body?.message || `OTP request failed (${res.status}).`,
-          );
-        }
-        const data = await res.json();
-        if (!cancelled)
-          setOtp({ otp: data.otp, playbackInfo: data.playbackInfo });
-      } catch (e: any) {
-        if (!cancelled) setError(e?.message ?? "Could not load video.");
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    };
-    fetchOtp();
-    return () => {
-      cancelled = true;
-    };
-    // `otp` is intentionally omitted — we only refetch when videoId changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [videoId]);
-
-  return { otp, error, isLoading };
-}
+// Research has its own explicit completion mutation and no incremental progress API.
+const ignorePlaybackProgress = () => {};
 
 interface MaterialsColumnProps {
   weekId: string;
+  weekNumber?: number;
+  initialLessonId?: string;
+  onSelectLesson?: (lessonId: string) => void;
   weekLocked: boolean;
   lessons: ResearchVideoLesson[];
   videoStates: WeekLockState["videos"];
@@ -127,13 +65,17 @@ const fmtBytes = (b?: number) => {
 
 const MaterialsColumn: React.FC<MaterialsColumnProps> = ({
   weekId,
+  weekNumber,
+  initialLessonId,
+  onSelectLesson,
   weekLocked,
   lessons,
   videoStates,
 }) => {
-  const [activeVideoId, setActiveVideoId] = useState<string | null>(
-    lessons[0]?.id ?? null,
-  );
+  const playerRef = useRef<HTMLDivElement>(null);
+  const [selectedId, setSelectedId] = useState(initialLessonId);
+  const activeVideoId = onSelectLesson ? initialLessonId : selectedId;
+  const [unauthorizedId, setUnauthorizedId] = useState<string>();
   const [markVideo, { isLoading }] = useMarkVideoCompleteMutation();
 
   const activeVideo = lessons.find((l) => l.id === activeVideoId) ?? lessons[0];
@@ -141,14 +83,35 @@ const MaterialsColumn: React.FC<MaterialsColumnProps> = ({
     ? (videoStates[activeVideo.id] ?? { completed: false, progressPercent: 0 })
     : null;
 
-  const {
-    otp: vdoOtp,
-    error: vdoError,
-    isLoading: vdoLoading,
-  } = useVdoCipherOtp(weekLocked ? undefined : activeVideo?.vdocipherVideoId);
+  const videoId = weekLocked ? undefined : activeVideo?.vdocipherVideoId?.trim() || undefined;
+  const { otp, playbackInfo, loading, markPlayed, refreshNow } = useVdoCipherOtp({
+    videoId,
+    onUnauthorized: () => setUnauthorizedId(videoId),
+  });
+  const needsSignIn = !!videoId && unauthorizedId === videoId;
+  const canMark = !weekLocked && !needsSignIn && (!videoId || !!(otp && playbackInfo));
+
+  useEffect(() => setUnauthorizedId(undefined), [videoId]);
+  useKeepVideoInView(playerRef, videoId);
+
+  useEffect(() => {
+    const stage = playerRef.current;
+    if (!stage) return;
+    // The workspace scrolls to the top on query changes. Bring the selected
+    // lesson above the phone dock after that reset, including on week entry.
+    const phone = window.innerWidth <= 760 || (window.innerWidth <= 1024 && window.innerHeight <= 540);
+    if (!activeVideoId && !phone) return;
+    const frame = window.requestAnimationFrame(() => {
+      const panel = phone && window.innerHeight > window.innerWidth
+        ? stage.closest(".rp-player")
+        : null;
+      (panel ?? stage).scrollIntoView?.({ block: "center" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeVideoId, activeVideo?.id, weekLocked]);
 
   const handleMarkWatched = async () => {
-    if (!activeVideo || activeState?.completed) return;
+    if (!canMark || !activeVideo || activeState?.completed || isLoading) return;
     try {
       await markVideo({ weekId, videoId: activeVideo.id }).unwrap();
       message.success("Lesson marked as watched.");
@@ -173,6 +136,17 @@ const MaterialsColumn: React.FC<MaterialsColumnProps> = ({
     );
   }
 
+  if (weekLocked) {
+    return (
+      <RpPanel step={1} title="Lessons">
+        <p className="rp-notice">
+          <Lock size={14} aria-hidden /> This week is locked. Finish the
+          previous week to unlock it.
+        </p>
+      </RpPanel>
+    );
+  }
+
   // Every lesson's attachments in one list.
   const allAttachments = lessons.flatMap((l) =>
     l.attachments.map((a) => ({ ...a, lessonTitle: l.title })),
@@ -182,25 +156,15 @@ const MaterialsColumn: React.FC<MaterialsColumnProps> = ({
   // action, resources, what's next) so it fills the height beside the player
   // instead of holding a lone resource. Several lessons: list + resources.
   const isSingle = lessons.length === 1;
-  const hasAside = isSingle || allAttachments.length > 0;
+  const lessonPath = classroomPath(weekNumber, activeVideo.id);
+  const stateText = activeState?.completed
+    ? "Watched"
+    : activeState && activeState.progressPercent > 0
+      ? `${activeState.progressPercent}% watched`
+      : "Not watched yet";
+  const statePill = activeState?.completed ? "graded" : "in-progress";
 
-  const isLive = Boolean(activeVideo.vdocipherVideoId && vdoOtp && !weekLocked);
-  const stateText = vdoLoading
-    ? "Preparing player…"
-    : vdoError && activeVideo.vdocipherVideoId
-      ? "Video unavailable right now"
-      : activeState?.completed
-        ? "Watched"
-        : activeState && activeState.progressPercent > 0
-          ? `${activeState.progressPercent}% watched`
-          : "Not watched yet";
-  const statePill = activeState?.completed
-    ? "graded"
-    : weekLocked || (vdoError && activeVideo.vdocipherVideoId)
-      ? "locked"
-      : "in-progress";
-
-  const markButton = !activeState?.completed && !weekLocked && (
+  const markButton = !activeState?.completed && canMark && (
     <button
       type="button"
       className="rp-btn rp-btn--secondary rp-btn--sm"
@@ -262,6 +226,7 @@ const MaterialsColumn: React.FC<MaterialsColumnProps> = ({
 
   return (
     <RpPanel
+      className="rp-lessons-panel"
       step={1}
       title="Lessons"
       subtitle={`${lessons.length} video${lessons.length === 1 ? "" : "s"} · ${totalMinutes} min`}
@@ -272,49 +237,58 @@ const MaterialsColumn: React.FC<MaterialsColumnProps> = ({
         </span>
       }
     >
-      <div
-        className={`rp-lessons-layout${hasAside ? " has-aside" : ""}${isSingle ? " is-single" : ""}`}
-      >
+      <div className={`rp-lessons-layout${isSingle ? " is-single" : ""}`}>
         <div className="rp-player">
-          {isLive && vdoOtp ? (
-            <div className="rp-player__frame">
-              <iframe
+          <div className="rp-player__stage" ref={playerRef}>
+            {videoId && otp && playbackInfo && !needsSignIn ? (
+              <VdoCipherPlayer
+                key={activeVideo.id}
                 title={activeVideo.title}
-                src={`https://player.vdocipher.com/v2/?otp=${encodeURIComponent(
-                  vdoOtp.otp,
-                )}&playbackInfo=${encodeURIComponent(vdoOtp.playbackInfo)}`}
-                allow="encrypted-media"
-                allowFullScreen
+                videoId={videoId}
+                lessonUrl={window.location.origin + lessonPath}
+                otp={otp}
+                playbackInfo={playbackInfo}
+                onPlay={markPlayed}
+                onTrackingUnavailable={markPlayed}
+                onRequestNewOtp={refreshNow}
+                restrictShortcutsToPlayer
+                onProgressUpdate={ignorePlaybackProgress}
+                onComplete={ignorePlaybackProgress}
+                isCompleted={activeState?.completed}
+                canComplete={false}
+                showCompleteAction={false}
               />
-            </div>
-          ) : (
-            <div className="rp-player__frame rp-player__frame--placeholder">
-              <button
-                type="button"
-                className="rp-player__play"
-                onClick={handleMarkWatched}
-                aria-label={
-                  activeState?.completed
-                    ? "Lesson watched"
-                    : "Mark lesson as watched"
-                }
-                disabled={
-                  isLoading ||
-                  weekLocked ||
-                  vdoLoading ||
-                  activeState?.completed
-                }
-              >
-                {activeState?.completed ? (
-                  <CheckCircle2 size={26} />
-                ) : weekLocked ? (
-                  <Lock size={22} />
+            ) : (
+              <div className="rp-player__frame" role="status">
+                {!videoId ? (
+                  <p>This lesson has no video yet.</p>
+                ) : needsSignIn ? (
+                  <>
+                    <p>Sign in again to watch this lesson.</p>
+                    <a
+                      className="rp-btn rp-btn--secondary"
+                      href={`/auth/signin?redirect=${encodeURIComponent(lessonPath)}`}
+                    >
+                      Sign in
+                    </a>
+                  </>
+                ) : loading ? (
+                  <p>Preparing video…</p>
                 ) : (
-                  <Play size={24} fill="currentColor" />
+                  <>
+                    <p>We couldn’t load this video.</p>
+                    <button
+                      type="button"
+                      className="rp-btn rp-btn--secondary"
+                      onClick={() => void refreshNow()}
+                    >
+                      Retry
+                    </button>
+                  </>
                 )}
-              </button>
-            </div>
-          )}
+              </div>
+            )}
+          </div>
 
           {!isSingle && (
             <div className="rp-player__meta">
@@ -365,70 +339,59 @@ const MaterialsColumn: React.FC<MaterialsColumnProps> = ({
 
             {resources}
 
-            {!weekLocked && (
-              <p className="rp-lesson-card__next">
-                <ArrowRight size={15} aria-hidden />
-                <span>
-                  <strong>Up next · Knowledge check</strong>
-                  {activeState?.completed
-                    ? "Unlocked. You'll need 100% to open the assignment."
-                    : "Unlocks once you've watched this lesson."}
-                </span>
-              </p>
-            )}
+            <p className="rp-lesson-card__next">
+              <ArrowRight size={15} aria-hidden />
+              <span>
+                <strong>Up next · Knowledge check</strong>
+                {activeState?.completed
+                  ? "Unlocked. You'll need 100% to open the assignment."
+                  : "Unlocks once you've watched this lesson."}
+              </span>
+            </p>
           </div>
         )}
 
-        {hasAside && !isSingle && (
+        {!isSingle && (
           <div className="rp-lessons-aside">
-            {lessons.length > 1 && (
-              <div className="rp-subsection">
-                <h3 className="rp-subhead">In this week</h3>
-                <ul className="rp-lessons">
-                  {lessons.map((l, i) => {
-                    const s = videoStates[l.id] ?? {
-                      completed: false,
-                      progressPercent: 0,
-                    };
-                    const isActive = l.id === activeVideo.id;
-                    return (
-                      <li key={l.id}>
-                        <button
-                          type="button"
-                          className={`rp-lesson${isActive ? " is-active" : ""}${s.completed ? " is-done" : ""}`}
-                          onClick={() => setActiveVideoId(l.id)}
-                          aria-current={isActive ? "true" : undefined}
-                        >
-                          <span className="rp-lesson__icon" aria-hidden>
-                            {s.completed ? (
-                              <Check size={13} strokeWidth={3} />
-                            ) : (
-                              i + 1
-                            )}
-                          </span>
-                          <span className="rp-lesson__title">{l.title}</span>
-                          <span className="rp-lesson__time">
-                            {fmtDuration(l.durationSeconds)}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
+            <div className="rp-subsection">
+              <h3 className="rp-subhead">In this week</h3>
+              <ul className="rp-lessons">
+                {lessons.map((l, i) => {
+                  const s = videoStates[l.id] ?? {
+                    completed: false,
+                    progressPercent: 0,
+                  };
+                  const isActive = l.id === activeVideo.id;
+                  return (
+                    <li key={l.id}>
+                      <button
+                        type="button"
+                        className={`rp-lesson${isActive ? " is-active" : ""}${s.completed ? " is-done" : ""}`}
+                        onClick={() => (onSelectLesson ?? setSelectedId)(l.id)}
+                        aria-current={isActive ? "true" : undefined}
+                      >
+                        <span className="rp-lesson__icon" aria-hidden>
+                          {s.completed ? (
+                            <Check size={13} strokeWidth={3} />
+                          ) : (
+                            i + 1
+                          )}
+                        </span>
+                        <span className="rp-lesson__title">{l.title}</span>
+                        <span className="rp-lesson__time">
+                          {fmtDuration(l.durationSeconds)}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
 
             {resources}
           </div>
         )}
       </div>
-
-      {weekLocked && (
-        <p className="rp-notice">
-          <Lock size={14} aria-hidden /> This week is locked. Finish the
-          previous week to unlock it.
-        </p>
-      )}
     </RpPanel>
   );
 };

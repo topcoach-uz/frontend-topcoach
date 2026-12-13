@@ -21,8 +21,12 @@ interface VdoCipherPlayerProps {
   /** Render the Mark-as-complete row under the video (off when the page
    *  puts that action in its own header). */
   showCompleteAction?: boolean;
-  /** Fired on the first real `play` — stops the parent refreshing the OTP. */
+  /** Keep editing and clipboard shortcuts available in the research workspace. */
+  restrictShortcutsToPlayer?: boolean;
+  /** Fired on the first sign of playback, even if we missed the play event. */
   onPlay?: () => void;
+  /** The iframe may be playing without events. Suspend background OTP swaps. */
+  onTrackingUnavailable?: () => void;
   /** Ask the parent for a fresh OTP (resolves true when one was applied). */
   onRequestNewOtp?: () => Promise<boolean>;
 }
@@ -67,40 +71,44 @@ declare global {
  *  VdoCipher's own api.js — the iframe speaks a handshake protocol, not plain
  *  postMessage, so listening to `window.message` by hand receives nothing past
  *  `@vdo/readyToHandshake`. Loaded once per document and shared. */
-let vdoApiPromise: Promise<void> | null = null;
+const apiWaiters = new WeakMap<HTMLScriptElement, number>();
 
-const loadVdoCipherApi = (): Promise<void> => {
+const loadVdoCipherApi = (signal: AbortSignal): Promise<void> => {
   if (window.VdoPlayer) {
     return Promise.resolve();
   }
-  if (vdoApiPromise) {
-    return vdoApiPromise;
-  }
 
-  vdoApiPromise = new Promise<void>((resolve, reject) => {
-    const fail = () => {
-      vdoApiPromise = null;
-      reject(new Error('Failed to load the VdoCipher player API'));
-    };
-
+  return new Promise<void>((resolve, reject) => {
     const existing = document.querySelector<HTMLScriptElement>(
       `script[src="${VDO_API_SRC}"]`,
     );
-    if (existing) {
-      existing.addEventListener('load', () => resolve());
-      existing.addEventListener('error', fail);
-      return;
+    const script = existing ?? document.createElement('script');
+    apiWaiters.set(script, (apiWaiters.get(script) ?? 0) + 1);
+
+    // Share a single script across players. A failed or abandoned script
+    // cannot fire another load event for the next lesson, so let it retry.
+    const finish = () => {
+      script.removeEventListener('load', finish);
+      script.removeEventListener('error', finish);
+      signal.removeEventListener('abort', finish);
+      const remaining = (apiWaiters.get(script) ?? 1) - 1;
+      apiWaiters.set(script, remaining);
+      if (window.VdoPlayer) {
+        resolve();
+      } else {
+        if (!remaining) script.remove();
+        reject(new Error('Failed to load the VdoCipher player API'));
+      }
+    };
+    script.addEventListener('load', finish);
+    script.addEventListener('error', finish);
+    signal.addEventListener('abort', finish);
+    if (!existing) {
+      script.src = VDO_API_SRC;
+      script.async = true;
+      document.head.appendChild(script);
     }
-
-    const script = document.createElement('script');
-    script.src = VDO_API_SRC;
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = fail;
-    document.head.appendChild(script);
   });
-
-  return vdoApiPromise;
 };
 
 const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
@@ -113,13 +121,18 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
   canComplete = true,
   completeLockReason,
   showCompleteAction = true,
+  restrictShortcutsToPlayer = false,
   onPlay,
+  onTrackingUnavailable,
   onRequestNewOtp,
   videoId,
   lessonUrl,
 }) => {
   const playerRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef(title);
+  titleRef.current = title;
   const [isLoading, setIsLoading] = useState(true);
+  const [trackingUnavailable, setTrackingUnavailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
   const [errorCode, setErrorCode] = useState<string | null>(null);
@@ -169,8 +182,10 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
   canCompleteRef.current = canComplete;
   isCompletedRef.current = isCompleted;
   const onPlayRef = useRef(onPlay);
+  const onTrackingUnavailableRef = useRef(onTrackingUnavailable);
   const onRequestNewOtpRef = useRef(onRequestNewOtp);
   onPlayRef.current = onPlay;
+  onTrackingUnavailableRef.current = onTrackingUnavailable;
   onRequestNewOtpRef.current = onRequestNewOtp;
 
   // Playback bookkeeping that must survive the iframe being rebuilt with a new OTP.
@@ -193,6 +208,7 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
   }, [videoId]);
 
   const requestRecovery = React.useCallback(async () => {
+    if (recoveringRef.current) return;
     const request = onRequestNewOtpRef.current;
     if (!request) {
       window.location.reload();
@@ -204,7 +220,7 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
     setBlockedInApp(false);
     setReconnecting(true);
     const ok = await request().catch(() => false);
-    if (!ok) {
+    if (!ok && recoveringRef.current) {
       // No new token arrived (iframe is not being rebuilt): surface the error.
       recoveringRef.current = false;
       setReconnecting(false);
@@ -226,15 +242,29 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
       return;
     }
 
-    let cancelled = false;
+    const controller = new AbortController();
     let detachListeners: (() => void) | null = null;
 
-    // The overlay sits on top of the iframe, so never let it outlive a stalled
-    // script load and swallow clicks on the play button.
-    const spinnerFallback = setTimeout(() => setIsLoading(false), 5000);
+    // The iframe can play independently. If the SDK stalls, leave the
+    // controls usable and keep listening in case the script arrives late.
+    let unavailable = false;
+    const showControls = () => {
+      clearTimeout(spinnerFallback);
+      setIsLoading(false);
+      setReconnecting(false);
+    };
+    const showUntrackedPlayer = () => {
+      if (controller.signal.aborted || unavailable) return;
+      unavailable = true;
+      showControls();
+      setTrackingUnavailable(true);
+      onTrackingUnavailableRef.current?.();
+    };
+    const spinnerFallback = setTimeout(showUntrackedPlayer, 5000);
 
     setError(null);
     setBlockedInApp(false);
+    setTrackingUnavailable(false);
     setIsLoading(true);
     recoveringRef.current = false;
 
@@ -254,17 +284,16 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
     iframe.style.left = '0';
     iframe.style.right = '0';
     iframe.style.bottom = '0';
+    iframe.title = titleRef.current;
     iframe.allow = 'encrypted-media';
     iframe.allowFullscreen = true;
     container.appendChild(iframe);
 
-    loadVdoCipherApi()
+    loadVdoCipherApi(controller.signal)
       .then(() => {
-        if (cancelled || !window.VdoPlayer) {
-          return;
-        }
+        if (controller.signal.aborted) return;
 
-        const player = window.VdoPlayer.getInstance(iframe);
+        const player = window.VdoPlayer?.getInstance(iframe);
         const video = player?.video;
         if (!video) {
           throw new Error('VdoCipher player instance is unavailable');
@@ -272,18 +301,15 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
 
         let lastReportedAt = 0;
 
-        const handleReady = () => {
-          setIsLoading(false);
-          setReconnecting(false);
-        };
+        let playbackStarted = false;
         const handlePlay = () => {
-          handleReady();
+          if (playbackStarted) return;
+          playbackStarted = true;
           onPlayRef.current?.();
         };
         // Resume where the student was after the iframe was rebuilt.
         let seekDone = false;
         const handleMetadata = () => {
-          handleReady();
           const target = pendingSeekRef.current;
           if (!seekDone && target > 0) {
             seekDone = true;
@@ -306,6 +332,9 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
         const handleTimeUpdate = () => {
           const { currentTime, duration } = video;
           if (currentTime > 0 && Number.isFinite(currentTime)) {
+            // Some phones begin playing before the SDK attaches. Protect
+            // that frame from the idle refresh even without a play event.
+            if (currentTime > lastTimeRef.current) handlePlay();
             lastTimeRef.current = currentTime;
           }
           if (!duration || !Number.isFinite(duration)) {
@@ -345,40 +374,30 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
         };
 
         video.addEventListener('loadedmetadata', handleMetadata);
-        video.addEventListener('canplay', handleReady);
         video.addEventListener('play', handlePlay);
+        video.addEventListener('playing', handlePlay);
         video.addEventListener('ended', handleEnded);
         video.addEventListener('timeupdate', handleTimeUpdate);
         video.addEventListener('error', handleError);
 
         detachListeners = () => {
           video.removeEventListener('loadedmetadata', handleMetadata);
-          video.removeEventListener('canplay', handleReady);
           video.removeEventListener('play', handlePlay);
+          video.removeEventListener('playing', handlePlay);
           video.removeEventListener('ended', handleEnded);
           video.removeEventListener('timeupdate', handleTimeUpdate);
           video.removeEventListener('error', handleError);
         };
 
-        // The iframe renders its own poster and controls once it authenticates,
-        // so stop showing our spinner even if no media event has fired yet.
-        setIsLoading(false);
-        if (pendingSeekRef.current <= 0) {
-          setReconnecting(false);
-        }
+        // A replacement frame may need a tap before it sends metadata.
+        // Keep the pending seek but never cover its play button while waiting.
+        showControls();
+        setTrackingUnavailable(false);
       })
-      .catch(() => {
-        if (cancelled) {
-          return;
-        }
-        // The iframe itself is already mounted and can still play — only our
-        // progress tracking is lost, so do not replace it with an error screen.
-        setIsLoading(false);
-        setReconnecting(false);
-      });
+      .catch(showUntrackedPlayer);
 
     return () => {
-      cancelled = true;
+      controller.abort();
       clearTimeout(spinnerFallback);
       detachListeners?.();
       container.innerHTML = '';
@@ -387,11 +406,16 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
 
   // Security: Disable right-click and keyboard shortcuts
   useEffect(() => {
+    const outsidePlayer = (event: Event) =>
+      restrictShortcutsToPlayer && !playerRef.current?.contains(event.target as Node);
+
     const handleContextMenu = (e: MouseEvent) => {
+      if (outsidePlayer(e)) return;
       e.preventDefault();
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (outsidePlayer(e)) return;
       // Prevent common screen recording shortcuts
       if (
         (e.ctrlKey || e.metaKey) &&
@@ -417,7 +441,7 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
       document.removeEventListener('contextmenu', handleContextMenu);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, []);
+  }, [restrictShortcutsToPlayer]);
 
   const retry = () => {
     if (onRequestNewOtp) {
@@ -503,9 +527,18 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
       />
 
       {(isLoading || reconnecting) && (
-        <div className="loading-overlay">
+        <div className="loading-overlay" role="status">
           <div className="loading-spinner"></div>
           <span>{reconnecting ? 'Reconnecting…' : 'Loading video...'}</span>
+        </div>
+      )}
+
+      {trackingUnavailable && !reconnecting && (
+        <div className="in-app-notice" role="status">
+          <span>Playback progress may not be saved.</span>
+          <button type="button" className="error-link" onClick={retry}>
+            Reload video
+          </button>
         </div>
       )}
 

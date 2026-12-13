@@ -12,7 +12,7 @@
    failure count above the table, because a counselor is far more likely to scan
    the top of a page than the fifth column of row nine. */
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Modal, Select, Table, message } from 'antd';
+import { Button, Grid, Modal, Select, Table, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   AlertTriangle,
@@ -48,6 +48,15 @@ import { activeBranches, defaultInviteBranchId } from './branchHelpers';
 
 const PAGE_SIZE = 20;
 
+const invitationDate = (value: string | null) =>
+  value ? (
+    <span className="cc-invite-date" title={dayjs(value).format('lll')}>
+      {dayjs(value).format('MMM D, YYYY')}
+    </span>
+  ) : (
+    <span className="cc-invite-muted">-</span>
+  );
+
 /**
  * `actionable` sends NO status param, which the API answers with the invites
  * that still need a decision (pending + not-yet-expired). It is the default
@@ -74,6 +83,7 @@ export function InvitationsTab({
   /** Which audience this tab lists. Fixed by the host page. */
   role: OrgMembershipRole;
 }) {
+  const compact = !Grid.useBreakpoint().xl;
   const isStudent = role === 'student';
   const noun = isStudent ? 'student' : 'counselor';
 
@@ -252,20 +262,93 @@ export function InvitationsTab({
   };
 
   /* ── Columns ──────────────────────────────────────────────────────────── */
+  const invitee = (inv: OrgInvitation) => (
+    <div className="cc-invite-who">
+      <div className="cc-invite-email">{inv.email}</div>
+      {inv.inviteeName ? (
+        <div className="cc-invite-name">{inv.inviteeName}</div>
+      ) : null}
+    </div>
+  );
+
+  const invitationStatus = (inv: OrgInvitation) => {
+    const p = INVITATION_STATUS_PILL[inv.status] ?? {
+      tone: 'neutral' as CcPillVariant,
+      label: inv.status,
+    };
+    return (
+      <div className="cc-invite-status-cell">
+        <CcPill variant={p.tone}>{p.label}</CcPill>
+        {/* Delivery, stated. `lastEmailError` set means the invitee never
+            got the email — the status pill alone would imply otherwise. */}
+        {inv.lastEmailError ? (
+          <span
+            className="cc-invite-undelivered"
+            title={`Email delivery failed: ${inv.lastEmailError}`}
+          >
+            <AlertTriangle size={11} /> Not delivered
+          </span>
+        ) : !inv.emailSentAt && inv.status === 'pending' ? (
+          /* No outcome recorded yet: the background send (which can
+             retry a throttled relay for over a minute) is in flight. */
+          <span className="cc-invite-muted">Sending…</span>
+        ) : null}
+      </div>
+    );
+  };
+
+  const invitationActions = (inv: OrgInvitation) => {
+    const live = inv.status === 'pending' || inv.status === 'expired';
+    return (
+      <div className="cc-invite-row-actions">
+        {live ? (
+          <Button
+            className="cc-invite-ghost"
+            size="small"
+            onClick={() => handleResend(inv)}
+          >
+            <RotateCcw size={13} /> Resend
+          </Button>
+        ) : null}
+        <CcMenu
+          items={rowActions(inv)}
+          align="right"
+          ariaLabel={`Actions for the invitation to ${inv.email}`}
+          triggerClassName="cc-people-kebab"
+        >
+          <MoreHorizontal size={16} />
+        </CcMenu>
+      </div>
+    );
+  };
+
+  const showBranch = hasBranches && branchId === 'all';
+  const compactColumns: ColumnsType<OrgInvitation> = [{
+    key: 'invitation',
+    render: (_, inv) => (
+      <div className="cc-invite-entry">
+        {invitee(inv)}
+        {showBranch && inv.branchName && <div>{inv.branchName}</div>}
+        <div className="cc-invite-entry-controls">
+          {invitationStatus(inv)}
+          {invitationActions(inv)}
+        </div>
+        <dl className="cc-invite-entry-dates">
+          <div><dt>Sent</dt><dd>{invitationDate(inv.emailSentAt)}</dd></div>
+          <div><dt>Invited</dt><dd>{invitationDate(inv.createdAt)}</dd></div>
+          <div><dt>Expires</dt><dd>{invitationDate(inv.expiresAt)}</dd></div>
+        </dl>
+      </div>
+    ),
+  }];
+
   const columns: ColumnsType<OrgInvitation> = [
     {
       title: 'Invitee',
       key: 'email',
-      render: (_, inv) => (
-        <div className="cc-invite-who">
-          <div className="cc-invite-email">{inv.email}</div>
-          {inv.inviteeName ? (
-            <div className="cc-invite-name">{inv.inviteeName}</div>
-          ) : null}
-        </div>
-      ),
+      render: (_, inv) => invitee(inv),
     },
-    ...(hasBranches && branchId === 'all'
+    ...(showBranch
       ? [
           {
             title: 'Branch',
@@ -280,109 +363,32 @@ export function InvitationsTab({
       title: 'Status',
       key: 'status',
       width: 170,
-      render: (_, inv) => {
-        const p = INVITATION_STATUS_PILL[inv.status] ?? {
-          tone: 'neutral' as CcPillVariant,
-          label: inv.status,
-        };
-        return (
-          <div className="cc-invite-status-cell">
-            <CcPill variant={p.tone}>{p.label}</CcPill>
-            {/* Delivery, stated. `lastEmailError` set means the invitee never
-                got the email — the status pill alone would imply otherwise. */}
-            {inv.lastEmailError ? (
-              <span
-                className="cc-invite-undelivered"
-                title={`Email delivery failed: ${inv.lastEmailError}`}
-              >
-                <AlertTriangle size={11} /> Not delivered
-              </span>
-            ) : !inv.emailSentAt && inv.status === 'pending' ? (
-              /* No outcome recorded yet: the background send (which can
-                 retry a throttled relay for over a minute) is in flight. */
-              <span className="cc-invite-muted">Sending…</span>
-            ) : null}
-          </div>
-        );
-      },
+      render: (_, inv) => invitationStatus(inv),
     },
     {
       title: 'Sent',
       key: 'emailSentAt',
       width: 140,
-      render: (_, inv) =>
-        inv.emailSentAt ? (
-          <span
-            className="cc-invite-date"
-            title={dayjs(inv.emailSentAt).format('lll')}
-          >
-            {dayjs(inv.emailSentAt).format('MMM D, YYYY')}
-          </span>
-        ) : (
-          <span className="cc-invite-muted">-</span>
-        ),
+      render: (_, inv) => invitationDate(inv.emailSentAt),
     },
     {
       title: 'Invited',
       key: 'createdAt',
       width: 140,
-      render: (_, inv) =>
-        inv.createdAt ? (
-          <span
-            className="cc-invite-date"
-            title={dayjs(inv.createdAt).format('lll')}
-          >
-            {dayjs(inv.createdAt).format('MMM D, YYYY')}
-          </span>
-        ) : (
-          <span className="cc-invite-muted">-</span>
-        ),
+      render: (_, inv) => invitationDate(inv.createdAt),
     },
     {
       title: 'Expires',
       key: 'expiresAt',
       width: 140,
-      render: (_, inv) =>
-        inv.expiresAt ? (
-          <span
-            className="cc-invite-date"
-            title={dayjs(inv.expiresAt).format('lll')}
-          >
-            {dayjs(inv.expiresAt).format('MMM D, YYYY')}
-          </span>
-        ) : (
-          <span className="cc-invite-muted">-</span>
-        ),
+      render: (_, inv) => invitationDate(inv.expiresAt),
     },
     {
       title: '',
       key: 'actions',
       width: 150,
       align: 'right',
-      render: (_, inv) => {
-        const live = inv.status === 'pending' || inv.status === 'expired';
-        return (
-          <div className="cc-invite-row-actions">
-            {live ? (
-              <Button
-                className="cc-invite-ghost"
-                size="small"
-                onClick={() => handleResend(inv)}
-              >
-                <RotateCcw size={13} /> Resend
-              </Button>
-            ) : null}
-            <CcMenu
-              items={rowActions(inv)}
-              align="right"
-              ariaLabel={`Actions for the invitation to ${inv.email}`}
-              triggerClassName="cc-people-kebab"
-            >
-              <MoreHorizontal size={16} />
-            </CcMenu>
-          </div>
-        );
-      },
+      render: (_, inv) => invitationActions(inv),
     },
   ];
 
@@ -447,12 +453,15 @@ export function InvitationsTab({
         skeletonRows={8}
       >
         <Table<OrgInvitation>
-          columns={columns}
+          columns={compact ? compactColumns : columns}
+          showHeader={!compact}
+          tableLayout={compact ? 'fixed' : undefined}
           dataSource={items}
           rowKey="id"
           loading={isFetching}
           pagination={{
             current: page,
+            simple: compact,
             pageSize: PAGE_SIZE,
             total,
             onChange: setPage,

@@ -33,7 +33,7 @@ $active: rgba(139, 0, 0, 0.08);
   flex: none;
   flex-direction: column;
   gap: 16px;
-  padding: 24px 20px 20px 24px;
+  padding: 24px 24px 20px;
   border-bottom: 1px solid rgba(48, 43, 40, 0.06);
 
   &__eyebrow {
@@ -54,12 +54,39 @@ $active: rgba(139, 0, 0, 0.08);
   }
 
   &__title {
+    flex: 1;
+    min-width: 0;
     margin: 0;
     color: var(--tc-ink);
     font-size: 22px;
     font-weight: 500;
     letter-spacing: -0.02em;
     line-height: 1.15;
+  }
+
+  // Back to the course overview: icon-only, same chip as the close button.
+  &__back {
+    @include lg.lg-thin;
+    @include lg.tc-press;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--tc-radius-pill);
+    color: var(--tc-ink);
+    transition: color var(--tc-dur-1) var(--tc-ease-fade);
+
+    svg { transition: transform var(--tc-dur-2) var(--tc-ease); }
+
+    @media (hover: hover) {
+      &:hover { color: var(--tc-brand); }
+      &:hover svg { transform: translateX(-2px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      &, svg { transition: none; }
+      &:hover svg { transform: none; }
+    }
   }
 
   &__close {
@@ -196,10 +223,13 @@ $active: rgba(139, 0, 0, 0.08);
   box-sizing: border-box;
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
-  align-items: start;
-  gap: 12px;
+  // The badge centres on the title + meta block, so every number sits in the
+  // same place relative to its lesson whatever the title's line count.
+  align-items: center;
+  column-gap: 12px;
   width: 100%;
-  padding: 12px 14px 12px 12px;
+  min-height: 60px;
+  padding: 10px 14px 10px 12px;
   border: 1px solid rgba(48, 43, 40, 0.06);
   border-radius: var(--tc-radius-md);
   background: rgba(255, 255, 255, 0.55);
@@ -238,7 +268,6 @@ $active: rgba(139, 0, 0, 0.08);
     place-items: center;
     width: 28px;
     height: 28px;
-    margin-top: -3px;
     border-radius: 50%;
     background: $wash;
     color: var(--tc-muted);
@@ -250,7 +279,7 @@ $active: rgba(139, 0, 0, 0.08);
   &__body {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
     min-width: 0;
   }
 
@@ -261,7 +290,7 @@ $active: rgba(139, 0, 0, 0.08);
     color: inherit;
     font-size: var(--tc-text-body-sm);
     font-weight: 500;
-    line-height: 1.35;
+    line-height: 1.3;
     overflow-wrap: anywhere;
   }
 
@@ -325,6 +354,29 @@ $active: rgba(139, 0, 0, 0.08);
   }
 }
 
+// Locked (Admissions lessons open in order): flat, muted, not interactive.
+.cs-row--locked,
+.cs-row--locked:hover {
+  border-color: rgba(48, 43, 40, 0.05);
+  background: rgba(255, 255, 255, 0.32);
+  box-shadow: none;
+  color: var(--tc-subtle);
+  cursor: not-allowed;
+  transform: none;
+
+  .cs-row__num {
+    background: $wash;
+    color: var(--tc-subtle);
+  }
+  .cs-row__title {
+    color: var(--tc-muted);
+    font-weight: 400;
+  }
+}
+.cs-row--locked:active {
+  transform: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cs-row,
   .cs-row:hover,
@@ -334,66 +386,47 @@ $active: rgba(139, 0, 0, 0.08);
   }
 }
 
-// ─────────────── Mobile: the panel becomes a drawer ───────────────
-.mobile-sidebar-overlay {
-  display: none;
-}
-.mobile-sidebar-toggle {
-  display: none;
-}
-
-// Matches the antd Sider `md` breakpoint the page collapses on.
-@media (max-width: 768px) {
-  .desktop-only { display: none !important; }
-
+// Ant's modal drawer handles focus, Escape, background scroll and dismissal.
+.lesson-drawer {
   .course-sidebar {
-    position: fixed;
-    top: 8px;
-    bottom: 8px;
-    left: 8px;
-    z-index: 1010;
-    width: min(86vw, 360px);
-    height: auto;
-    // Over page content: a solid-enough glass so the lesson doesn't show through.
-    background: rgba(251, 249, 246, 0.9);
-    box-shadow: var(--tc-shadow-3);
-    transition: transform var(--tc-dur-3) var(--tc-ease);
-
-    &.is-hidden {
-      transform: translateX(calc(-100% - 16px));
-      transition:
-        transform var(--tc-dur-3) var(--tc-ease),
-        visibility 0s linear var(--tc-dur-3);
-    }
+    width: 100%;
+    border-radius: 0;
+    background: var(--tc-canvas);
+    overflow-wrap: anywhere;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
-  .mobile-sidebar-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 1005;
-    display: block;
-    background: rgba(28, 26, 23, 0.32);
-    backdrop-filter: blur(2px);
-    -webkit-backdrop-filter: blur(2px);
+  .cs-header {
+    padding: max(16px, env(safe-area-inset-top)) 16px 14px;
+    gap: 12px;
   }
-
-  // Floating "Menu" pill, styled as the kit's primary button.
-  .ant-btn.mobile-sidebar-toggle {
-    position: fixed;
-    bottom: calc(16px + env(safe-area-inset-bottom));
-    left: 16px;
-    z-index: 70;
-    display: inline-flex !important;
-    height: 44px;
-    padding: 0 20px;
-    border: 0 !important;
-    border-radius: var(--tc-radius-pill);
-    background: var(--tc-brand) !important;
-    box-shadow: var(--tc-shadow-3);
-    font-weight: 600;
-  }
-
+  .cs-header__back,
   .cs-header__close {
     display: inline-grid;
+    width: 44px;
+    height: 44px;
+  }
+  .cs-header__title {
+    font-size: var(--tc-text-h3);
+  }
+  .cs-toc {
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+  .cs-row {
+    min-height: 48px;
+  }
+
+  @media (max-height: 500px) {
+    .cs-header {
+      padding-block: 8px;
+      gap: 4px;
+    }
+    .cs-header__eyebrow {
+      display: none;
+    }
+    .cs-header__title-row {
+      margin-top: 0;
+    }
   }
 }

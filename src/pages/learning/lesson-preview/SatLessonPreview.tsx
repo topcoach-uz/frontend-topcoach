@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Modal } from 'antd';
 import { useNavigate } from 'react-router-dom';
+import { collapseWorkspacePanel } from 'src/pages/student-hub/applicant/applicantNavState';
 import { useTranslation } from 'react-i18next';
 import { ClipboardCheck, GraduationCap, ListChecks, PlayCircle, RotateCcw } from 'lucide-react';
 import { useTypedSelector } from 'src/app/store';
@@ -29,7 +30,16 @@ export default function SatLessonPreview() {
   const [playing, setPlaying] = useState(false);
   const [unlockOpen, setUnlockOpen] = useState(false);
 
-  const openCourse = () => (hasAccess ? navigate('/student-hub/sat-prep') : setUnlockOpen(true));
+  // SAT Prep is a wide working area: fold the My learning panel on the way in
+  // (the panel's edge handle reopens it).
+  const openCourse = () => {
+    if (!hasAccess) {
+      setUnlockOpen(true);
+      return;
+    }
+    collapseWorkspacePanel();
+    navigate('/student-hub/sat-prep');
+  };
 
   const data: CourseOverviewData = {
     glance: [

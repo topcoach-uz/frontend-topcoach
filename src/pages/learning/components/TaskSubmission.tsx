@@ -334,8 +334,8 @@ const TaskSubmission: React.FC<TaskSubmissionProps> = ({
           </div>
           <p className="ts-result__text">
             {canCompleteLesson
-              ? 'You cleared the 80% bar. You can complete this lesson.'
-              : 'You need 80% to complete this lesson. Review the answers, then try again.'}
+              ? 'Passed! This lesson is complete and the next one is unlocked.'
+              : 'You need 80% to complete this lesson and unlock the next one. Review the answers, then try again.'}
           </p>
           <button
             type="button"

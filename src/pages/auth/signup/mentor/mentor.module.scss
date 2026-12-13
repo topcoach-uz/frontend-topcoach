@@ -1,15 +1,30 @@
 @import 'src/styles/variables.scss';
 
-.logo {
-  margin-top: 80px;
-  margin-bottom: 20px;
+.registration {
+  max-width: calc(100vw - 32px);
+  margin-inline: auto;
 }
 
-.buttons {
+.progress {
   display: flex;
-  justify-content: space-between;
+  gap: 4px;
+
+  span {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: $colorBorder;
+  }
+
+  .active {
+    background: $colorPrimary;
+  }
 }
 
-.individual_step {
-  pointer-events: none;
+.logo {
+  margin: 80px 0 20px;
+
+  @media (max-width: 600px) {
+    margin-top: 32px;
+  }
 }

@@ -11,7 +11,7 @@ import {
   ApplicantRail,
   ApplicantSectionTabs,
 } from './ApplicantWorkspaceNav';
-import { readPanelCollapsed, writePanelCollapsed } from './applicantNavState';
+import { onWorkspacePanelCollapse, readPanelCollapsed, writePanelCollapsed } from './applicantNavState';
 import './applicantWorkspace.scss';
 import './liquidGlassWorkspace.scss';
 
@@ -31,6 +31,8 @@ export default function ApplicantShell({ children }: { children: ReactNode }) {
       writePanelCollapsed(!value);
       return !value;
     });
+  // Pages can fold the panel (e.g. entering SAT Prep) without a remount.
+  useEffect(() => onWorkspacePanelCollapse(() => setPanelCollapsed(true)), []);
   const previousLocation = useRef({ pathname: '', search: '' });
   useEffect(() => {
     const stable = (search: string) => { const params = new URLSearchParams(search); ['compare', 'action', 'milestone', ...(pathname === '/student-hub/applications' ? ['collection', 'q', 'status', 'sort'] : [])].forEach(key => params.delete(key)); params.sort(); return params.toString(); };

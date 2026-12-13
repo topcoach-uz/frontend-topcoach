@@ -19,6 +19,8 @@ export { ErrorState } from './ErrorState';
 export type { ErrorStateProps } from './ErrorState';
 export { SkeletonBlock, Spinner } from './Skeleton';
 export type { SkeletonBlockProps, SpinnerProps } from './Skeleton';
+export { BackButton } from './BackButton';
+export type { BackButtonProps } from './BackButton';
 export { ViewTabs } from './ViewTabs';
 export type { ViewTab, ViewTabsProps } from './ViewTabs';
 export { FilterChips } from './FilterChips';

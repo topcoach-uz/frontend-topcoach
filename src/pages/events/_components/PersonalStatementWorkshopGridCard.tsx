@@ -1,9 +1,10 @@
 import { Tag } from 'antd';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { CustomText } from 'src/components/common';
 import useColors from 'src/hooks/useColors';
 import { themeFontSize, themeFontWeight } from 'src/constants/theme';
 import styles from '../events.module.scss';
+import { workshopHasVideo } from './workshopReplay';
 
 /**
  * Grid-sized card for the Personal Statement Workshop replay (Nazira
@@ -12,13 +13,12 @@ import styles from '../events.module.scss';
  * page at /events/personal-statement-workshop, like every other card.
  */
 export default function PersonalStatementWorkshopGridCard() {
-  const navigate = useNavigate();
   const colors = useColors();
 
   return (
-    <div
+    <Link
       className={styles.card}
-      onClick={() => navigate('/events/personal-statement-workshop')}
+      to="/events/personal-statement-workshop"
     >
       <div className={styles.img_mask}>
         {/* Portrait poster (1080x1350) in a landscape crop — bias the
@@ -28,13 +28,14 @@ export default function PersonalStatementWorkshopGridCard() {
           alt="Personal Statement Workshop with Nazira Davroni"
           className={styles.event_image}
           loading="lazy"
+          decoding="async"
           style={{ objectPosition: 'center 15%' }}
         />
-        <Tag className={styles.upcoming_badge}>Recording</Tag>
+        <Tag className={styles.upcoming_badge}>{workshopHasVideo ? 'Recording' : 'Past workshop'}</Tag>
       </div>
       <div className={styles.card_description}>
         <CustomText color={colors.colorTextSecondary} lineHeight={1.4}>
-          Workshop replay · Watch anytime
+          {workshopHasVideo ? 'Workshop replay · Watch anytime' : 'Recording unavailable'}
         </CustomText>
         <CustomText
           color={colors.colorTextBase}
@@ -46,6 +47,6 @@ export default function PersonalStatementWorkshopGridCard() {
           How to Write a Strong Personal Statement
         </CustomText>
       </div>
-    </div>
+    </Link>
   );
 }

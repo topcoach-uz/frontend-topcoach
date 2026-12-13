@@ -1,14 +1,22 @@
-/** Research prep's locked preview renders inside the workspace; SAT and IELTS keep their own chrome. */
-/** The IELTS landing page (its lesson preview) lives in the workspace; the
- *  practice screens under it keep their own full-window chrome. */
-export function isIeltsLandingPath(pathname: string) {
-  return /^\/student-hub\/ielts-prep\/?$/.test(pathname);
+/** The IELTS dashboard (its overview and the Academic / General Training
+ *  catalogs) lives in the workspace; the practice screens under it keep their
+ *  own full-window chrome. */
+export function isIeltsWorkspacePath(pathname: string) {
+  return /^\/student-hub\/ielts-prep(?:\/practice\/(?:home|general-training))?\/?$/.test(pathname);
+}
+
+/** SAT Prep's tabs (Overview, Practice, Mock Tests, Review, Library) live in
+ *  the workspace; the test runner keeps its own full-window chrome. */
+export function isSatWorkspacePath(pathname: string) {
+  return /^\/student-hub\/sat-prep(?:\/|$)/.test(pathname) && !/^\/student-hub\/sat-prep\/(?:runner|mock-test)(?:\/|$)/.test(pathname);
 }
 
 export function isApplicantWorkspacePath(pathname: string) {
   return (
     /^\/student-hub(?:\/|$)/.test(pathname) &&
-    (isIeltsLandingPath(pathname) || !/^\/student-hub\/(?:sat-prep|ielts-prep)(?:\/|$)/.test(pathname))
+    (isIeltsWorkspacePath(pathname) ||
+      isSatWorkspacePath(pathname) ||
+      !/^\/student-hub\/(?:sat-prep|ielts-prep)(?:\/|$)/.test(pathname))
   );
 }
 

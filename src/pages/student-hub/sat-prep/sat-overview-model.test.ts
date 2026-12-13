@@ -122,3 +122,67 @@ describe("SAT result + overview helpers", () => {
     expect(streakState({ count: 0, lastPracticeDate: null, sessions: [], now }).atRisk).toBe(false);
   });
 });
+describe("SAT redesign helpers", () => {
+  it("dates the baseline at the later of the first two section mocks", async () => {
+    const { baselineDate } = await import("./sat-overview-model");
+    const rows = [
+      mock("1", "math", 500, "2026-01-01T00:00:00Z"),
+      mock("2", "reading-writing", 520, "2026-01-04T00:00:00Z"),
+      mock("3", "math", 600, "2026-02-01T00:00:00Z"),
+    ];
+    expect(baselineDate(rows)).toBe("2026-01-04T00:00:00Z");
+    expect(baselineDate([rows[0]])).toBeNull();
+  });
+  it("reports a section's change since its first mock", async () => {
+    const { sectionTrend } = await import("./sat-overview-model");
+    const rows = [
+      mock("b", "math", 680, "2026-03-01T00:00:00Z"),
+      mock("a", "math", 640, "2026-01-01T00:00:00Z"),
+      mock("r", "reading-writing", 660, "2026-02-01T00:00:00Z"),
+    ];
+    expect(sectionTrend(rows, "math")).toMatchObject({ delta: 40, count: 2 });
+    expect(sectionTrend(rows, "reading-writing").delta).toBeNull();
+    expect(sectionTrend([], "math").latest).toBeNull();
+  });
+  it("orders the trajectory oldest first and keeps the last points", async () => {
+    const { mockTimeline } = await import("./sat-overview-model");
+    const rows = [
+      mock("c", "math", 690, "2026-03-01T00:00:00Z"),
+      mock("a", "math", 640, "2026-01-01T00:00:00Z"),
+      mock("b", "reading-writing", 660, "2026-02-01T00:00:00Z"),
+    ];
+    expect(mockTimeline(rows).map((s) => s.id)).toEqual(["a", "b", "c"]);
+    expect(mockTimeline(rows, 2).map((s) => s.id)).toEqual(["b", "c"]);
+  });
+  it("knows what was done today and signs score changes", async () => {
+    const { didToday, signed } = await import("./sat-overview-model");
+    const now = new Date(2026, 5, 10, 12);
+    const today = { ...mock("p", "math", 600, new Date(2026, 5, 10, 9).toISOString()), mode: "practice" as const };
+    expect(didToday([today], "practice", now)).toBe(true);
+    expect(didToday([today], "mock", now)).toBe(false);
+    expect(signed(60)).toBe("+60");
+    expect(signed(-20)).toBe("−20");
+    expect(signed(0)).toBe("±0");
+  });
+});
+
+describe("currentWeek", () => {
+  it("runs Monday to Sunday and marks today, future days and practice", async () => {
+    const { currentWeek } = await import("./sat-overview-model");
+    // Thursday 10 Dec 2026, local time.
+    const now = new Date(2026, 11, 10, 15, 0);
+    const week = currentWeek(["2026-12-08", new Date(2026, 11, 10, 9, 0).toISOString()], now);
+    expect(week.map((d) => d.date)).toEqual([7, 8, 9, 10, 11, 12, 13]);
+    expect(week.map((d) => d.short)).toEqual(["M", "T", "W", "T", "F", "S", "S"]);
+    expect(week.map((d) => d.today)).toEqual([false, false, false, true, false, false, false]);
+    expect(week.map((d) => d.future)).toEqual([false, false, false, false, true, true, true]);
+    expect(week.filter((d) => d.practised).map((d) => d.date)).toEqual([8, 10]);
+  });
+
+  it("treats Sunday as the last day of its week", async () => {
+    const { currentWeek } = await import("./sat-overview-model");
+    const week = currentWeek([], new Date(2026, 11, 13, 12, 0));
+    expect(week[0].date).toBe(7);
+    expect(week[6]).toMatchObject({ date: 13, today: true, future: false });
+  });
+});

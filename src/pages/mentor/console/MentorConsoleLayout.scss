@@ -1061,3 +1061,71 @@ img.mentor-console-user-avatar--image {
   line-height: 1.35;
   color: #6b625b;
 }
+
+.mc-student-roster {
+  .mc-user-cell-name,
+  .mc-assignment-roles,
+  .mc-pill {
+    overflow-wrap: anywhere;
+  }
+
+  .mc-pill {
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
+.mc-roster-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 10px;
+  padding-block: 4px;
+
+  .mc-user-cell-name {
+    font-size: 16px;
+    line-height: 1.3;
+  }
+
+  .mc-assignment-item {
+    flex-flow: row wrap;
+    align-items: center;
+    column-gap: 8px;
+  }
+}
+
+.mc-roster-entry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+
+  .ant-btn {
+    flex: none;
+    min-height: 44px;
+    padding-inline: 14px;
+    border-radius: 10px;
+    font-size: 14px;
+  }
+}
+
+.mc-roster-entry-details {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  gap: 4px;
+  color: var(--mc-text);
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+
+  > div {
+    display: grid;
+    grid-template-columns: 6.5em minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  dt { color: var(--mc-text-secondary); }
+  dd { margin: 0; }
+}

@@ -52,7 +52,12 @@ const ResearchTopBar: React.FC<ResearchTopBarProps> = ({
   // Keep the open tab visible when the strip is wider than the screen.
   useEffect(() => {
     const active = trackEl?.querySelector<HTMLElement>('[aria-current="page"]');
-    active?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    const strip = trackEl?.parentElement;
+    if (strip && active && strip.scrollWidth > strip.clientWidth) {
+      // Move only the horizontal strip, leaving the player's scroll position alone.
+      const offset = active.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+      strip.scrollLeft += offset + (active.offsetWidth - strip.clientWidth) / 2;
+    }
   }, [trackEl, view, selectedWeekNumber]);
 
   const lensRef = lens.ref;
@@ -85,10 +90,14 @@ const ResearchTopBar: React.FC<ResearchTopBarProps> = ({
             'Research Program'
           )}
         </Breadcrumb>
-        <button type="button" className="rp-back" onClick={onBackToMain}>
-          <ArrowLeft size={15} aria-hidden />
-          {isModule ? 'All weeks' : 'My learning'}
-        </button>
+        {/* Overview has no Back (the trail and the workspace nav cover it);
+            a week returns to all weeks. */}
+        {isModule && (
+          <button type="button" className="rp-back" onClick={onBackToMain}>
+            <ArrowLeft size={15} aria-hidden />
+            All weeks
+          </button>
+        )}
       </div>
 
       <div className="rp-header__main">

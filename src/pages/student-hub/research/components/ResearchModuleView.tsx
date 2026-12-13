@@ -24,6 +24,8 @@ import AssignmentColumn from './AssignmentColumn';
 interface ResearchModuleViewProps {
   week: ResearchWeek;
   lock: WeekLockState;
+  initialLessonId?: string;
+  onSelectLesson: (lessonId: string) => void;
   nextWeek?: ResearchWeek;
   mySubmissions: ResearchSubmission[];
   isFullSupport: boolean;
@@ -35,6 +37,8 @@ interface ResearchModuleViewProps {
 const ResearchModuleView: React.FC<ResearchModuleViewProps> = ({
   week,
   lock,
+  initialLessonId,
+  onSelectLesson,
   nextWeek,
   mySubmissions,
   isFullSupport,
@@ -51,6 +55,9 @@ const ResearchModuleView: React.FC<ResearchModuleViewProps> = ({
       <div className="rp-module__steps">
         <MaterialsColumn
           weekId={week.id}
+          weekNumber={week.weekNumber}
+          initialLessonId={initialLessonId}
+          onSelectLesson={onSelectLesson}
           weekLocked={lock.weekLocked}
           lessons={week.videoLessons}
           videoStates={lock.videos}

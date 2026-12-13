@@ -1,7 +1,9 @@
+import { useRef } from 'react';
 import { Breadcrumb, Flex, Skeleton } from 'antd';
 import { Link, useParams } from 'react-router-dom';
 import MainTitleDescription from 'src/components/mainTitleDesc';
 import { useScreenSize } from 'src/hooks/useScreenSize';
+import { useKeepVideoInView } from 'src/hooks/useKeepVideoInView';
 import EventsDetailCarousel from './_components/carousel';
 import styles from './eventsDetail.module.scss';
 import useApi from 'src/hooks/useApi';
@@ -37,6 +39,9 @@ export default function EventsDetailsPage() {
   const event = eventData?.data;
   const isRecorded = !event?.startDate || !event?.endDate;
   const youtubeVideoId = event ? getEventYoutubeVideoId(event) : null;
+  const showRecording = isRecorded && !!youtubeVideoId;
+  const playerRef = useRef<HTMLDivElement>(null);
+  useKeepVideoInView(playerRef, showRecording ? youtubeVideoId : undefined);
 
   if (isLoading) {
     return (
@@ -59,7 +64,7 @@ export default function EventsDetailsPage() {
 
   return (
     <main>
-      <div className={'container ' + styles.container}>
+      <div className={`container ${styles.container} ${showRecording ? styles.recording : ''}`}>
         <Breadcrumb separator="/" items={breadcrumbItems} />
         <Flex
           vertical={screenSize < 768}
@@ -74,12 +79,12 @@ export default function EventsDetailsPage() {
           />
         </Flex>
         <>
-          {isRecorded && youtubeVideoId ? (
-            <div className={styles.videoWrapper}>
+          {showRecording ? (
+            <div className={styles.videoWrapper} ref={playerRef}>
               <iframe
                 width="100%"
                 height="315"
-                src={`https://www.youtube.com/embed/${youtubeVideoId}`}
+                src={`https://www.youtube.com/embed/${youtubeVideoId}?playsinline=1`}
                 title="YouTube video player"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 referrerPolicy="strict-origin-when-cross-origin"

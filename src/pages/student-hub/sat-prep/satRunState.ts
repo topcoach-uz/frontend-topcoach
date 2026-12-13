@@ -55,7 +55,13 @@ export function answeredCount(run: Pick<SavedRun, 'answers'>): number {
 }
 
 /** The resumable run for the test currently composed in sessionStorage, if any. */
-export function findResumableRun(): { run: SavedRun; total: number; title: string } | null {
+export function findResumableRun(): {
+  run: SavedRun;
+  total: number;
+  title: string;
+  mode?: string;
+  mockId?: string;
+} | null {
   try {
     const raw = sessionStorage.getItem(TEST_KEY);
     if (!raw) return null;
@@ -65,7 +71,7 @@ export function findResumableRun(): { run: SavedRun; total: number; title: strin
     const run = loadRun(runKey(questions, meta));
     if (!run || run.phase !== 'taking') return null;
     if (run.endsAt != null && run.endsAt <= Date.now()) return null;
-    return { run, total: questions.length, title: meta.title ?? 'your test' };
+    return { run, total: questions.length, title: meta.title ?? 'your test', mode: meta.mode, mockId: meta.mockId };
   } catch {
     return null;
   }

@@ -15,5 +15,5 @@ export const WORKSHOP_WATCH_URL = workshopHasVideo
 
 /** Privacy-friendly embed; autoplay on click, no related-video spam at end. */
 export const WORKSHOP_EMBED_URL = workshopHasVideo
-  ? `https://www.youtube-nocookie.com/embed/${WORKSHOP_YOUTUBE_ID}?autoplay=1&rel=0`
+  ? `https://www.youtube-nocookie.com/embed/${WORKSHOP_YOUTUBE_ID}?autoplay=1&playsinline=1&rel=0`
   : '';

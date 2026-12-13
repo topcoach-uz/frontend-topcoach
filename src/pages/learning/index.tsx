@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Layout, Button, message, Spin } from 'antd';
-import { PanelLeftClose, PanelLeftOpen, Clock, Rocket, Video, FileText, ChevronLeft, ChevronRight, CheckCircle2, Target } from 'lucide-react';
+import { Layout, Button, Drawer, message, Spin } from 'antd';
+import { List, Clock, Rocket, Video, FileText, ChevronLeft, ChevronRight, CheckCircle2, Target, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { signInForLesson } from 'src/lib/router/lessonSignIn';
@@ -8,10 +8,9 @@ import { lessonPath, readSavedLesson, resolveLessonId, saveLesson } from './util
 import { useGetCourseStructureQuery, useGetUserProgressQuery, useUpdateLessonProgressMutation, useGetEnrollmentStatusQuery, useGetTasksByLessonQuery, useGetLessonTaskSubmissionsQuery } from 'src/app/services/courses';
 import type { CourseLessonDto } from 'src/app/services/courses';
 import CourseSidebar from './components/CourseSidebar';
-import VideoPlayer from './components/VideoPlayer';
+import { useLessonLayout } from './hooks/useLessonLayout';
 import VdoCipherPlayer from './components/VdoCipherPlayer';
 import { useVdoCipherOtp } from './hooks/useVdoCipherOtp';
-import PDFViewer from './components/PDFViewer';
 import TaskSubmission from './components/TaskSubmission';
 import LiveClassSchedule from './components/LiveClassSchedule';
 import SatHtml from 'src/components/sat-prep/SatHtml';
@@ -24,7 +23,9 @@ import { useTypedSelector } from 'src/app/store';
 
 import StudentThemeProvider from 'src/lib/antd/StudentThemeProvider';
 import { Spinner, StatusPill } from 'src/components/student-hub/ui';
+import { applicantLinks } from 'src/lib/applicantWorkspace';
 const { Sider, Content } = Layout;
+const PDFViewer = React.lazy(() => import('./components/PDFViewer'));
 
 interface LearningPageProps {}
 
@@ -35,18 +36,16 @@ const LearningPage: React.FC<LearningPageProps> = () => {
   
   // Check authentication
   const isAuthenticated = useTypedSelector((state) => state.auth.isAuthenticated);
-  const [collapsedMobile, setCollapsedMobile] = useState(false);
+  const { compact, shortLandscape, drawerOpen, setDrawerOpen, collapsed, setCollapsed } = useLessonLayout();
+  const videoRef = React.useRef<HTMLDivElement>(null);
+  const contentRef = React.useRef<HTMLElement>(null);
   
   // ALL STATE HOOKS - MUST BE DECLARED BEFORE ANY CONDITIONAL LOGIC
-  const [collapsed, setCollapsed] = useState(false);
   const [lastCompletionTime, setLastCompletionTime] = useState<number>(0);
   const [isCurrentLessonCompleted, setIsCurrentLessonCompleted] = useState(false);
   const [forceUpdate, setForceUpdate] = useState(0);
 
-  // Detect Safari for the small in-header browser-compat badge. The
-  // VdoCipher player has issues there; we surface the hint inline next
-  // to the lesson meta instead of a giant yellow banner above the
-  // video. Mirrors the detection logic in VdoCipherPlayer.
+  // Keep the existing desktop compatibility note out of the phone player.
   const isSafariBrowser = React.useMemo(() => {
     if (typeof navigator === 'undefined') return false;
     const ua = navigator.userAgent;
@@ -87,6 +86,10 @@ const LearningPage: React.FC<LearningPageProps> = () => {
   // A course-less URL is resolved using enrollment first. Wait for its final
   // route before fetching tasks or issuing a single-use playback token.
   const selectedLessonId = urlCourseName && requestedId === resolvedLessonId ? resolvedLessonId : null;
+
+  const currentIndex = lessons.findIndex(lesson => String(lesson.id) === selectedLessonId);
+  const previousLesson = currentIndex > 0 ? lessons[currentIndex - 1] : null;
+  const nextLesson = currentIndex >= 0 ? lessons[currentIndex + 1] : null;
 
   const goToLesson = (id: string) => {
     navigate(lessonPath(courseName, String(id)), { replace: true });
@@ -140,7 +143,9 @@ const LearningPage: React.FC<LearningPageProps> = () => {
     });
     
     return allCorrect;
-  }, [lessonTasks, taskSubmissions]);
+    // tasksScore is read above: without it here the check went stale right
+    // after a quiz submit and refused a lesson that had just been passed.
+  }, [lessonTasks, taskSubmissions, tasksScore]);
 
   // Single source of truth for whether the lesson body's Mark-as-complete
   // button should be enabled. Mirrors the runtime guard inside the
@@ -198,10 +203,10 @@ const LearningPage: React.FC<LearningPageProps> = () => {
       // `invalidatesTags: ['CourseProgress']` on the mutation triggers
       // an automatic refetch — no manual refetch needed.
       message.success('Lesson marked as completed!');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error:', error);
       setIsCurrentLessonCompleted(false);
-      message.error('Failed to mark lesson as completed');
+      message.error(error?.data?.message || 'Failed to mark lesson as completed');
     } finally {
       setIsCompletingLesson(false);
     }
@@ -242,6 +247,12 @@ const LearningPage: React.FC<LearningPageProps> = () => {
     setAllTasksCorrectlyCompleted(false);
   }, [userProgress?.progress, selectedLessonId, isCompletingLesson]);
 
+  // A quiz score belongs to one lesson: clear it when the lesson changes so
+  // the next lesson can't inherit it (and be auto-completed by it).
+  useEffect(() => {
+    setTasksScore(null);
+  }, [selectedLessonId]);
+
   useEffect(() => {
     if (structureError) {
       console.error('Course structure error:', structureError);
@@ -281,13 +292,14 @@ const LearningPage: React.FC<LearningPageProps> = () => {
   }, [courseStructure, selectedLessonId]);
 
   const {
+    loading: videoLoading,
     otp: vdocipherOTP,
     playbackInfo: vdocipherPlaybackInfo,
     markPlayed: markVdoPlayed,
     refreshNow: refreshVdoOtp,
   } = useVdoCipherOtp({
     videoId:
-      selectedLesson?.useVdoCipher && selectedLesson?.vdocipherVideoId
+      !selectedLesson?.isLocked && selectedLesson?.lessonType === 'video' && selectedLesson.useVdoCipher && selectedLesson.vdocipherVideoId
         ? selectedLesson.vdocipherVideoId
         : null,
     onUnauthorized: handleUnauthorized,
@@ -336,14 +348,31 @@ const LearningPage: React.FC<LearningPageProps> = () => {
       }).unwrap();
 
       message.success(selectedLesson.lessonType === 'pdf' ? 'PDF lesson completed!' : 'Lesson completed!');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error:', error);
       setIsCurrentLessonCompleted(false);
-      message.error('Failed to mark lesson as completed');
+      message.error(error?.data?.message || 'Failed to mark lesson as completed');
     } finally {
       setIsCompletingLesson(false);
     }
   };
+  // Passing a lesson's practice questions (80%) completes it, which opens
+  // the next lesson: no separate "Mark as complete" click needed.
+  const autoCompletedRef = React.useRef<string | null>(null);
+  useEffect(() => {
+    if (!selectedLesson?.id || selectedLesson.isLocked || isSelectedLessonCompleted) return;
+    if (!lessonTasks || lessonTasks.length === 0) return;
+    // While a new lesson's questions load, the query still holds the
+    // previous lesson's: only act on questions that belong to this lesson.
+    if (!lessonTasks.every((task: any) => String(task.lessonId) === String(selectedLesson.id))) return;
+    if (!tasksScore || tasksScore.percentage < 80 || !canCompleteLesson) return;
+    if (!enrollmentStatus?.isEnrolled || isCompletingLesson) return;
+    if (autoCompletedRef.current === selectedLesson.id) return;
+    autoCompletedRef.current = selectedLesson.id;
+    void completeSelectedLesson();
+    // completeSelectedLesson is recreated each render; the ref guards repeats.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedLesson?.id, selectedLesson?.isLocked, isSelectedLessonCompleted, lessonTasks, tasksScore, canCompleteLesson, enrollmentStatus?.isEnrolled, isCompletingLesson]);
 
   useEffect(() => {
     console.log('Lesson completion status:', {
@@ -370,6 +399,22 @@ const LearningPage: React.FC<LearningPageProps> = () => {
       }).catch(() => {});
     }
   }, [updateLessonProgress, courseName]);
+
+  // Reset the correct scroller when navigating between lessons. On a
+  // short screen the site bar and course picker scroll above the player.
+  React.useLayoutEffect(() => {
+    if (compact) window.scrollTo({ top: 0, behavior: 'instant' });
+    else if (contentRef.current) contentRef.current.scrollTop = 0;
+  }, [selectedLessonId, compact]);
+
+  React.useLayoutEffect(() => {
+    const frame = videoRef.current;
+    if (!compact || !frame || document.fullscreenElement) return;
+    // Leave the scroll position alone if the student is already below the video.
+    if (frame.getBoundingClientRect().bottom <= 0) return;
+    if (shortLandscape) frame.scrollIntoView({ block: 'start', behavior: 'instant' });
+    else window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [compact, shortLandscape, selectedLessonId]);
 
   // CONDITIONAL RENDERING
   if (!isAuthenticated) {
@@ -481,55 +526,57 @@ const LearningPage: React.FC<LearningPageProps> = () => {
     );
   }
 
+  const sidebar = userProgress ? (
+    <CourseSidebar
+      key={`sidebar-${forceUpdate}`}
+      courseStructure={courseStructure}
+      userProgress={userProgress}
+      selectedLessonId={selectedLessonId}
+      onLessonSelect={(id) => {
+        setDrawerOpen(false);
+        goToLesson(id);
+      }}
+      collapsed={!compact && collapsed}
+      onToggleCollapse={() => setDrawerOpen(false)}
+      courseLabel={courseName === 'sat' ? 'SAT Prep' : 'Admissions Program'}
+      backTo={
+        courseName === 'sat'
+          ? { to: applicantLinks.satCourse, label: t('Back to SAT prep') }
+          : { to: applicantLinks.admissions, label: t('Back to Admissions course') }
+      }
+    />
+  ) : (
+    <div className="sidebar-loading"><Spin size="small" /></div>
+  );
+
   return (
-    // Focus mode: with the sidebar folded on desktop, the lesson takes the
-    // whole width, its header shrinks to one row and the document grows.
-    <Layout className={`learning-page${collapsed && !collapsedMobile ? ' is-focus' : ''}`}>
-      {/* Slot + edge handle, the same pattern as the student workspace panel:
-          the sidebar folds to nothing and the oval handle stays on its edge. */}
-      <div className={`learning-sidebar-slot${collapsed ? ' is-collapsed' : ''}`}>
-      <Sider
-        width={320}
-        collapsedWidth={0}
-        collapsed={collapsed}
-        className="learning-sidebar"
-        theme="light"
-        
-        trigger={null}
-        breakpoint="md"
-        onBreakpoint={(broken) => {
-          if (broken) {
-            // Switching to mobile: collapse sidebar if not already collapsed
-            if (!collapsed) {
-              setCollapsedMobile(true);
-              setCollapsed(true);
-            }
-          } else {
-            // Switching to desktop: reset mobile state and open sidebar by default
-            setCollapsedMobile(false);
-            setCollapsed(false); // Open sidebar by default on desktop
-          }
-        }}
-      >
-        {courseStructure && userProgress ? (
-          <CourseSidebar
-            key={`sidebar-${forceUpdate}`}
-            courseStructure={courseStructure}
-            userProgress={userProgress}
-            selectedLessonId={selectedLessonId}
-            onLessonSelect={goToLesson}
+    <Layout className={`learning-page${compact ? ' is-compact' : collapsed ? ' is-focus' : ''}`}>
+      {compact ? (
+        <Drawer
+          rootClassName="lesson-drawer"
+          placement="left"
+          width="min(92vw, 380px)"
+          aria-label={t('Course Content')}
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          closable={false}
+          destroyOnClose
+          styles={{ body: { padding: 0 } }}
+        >
+          {sidebar}
+        </Drawer>
+      ) : (
+        <div className={`learning-sidebar-slot${collapsed ? ' is-collapsed' : ''}`}>
+          <Sider
+            width={320}
+            collapsedWidth={0}
             collapsed={collapsed}
-            onToggleCollapse={() => setCollapsed(!collapsed)}
-            courseLabel={courseName === 'sat' ? 'SAT Prep' : 'Admissions Program'}
-          />
-        ) : (
-          <div className="sidebar-loading">
-            <Spin size="small" />
-            <p>Loading sidebar...</p>
-          </div>
-        )}
-      </Sider>
-        {!collapsedMobile && (
+            className="learning-sidebar"
+            theme="light"
+            trigger={null}
+          >
+            {sidebar}
+          </Sider>
           <button
             type="button"
             className="learning-panel-toggle"
@@ -539,18 +586,33 @@ const LearningPage: React.FC<LearningPageProps> = () => {
           >
             {collapsed ? <ChevronRight size={16} strokeWidth={2} aria-hidden /> : <ChevronLeft size={16} strokeWidth={2} aria-hidden />}
           </button>
-        )}
-      </div>
-      
-      <Layout className="learning-content">
+        </div>
+      )}
+
+      <Layout className="learning-content" ref={contentRef}>
         <Content className="content-area">
+          {compact && (
+            <div className="lesson-picker">
+              <button
+                type="button"
+                className="mobile-sidebar-toggle"
+                aria-haspopup="dialog"
+                aria-expanded={drawerOpen}
+                onClick={() => setDrawerOpen(true)}
+              >
+                <List size={20} aria-hidden />
+                {t('Course Content')}
+              </button>
+              {currentIndex >= 0 && <span>{currentIndex + 1} / {lessons.length}</span>}
+            </div>
+          )}
           {!selectedLesson ? (
             <div className="no-lesson-selected">
               <h2>{t('Select a lesson to start learning')}</h2>
               <p>{t('Choose a lesson from the sidebar to begin your course.')}</p>
             </div>
           ) : (
-            <div className="lesson-container">
+            <div className={selectedLesson.lessonType === 'video' && !selectedLesson.isLocked ? 'lesson-container has-video' : 'lesson-container'}>
               {/* Editorial lesson header — renders on all sizes. */}
               <div className="lesson-header-editorial">
                 {selectedModule && (
@@ -596,9 +658,7 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                     </span>
                   )}
                 </div>
-                {((selectedLesson.lessonType === 'pdf' && selectedLesson.contentUrl) ||
-                  (selectedLesson.lessonType === 'video' && selectedLesson.useVdoCipher)) &&
-                  !isSelectedLessonCompleted && (
+                {!selectedLesson.isLocked && !isSelectedLessonCompleted && (
                   <div className="lh-action">
                     <button
                       type="button"
@@ -612,10 +672,49 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                     </button>
                   </div>
                 )}
+                {!selectedLesson.isLocked && isSelectedLessonCompleted && nextLesson && !nextLesson.isLocked && (
+                  <div className="lh-action">
+                    <button
+                      type="button"
+                      className="tc-btn tc-btn--primary tc-btn--sm"
+                      onClick={() => goToLesson(String(nextLesson.id))}
+                    >
+                      {t('Next lesson')}
+                      <ChevronRight size={16} aria-hidden />
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="lesson-content">
-                {!selectedLesson.contentUrl && selectedLesson.lessonType !== 'text' && !selectedLesson.useVdoCipher ? (
+                {selectedLesson.isLocked ? (
+                  <section className="lesson-locked" aria-label={t('Locked lesson') as string}>
+                    <span className="lesson-locked__icon" aria-hidden>
+                      <Lock size={22} />
+                    </span>
+                    <h2>{t('This lesson is locked')}</h2>
+                    <p>
+                      {previousLesson ? (
+                        <>
+                          {t('Finish')} <strong>{previousLesson.title}</strong>{' '}
+                          {t('and pass its practice questions to unlock this lesson.')}
+                        </>
+                      ) : (
+                        t('Finish the previous lesson to unlock this one.')
+                      )}
+                    </p>
+                    {previousLesson && (
+                      <button
+                        type="button"
+                        className="tc-btn tc-btn--primary tc-btn--sm"
+                        onClick={() => goToLesson(String(previousLesson.id))}
+                      >
+                        <ChevronLeft size={16} aria-hidden />
+                        {t('Go to previous lesson')}
+                      </button>
+                    )}
+                  </section>
+                ) : !selectedLesson.contentUrl && selectedLesson.lessonType !== 'text' && !selectedLesson.useVdoCipher ? (
                   <div className="lesson-error">
                     <h2>{t('Content not available')}</h2>
                     <p>{t('This lesson has no video/PDF. Please contact support.')}</p>
@@ -629,8 +728,8 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                     )}
                   </section>
                 ) : selectedLesson.lessonType === 'video' ? (
-                  <div className="video-content">
-                    {isSafariBrowser && (
+                  <div className="video-content" ref={videoRef}>
+                    {!compact && isSafariBrowser && (
                       <p className="video-browser-footnote" role="note">
                         <em>
                           {t(
@@ -639,7 +738,7 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                         </em>
                       </p>
                     )}
-                    {selectedLesson.useVdoCipher && selectedLesson.vdocipherVideoId && vdocipherOTP && vdocipherPlaybackInfo && (
+                    {selectedLesson.useVdoCipher && selectedLesson.vdocipherVideoId && vdocipherOTP && vdocipherPlaybackInfo ? (
                       <VdoCipherPlayer
                         lessonUrl={new URL(returnPath, window.location.origin).href}
                         videoId={selectedLesson.vdocipherVideoId}
@@ -656,26 +755,44 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                         }}
                         onComplete={completeSelectedLesson}
                         onPlay={markVdoPlayed}
+                        onTrackingUnavailable={markVdoPlayed}
                         onRequestNewOtp={refreshVdoOtp}
                         showCompleteAction={false}
                       />
+                    ) : (
+                      <div className="video-placeholder" role="status">
+                        {videoLoading ? (
+                          <Spinner size={32} label={t('course.loadingContent')} />
+                        ) : (
+                          <>
+                            <span>{t('course.videoUnavailable')}</span>
+                            {selectedLesson.useVdoCipher && selectedLesson.vdocipherVideoId && (
+                              <button type="button" className="tc-btn tc-btn--secondary" onClick={() => void refreshVdoOtp()}>
+                                {t('studentHub.dashboard.retry')}
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
                     )}
                   </div>
                 ) : selectedLesson.lessonType === 'pdf' ? (
                   selectedLesson.contentUrl ? (
                     <div className="pdf-content-wrapper">
-                      <PDFViewer
-                        focusMode={collapsed && !collapsedMobile}
-                        key={`${selectedLesson.id}-${forceUpdate}`}
-                        pdfUrl={selectedLesson.contentUrl}
-                        lessonId={selectedLesson.id || ''}
-                        title={selectedLesson.title || 'Untitled PDF'}
-                        canComplete={canCompleteLesson}
-                        completeLockReason={completeLockReason}
-                        onComplete={completeSelectedLesson}
-                        showCompleteAction={false}
-                        isCompleted={isSelectedLessonCompleted}
-                      />
+                      <React.Suspense fallback={<Spinner size={32} label={t('course.loadingContent')} />}>
+                        <PDFViewer
+                          focusMode={collapsed && !compact}
+                          key={`${selectedLesson.id}-${forceUpdate}`}
+                          pdfUrl={selectedLesson.contentUrl}
+                          lessonId={selectedLesson.id || ''}
+                          title={selectedLesson.title || 'Untitled PDF'}
+                          canComplete={canCompleteLesson}
+                          completeLockReason={completeLockReason}
+                          onComplete={completeSelectedLesson}
+                          showCompleteAction={false}
+                          isCompleted={isSelectedLessonCompleted}
+                        />
+                      </React.Suspense>
                     </div>
                   ) : (
                     <div className="pdf-error">
@@ -698,7 +815,7 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                 )}
 
                 {/* About This Lesson - Show immediately after video/PDF */}
-                {selectedLesson.description && (
+                {selectedLesson.description && !selectedLesson.isLocked && (
                   <div className="lesson-description">
                     <h3>About This Lesson</h3>
                     <p>{selectedLesson.description}</p>
@@ -706,14 +823,21 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                 )}
 
                 {/* Task Submission Component - Show after About This Lesson */}
-                {selectedLesson && selectedLesson.id && (
+                {selectedLesson && selectedLesson.id && !selectedLesson.isLocked && (
                   <TaskSubmission
                     lessonId={selectedLesson.id}
                     onAllTasksCorrectlyCompleted={() => {
                       setAllTasksCorrectlyCompleted(true);
                     }}
                     onTasksScoreUpdate={(correctCount, totalCount, percentage) => {
-                      setTasksScore({ correct: correctCount, total: totalCount, percentage });
+                      // Keep the same object when nothing changed: this callback is
+                      // re-created every render, and the quiz re-reports its score
+                      // whenever it changes, so a fresh object here looped forever.
+                      setTasksScore((prev) =>
+                        prev && prev.correct === correctCount && prev.total === totalCount && prev.percentage === percentage
+                          ? prev
+                          : { correct: correctCount, total: totalCount, percentage },
+                      );
                       if (percentage >= 80) {
                         setAllTasksCorrectlyCompleted(true);
                       } else {

@@ -3,3 +3,11 @@
 .main {
   background-color: $colorBgLayout;
 }
+
+// On short screens the player needs the full viewport, so the site bar
+// scrolls away with the rest of the course navigation.
+@media (max-height: 500px) and (orientation: landscape) {
+  .coursePlayer > header {
+    position: static;
+  }
+}
