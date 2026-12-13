@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Layout, Button, message, Spin } from 'antd';
-import { PanelLeftClose, PanelLeftOpen, Clock, Rocket, Video, FileText, ChevronLeft, ChevronRight, CheckCircle2, Target, Lock } from 'lucide-react';
+import { Layout, Button, Drawer, message, Spin } from 'antd';
+import { List, Clock, Rocket, Video, FileText, ChevronLeft, ChevronRight, CheckCircle2, Target, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { signInForLesson } from 'src/lib/router/lessonSignIn';
@@ -8,10 +8,9 @@ import { lessonPath, readSavedLesson, resolveLessonId, saveLesson } from './util
 import { useGetCourseStructureQuery, useGetUserProgressQuery, useUpdateLessonProgressMutation, useGetEnrollmentStatusQuery, useGetTasksByLessonQuery, useGetLessonTaskSubmissionsQuery } from 'src/app/services/courses';
 import type { CourseLessonDto } from 'src/app/services/courses';
 import CourseSidebar from './components/CourseSidebar';
-import VideoPlayer from './components/VideoPlayer';
+import { useLessonLayout } from './hooks/useLessonLayout';
 import VdoCipherPlayer from './components/VdoCipherPlayer';
 import { useVdoCipherOtp } from './hooks/useVdoCipherOtp';
-import PDFViewer from './components/PDFViewer';
 import TaskSubmission from './components/TaskSubmission';
 import LiveClassSchedule from './components/LiveClassSchedule';
 import SatHtml from 'src/components/sat-prep/SatHtml';
@@ -26,6 +25,7 @@ import StudentThemeProvider from 'src/lib/antd/StudentThemeProvider';
 import { Spinner, StatusPill } from 'src/components/student-hub/ui';
 import { applicantLinks } from 'src/lib/applicantWorkspace';
 const { Sider, Content } = Layout;
+const PDFViewer = React.lazy(() => import('./components/PDFViewer'));
 
 interface LearningPageProps {}
 
@@ -36,18 +36,16 @@ const LearningPage: React.FC<LearningPageProps> = () => {
   
   // Check authentication
   const isAuthenticated = useTypedSelector((state) => state.auth.isAuthenticated);
-  const [collapsedMobile, setCollapsedMobile] = useState(false);
+  const { compact, shortLandscape, drawerOpen, setDrawerOpen, collapsed, setCollapsed } = useLessonLayout();
+  const videoRef = React.useRef<HTMLDivElement>(null);
+  const contentRef = React.useRef<HTMLElement>(null);
   
   // ALL STATE HOOKS - MUST BE DECLARED BEFORE ANY CONDITIONAL LOGIC
-  const [collapsed, setCollapsed] = useState(false);
   const [lastCompletionTime, setLastCompletionTime] = useState<number>(0);
   const [isCurrentLessonCompleted, setIsCurrentLessonCompleted] = useState(false);
   const [forceUpdate, setForceUpdate] = useState(0);
 
-  // Detect Safari for the small in-header browser-compat badge. The
-  // VdoCipher player has issues there; we surface the hint inline next
-  // to the lesson meta instead of a giant yellow banner above the
-  // video. Mirrors the detection logic in VdoCipherPlayer.
+  // Keep the existing desktop compatibility note out of the phone player.
   const isSafariBrowser = React.useMemo(() => {
     if (typeof navigator === 'undefined') return false;
     const ua = navigator.userAgent;
@@ -294,13 +292,14 @@ const LearningPage: React.FC<LearningPageProps> = () => {
   }, [courseStructure, selectedLessonId]);
 
   const {
+    loading: videoLoading,
     otp: vdocipherOTP,
     playbackInfo: vdocipherPlaybackInfo,
     markPlayed: markVdoPlayed,
     refreshNow: refreshVdoOtp,
   } = useVdoCipherOtp({
     videoId:
-      selectedLesson?.useVdoCipher && selectedLesson?.vdocipherVideoId
+      !selectedLesson?.isLocked && selectedLesson?.lessonType === 'video' && selectedLesson.useVdoCipher && selectedLesson.vdocipherVideoId
         ? selectedLesson.vdocipherVideoId
         : null,
     onUnauthorized: handleUnauthorized,
@@ -400,6 +399,22 @@ const LearningPage: React.FC<LearningPageProps> = () => {
       }).catch(() => {});
     }
   }, [updateLessonProgress, courseName]);
+
+  // Reset the correct scroller when navigating between lessons. On a
+  // short screen the site bar and course picker scroll above the player.
+  React.useLayoutEffect(() => {
+    if (compact) window.scrollTo({ top: 0, behavior: 'instant' });
+    else if (contentRef.current) contentRef.current.scrollTop = 0;
+  }, [selectedLessonId, compact]);
+
+  React.useLayoutEffect(() => {
+    const frame = videoRef.current;
+    if (!compact || !frame || document.fullscreenElement) return;
+    // Leave the scroll position alone if the student is already below the video.
+    if (frame.getBoundingClientRect().bottom <= 0) return;
+    if (shortLandscape) frame.scrollIntoView({ block: 'start', behavior: 'instant' });
+    else window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [compact, shortLandscape, selectedLessonId]);
 
   // CONDITIONAL RENDERING
   if (!isAuthenticated) {
@@ -511,60 +526,57 @@ const LearningPage: React.FC<LearningPageProps> = () => {
     );
   }
 
+  const sidebar = userProgress ? (
+    <CourseSidebar
+      key={`sidebar-${forceUpdate}`}
+      courseStructure={courseStructure}
+      userProgress={userProgress}
+      selectedLessonId={selectedLessonId}
+      onLessonSelect={(id) => {
+        setDrawerOpen(false);
+        goToLesson(id);
+      }}
+      collapsed={!compact && collapsed}
+      onToggleCollapse={() => setDrawerOpen(false)}
+      courseLabel={courseName === 'sat' ? 'SAT Prep' : 'Admissions Program'}
+      backTo={
+        courseName === 'sat'
+          ? { to: applicantLinks.satCourse, label: t('Back to SAT prep') }
+          : { to: applicantLinks.admissions, label: t('Back to Admissions course') }
+      }
+    />
+  ) : (
+    <div className="sidebar-loading"><Spin size="small" /></div>
+  );
+
   return (
-    // Focus mode: with the sidebar folded on desktop, the lesson takes the
-    // whole width, its header shrinks to one row and the document grows.
-    <Layout className={`learning-page${collapsed && !collapsedMobile ? ' is-focus' : ''}`}>
-      {/* Slot + edge handle, the same pattern as the student workspace panel:
-          the sidebar folds to nothing and the oval handle stays on its edge. */}
-      <div className={`learning-sidebar-slot${collapsed ? ' is-collapsed' : ''}`}>
-      <Sider
-        width={320}
-        collapsedWidth={0}
-        collapsed={collapsed}
-        className="learning-sidebar"
-        theme="light"
-        
-        trigger={null}
-        breakpoint="md"
-        onBreakpoint={(broken) => {
-          if (broken) {
-            // Switching to mobile: collapse sidebar if not already collapsed
-            if (!collapsed) {
-              setCollapsedMobile(true);
-              setCollapsed(true);
-            }
-          } else {
-            // Switching to desktop: reset mobile state and open sidebar by default
-            setCollapsedMobile(false);
-            setCollapsed(false); // Open sidebar by default on desktop
-          }
-        }}
-      >
-        {courseStructure && userProgress ? (
-          <CourseSidebar
-            key={`sidebar-${forceUpdate}`}
-            courseStructure={courseStructure}
-            userProgress={userProgress}
-            selectedLessonId={selectedLessonId}
-            onLessonSelect={goToLesson}
+    <Layout className={`learning-page${compact ? ' is-compact' : collapsed ? ' is-focus' : ''}`}>
+      {compact ? (
+        <Drawer
+          rootClassName="lesson-drawer"
+          placement="left"
+          width="min(92vw, 380px)"
+          aria-label={t('Course Content')}
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          closable={false}
+          destroyOnClose
+          styles={{ body: { padding: 0 } }}
+        >
+          {sidebar}
+        </Drawer>
+      ) : (
+        <div className={`learning-sidebar-slot${collapsed ? ' is-collapsed' : ''}`}>
+          <Sider
+            width={320}
+            collapsedWidth={0}
             collapsed={collapsed}
-            onToggleCollapse={() => setCollapsed(!collapsed)}
-            courseLabel={courseName === 'sat' ? 'SAT Prep' : 'Admissions Program'}
-            backTo={
-              courseName === 'sat'
-                ? { to: applicantLinks.satCourse, label: t('Back to SAT prep') }
-                : { to: applicantLinks.admissions, label: t('Back to Admissions course') }
-            }
-          />
-        ) : (
-          <div className="sidebar-loading">
-            <Spin size="small" />
-            <p>Loading sidebar...</p>
-          </div>
-        )}
-      </Sider>
-        {!collapsedMobile && (
+            className="learning-sidebar"
+            theme="light"
+            trigger={null}
+          >
+            {sidebar}
+          </Sider>
           <button
             type="button"
             className="learning-panel-toggle"
@@ -574,18 +586,33 @@ const LearningPage: React.FC<LearningPageProps> = () => {
           >
             {collapsed ? <ChevronRight size={16} strokeWidth={2} aria-hidden /> : <ChevronLeft size={16} strokeWidth={2} aria-hidden />}
           </button>
-        )}
-      </div>
-      
-      <Layout className="learning-content">
+        </div>
+      )}
+
+      <Layout className="learning-content" ref={contentRef}>
         <Content className="content-area">
+          {compact && (
+            <div className="lesson-picker">
+              <button
+                type="button"
+                className="mobile-sidebar-toggle"
+                aria-haspopup="dialog"
+                aria-expanded={drawerOpen}
+                onClick={() => setDrawerOpen(true)}
+              >
+                <List size={20} aria-hidden />
+                {t('Course Content')}
+              </button>
+              {currentIndex >= 0 && <span>{currentIndex + 1} / {lessons.length}</span>}
+            </div>
+          )}
           {!selectedLesson ? (
             <div className="no-lesson-selected">
               <h2>{t('Select a lesson to start learning')}</h2>
               <p>{t('Choose a lesson from the sidebar to begin your course.')}</p>
             </div>
           ) : (
-            <div className="lesson-container">
+            <div className={selectedLesson.lessonType === 'video' && !selectedLesson.isLocked ? 'lesson-container has-video' : 'lesson-container'}>
               {/* Editorial lesson header — renders on all sizes. */}
               <div className="lesson-header-editorial">
                 {selectedModule && (
@@ -701,8 +728,8 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                     )}
                   </section>
                 ) : selectedLesson.lessonType === 'video' ? (
-                  <div className="video-content">
-                    {isSafariBrowser && (
+                  <div className="video-content" ref={videoRef}>
+                    {!compact && isSafariBrowser && (
                       <p className="video-browser-footnote" role="note">
                         <em>
                           {t(
@@ -711,7 +738,7 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                         </em>
                       </p>
                     )}
-                    {selectedLesson.useVdoCipher && selectedLesson.vdocipherVideoId && vdocipherOTP && vdocipherPlaybackInfo && (
+                    {selectedLesson.useVdoCipher && selectedLesson.vdocipherVideoId && vdocipherOTP && vdocipherPlaybackInfo ? (
                       <VdoCipherPlayer
                         lessonUrl={new URL(returnPath, window.location.origin).href}
                         videoId={selectedLesson.vdocipherVideoId}
@@ -728,26 +755,44 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                         }}
                         onComplete={completeSelectedLesson}
                         onPlay={markVdoPlayed}
+                        onTrackingUnavailable={markVdoPlayed}
                         onRequestNewOtp={refreshVdoOtp}
                         showCompleteAction={false}
                       />
+                    ) : (
+                      <div className="video-placeholder" role="status">
+                        {videoLoading ? (
+                          <Spinner size={32} label={t('course.loadingContent')} />
+                        ) : (
+                          <>
+                            <span>{t('course.videoUnavailable')}</span>
+                            {selectedLesson.useVdoCipher && selectedLesson.vdocipherVideoId && (
+                              <button type="button" className="tc-btn tc-btn--secondary" onClick={() => void refreshVdoOtp()}>
+                                {t('studentHub.dashboard.retry')}
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
                     )}
                   </div>
                 ) : selectedLesson.lessonType === 'pdf' ? (
                   selectedLesson.contentUrl ? (
                     <div className="pdf-content-wrapper">
-                      <PDFViewer
-                        focusMode={collapsed && !collapsedMobile}
-                        key={`${selectedLesson.id}-${forceUpdate}`}
-                        pdfUrl={selectedLesson.contentUrl}
-                        lessonId={selectedLesson.id || ''}
-                        title={selectedLesson.title || 'Untitled PDF'}
-                        canComplete={canCompleteLesson}
-                        completeLockReason={completeLockReason}
-                        onComplete={completeSelectedLesson}
-                        showCompleteAction={false}
-                        isCompleted={isSelectedLessonCompleted}
-                      />
+                      <React.Suspense fallback={<Spinner size={32} label={t('course.loadingContent')} />}>
+                        <PDFViewer
+                          focusMode={collapsed && !compact}
+                          key={`${selectedLesson.id}-${forceUpdate}`}
+                          pdfUrl={selectedLesson.contentUrl}
+                          lessonId={selectedLesson.id || ''}
+                          title={selectedLesson.title || 'Untitled PDF'}
+                          canComplete={canCompleteLesson}
+                          completeLockReason={completeLockReason}
+                          onComplete={completeSelectedLesson}
+                          showCompleteAction={false}
+                          isCompleted={isSelectedLessonCompleted}
+                        />
+                      </React.Suspense>
                     </div>
                   ) : (
                     <div className="pdf-error">

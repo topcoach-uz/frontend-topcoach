@@ -32,6 +32,7 @@ const tick = (v: FakeVideo, time: number, duration = 100) =>
     v.dispatchEvent(new Event('timeupdate'));
   });
 const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
+const apiScript = () => document.querySelector<HTMLScriptElement>('script[src="https://player.vdocipher.com/v2/api.js"]');
 
 const Wrapper = (props: Partial<React.ComponentProps<typeof VdoCipherPlayer>>) => (
   <VdoCipherPlayer
@@ -68,6 +69,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  apiScript()?.remove();
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -81,6 +83,35 @@ describe('VdoCipherPlayer', () => {
     await flush();
     expect(videos).toHaveLength(1);
     emit(videos[0], 'play');
+    emit(videos[0], 'playing');
+    tick(videos[0], 10);
+    expect(onPlay).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts playing if play was missed and detaches when replaced', async () => {
+    const onPlay = vi.fn();
+    const view = mount({ onPlay });
+    await flush();
+    view.update({ otp: 'fresh' });
+    await flush();
+    emit(videos[0], 'playing');
+    expect(onPlay).not.toHaveBeenCalled();
+    emit(videos[1], 'playing');
+    expect(onPlay).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps idle refresh enabled until time advances, even before duration is known', async () => {
+    const onPlay = vi.fn();
+    const onTrackingUnavailable = vi.fn();
+    mount({ onPlay, onTrackingUnavailable });
+    await flush();
+    emit(videos[0], 'loadedmetadata');
+    tick(videos[0], 0);
+    act(() => { vi.advanceTimersByTime(240_000); });
+    expect(onPlay).not.toHaveBeenCalled();
+    expect(onTrackingUnavailable).not.toHaveBeenCalled();
+    tick(videos[0], 1, NaN);
+    tick(videos[0], 2);
     expect(onPlay).toHaveBeenCalledTimes(1);
   });
 
@@ -101,9 +132,82 @@ describe('VdoCipherPlayer', () => {
     expect(iframes).toHaveLength(1);
     expect(iframes[0].src).toContain('otp=otp-2');
 
+    // Metadata can depend on the student tapping the new play button.
+    expect(screen.queryByText('Reconnecting…')).toBeNull();
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(screen.queryByText('Loading video...')).toBeNull();
+    expect(videos[1].seeks).toEqual([]);
+    emit(videos[1], 'play');
+    emit(videos[1], 'loadedmetadata');
     emit(videos[1], 'loadedmetadata');
     expect(videos[1].seeks).toEqual([42]);
     expect(screen.queryByText('Reconnecting…')).toBeNull();
+  });
+
+  describe('SDK availability', () => {
+    it('keeps the frame on script failure and retries the script on manual reload', async () => {
+      const sdk = window.VdoPlayer;
+      delete window.VdoPlayer;
+      const onTrackingUnavailable = vi.fn();
+      const onRequestNewOtp = vi.fn(async () => true);
+      const view = mount({ onTrackingUnavailable, onRequestNewOtp });
+      const frame = document.querySelector('iframe');
+      const failed = apiScript()!;
+      fireEvent.error(failed);
+      await flush();
+      expect(failed.isConnected).toBe(false);
+      expect(document.querySelector('iframe')).toBe(frame);
+      expect(onTrackingUnavailable).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Reload video' }));
+      expect(onRequestNewOtp).toHaveBeenCalledTimes(1);
+      view.update({ otp: 'fresh' });
+      expect(apiScript()).not.toBe(failed);
+      window.VdoPlayer = sdk;
+      fireEvent.load(apiScript()!);
+      await flush();
+      expect(videos).toHaveLength(1);
+      expect(screen.queryByText('Reload video')).toBeNull();
+    });
+
+    it('uncovers a stalled replacement after five seconds and resumes if the SDK arrives late', async () => {
+      const onTrackingUnavailable = vi.fn();
+      const view = mount({ onTrackingUnavailable, onRequestNewOtp: async () => true });
+      await flush();
+      tick(videos[0], 42);
+      emit(videos[0], 'error');
+      await flush();
+      const sdk = window.VdoPlayer;
+      delete window.VdoPlayer;
+      view.update({ otp: 'fresh' });
+      const replacement = document.querySelector('iframe');
+      expect(screen.getByText('Reconnecting…')).toBeTruthy();
+      act(() => { vi.advanceTimersByTime(5000); });
+      expect(screen.queryByText('Reconnecting…')).toBeNull();
+      expect(screen.getByText('Reload video')).toBeTruthy();
+      expect(onTrackingUnavailable).toHaveBeenCalledTimes(1);
+      window.VdoPlayer = sdk;
+      fireEvent.load(apiScript()!);
+      await flush();
+      expect(document.querySelector('iframe')).toBe(replacement);
+      expect(screen.queryByText('Reload video')).toBeNull();
+      emit(videos[1], 'loadedmetadata');
+      expect(videos[1].seeks).toEqual([42]);
+    });
+
+    it('shares one pending script and removes it when its last player leaves', async () => {
+      delete window.VdoPlayer;
+      const onTrackingUnavailable = vi.fn();
+      const first = mount({ onTrackingUnavailable });
+      const pending = apiScript()!;
+      const second = mount({ onTrackingUnavailable, videoId: 'second' });
+      first.unmount();
+      expect(apiScript()).toBe(pending);
+      second.unmount();
+      expect(apiScript()).toBeNull();
+      act(() => { vi.advanceTimersByTime(5000); });
+      await flush();
+      expect(onTrackingUnavailable).not.toHaveBeenCalled();
+    });
   });
 
   it('14. third error shows the error screen; Retry asks for a new otp', async () => {

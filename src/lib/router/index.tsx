@@ -35,6 +35,7 @@ import RootLayout from "src/components/layouts/root";
 import Loader from "src/components/loader";
 import SetNewPasswordPage from "src/pages/auth/forgot-password/set-new-password";
 import { CustomRouter } from "./CustomRouter";
+import { isCoursePlayerPath } from "./isCoursePlayerPath";
 import { signInForLesson } from "./lessonSignIn";
 import customHistory from "../history";
 import { ErrorBoundary } from "react-error-boundary";
@@ -236,6 +237,23 @@ function LessonSignIn() {
   return <Navigate to={signInForLesson(createPath(location))} replace />;
 }
 
+// Keep speculative requests out of lesson playback. Reading the location
+// inside CustomRouter also restarts these warmups when leaving the player.
+function LandingPrefetch({ communityEntitled }: { communityEntitled: boolean }) {
+  const { pathname } = useLocation();
+  const isCoursePlayer = isCoursePlayerPath(pathname);
+  useListPostsQuery(FEED_DEFAULT_ARGS, { skip: isCoursePlayer || !communityEntitled });
+
+  useEffect(() => {
+    if (isCoursePlayer) return;
+    importStudentHubGate();
+    import("src/pages/mentor/console/MentorConsoleLayout");
+    import("src/pages/mentor/console/pages/SchedulePage");
+  }, [isCoursePlayer]);
+
+  return null;
+}
+
 function RouterProvider() {
   const isAuthenticated = useTypedSelector(
     (state) => state.auth.isAuthenticated
@@ -296,18 +314,6 @@ function RouterProvider() {
         ((prefsData as any)?.data ?? prefsData)?.applicationSettings,
       ) ||
       hasActiveCommunityOrgMembership(studentOrgMemberships));
-  useListPostsQuery(FEED_DEFAULT_ARGS, { skip: !communityEntitled });
-
-  // Warm the landing-page chunks while the bootstrap data loads, so the
-  // redirect after sign-in mounts an already-cached module instead of
-  // flashing a Suspense loader. Students land on /student-hub (whose chunk
-  // includes the hub shell + feed); mentors land on the console schedule.
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    importStudentHubGate();
-    import("src/pages/mentor/console/MentorConsoleLayout");
-    import("src/pages/mentor/console/pages/SchedulePage");
-  }, [isAuthenticated]);
 
   // App-bootstrap gate: while the authenticated user's profile (+ org
   // membership, which the very first redirect needs) is loading, cover the
@@ -342,6 +348,7 @@ function RouterProvider() {
 
   return (
     <CustomRouter history={customHistory}>
+      {isAuthenticated && <LandingPrefetch communityEntitled={communityEntitled} />}
       {bootstrapLoading && (
         <div
           style={{

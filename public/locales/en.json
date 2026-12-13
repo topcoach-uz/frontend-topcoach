@@ -192,6 +192,7 @@
   "contact.location": "11A, Alisher Navoi Street, Tashkent",
   "contact.mapTitle": "Find us on the map",
   "contact.title": "Get in Touch",
+  "course.videoUnavailable": "Couldn’t load the video.",
   "course.loadingContent": "Loading course content...",
   "course.loadingLessons": "Loading lessons...",
   "course.loadingProgress": "Loading progress...",

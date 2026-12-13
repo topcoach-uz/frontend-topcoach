@@ -397,6 +397,11 @@ $picked-bg: rgba(247, 230, 228, 0.62);
     margin-top: 16px;
     padding: 20px 16px 16px;
   }
+  .ts-top, .ts-nav {
+    flex-wrap: wrap;
+  }
+  .ts-nav__right { margin-left: auto; }
+  .ts-nav .tc-btn { min-height: 44px; }
   .ts-card__question {
     font-size: var(--tc-text-h3);
   }

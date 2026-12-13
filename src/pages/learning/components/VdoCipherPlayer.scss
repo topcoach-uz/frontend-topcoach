@@ -133,6 +133,7 @@
 
   // Confine the spinner to the player's grid row, below any browser notice.
   .loading-overlay {
+    pointer-events: none;
     position: absolute;
     grid-row: 1 / 2;
     inset: 0;
@@ -405,13 +406,36 @@
   }
 }
 
-@media (max-width: 768px) {
+.learning-page.is-compact {
   .vdocipher-player-container {
-    .video-title h3 { font-size: 1.1rem; }
-    --video-max-h: 10000px; // phones: full width, natural 16:9 height
-    .vdocipher-player { border-radius: var(--tc-radius-md); }
-    .video-actions { padding: 14px 0 6px; }
+    // A rotating phone needs the viewport, without a desktop header budget.
+    --video-max-h: 100vh;
+    --video-max-h: 100dvh;
+    background: #0f0d0c;
+    gap: 0;
+    .vdocipher-player, .loading-overlay { border-radius: 0; box-shadow: none; }
+    .video-title { display: none; } // the lesson heading already names the video
+    .in-app-notice {
+      border-radius: 0;
+      background: var(--tc-canvas);
+      .error-link { min-height: 44px; }
+    }
+    .error-content .retry-button, .error-content .error-link { min-height: 44px; }
   }
+}
+
+.video-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-inline: auto;
+  aspect-ratio: 16 / 9;
+  width: min(100%, calc(100dvh * 16 / 9));
+  background: #0f0d0c;
+  color: #fff;
+  text-align: center;
 }
 
 @media (max-width: 480px), (max-height: 480px) {

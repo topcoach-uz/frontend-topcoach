@@ -6,18 +6,20 @@ import MentorPrefetch from 'src/components/MentorPrefetch';
 import UniversityPrefetch from 'src/components/UniversityPrefetch';
 import styles from './main.module.scss';
 import { isApplicantWorkspacePath, isIeltsWorkspacePath } from 'src/lib/applicantWorkspace';
+import { isCoursePlayerPath } from 'src/lib/router/isCoursePlayerPath';
 // Initialize global dayjs configuration
 import 'src/lib/dayjs';
 
 function Main() {
   const { pathname } = useLocation();
+  const isCoursePlayer = isCoursePlayerPath(pathname);
   // NOTE: the signed-in profile (getMe) is fetched ONCE at the app root
   // (RouterProvider) behind a single bootstrap loader, so this layout no
   // longer fetches it — that previously caused a second stacked spinner.
 
   // Prefetch mentor data for instant loading on mentors page
   useGetMentorsQuery(undefined, {
-    // Prefetch in background, don't block UI
+    skip: isCoursePlayer,
     refetchOnMountOrArgChange: false,
     refetchOnFocus: false,
     refetchOnReconnect: false,
@@ -33,9 +35,8 @@ function Main() {
     pathname === '/counselor-console' || pathname.startsWith('/counselor-console/');
   // The course player fills the window under the header; a footer below it
   // only added a page scrollbar.
-  const isCoursePlayer = /^\/(?:programs\/admissions\/)?learning(?:\/|$)/.test(pathname);
   return (
-    <div className={styles.main}>
+    <div className={isCoursePlayer ? `${styles.main} ${styles.coursePlayer}` : styles.main}>
       <Header />
       <MentorPrefetch />
       <UniversityPrefetch />

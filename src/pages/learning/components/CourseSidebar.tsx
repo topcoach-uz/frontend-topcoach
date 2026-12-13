@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
-import { Button } from 'antd';
-import { ArrowLeft, Check, FileText, Lock, Menu, Radio, Type, Video, X } from 'lucide-react';
+import { ArrowLeft, Check, FileText, Lock, Radio, Type, Video, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ProgressBar } from 'src/components/student-hub/ui';
 import { useTranslation } from 'react-i18next';
@@ -105,6 +104,20 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
   backTo,
 }) => {
   const { t } = useTranslation();
+  const listRef = React.useRef<HTMLElement>(null);
+
+  // The mobile drawer mounts on demand. Open long lists at the active lesson.
+  React.useLayoutEffect(() => {
+    if (collapsed) return;
+    const list = listRef.current;
+    const current = list?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!list || !current) return;
+    const row = current.getBoundingClientRect();
+    const viewport = list.getBoundingClientRect();
+    if (row.top < viewport.top || row.bottom > viewport.bottom) {
+      list.scrollTop += row.top - viewport.top - (viewport.height - row.height) / 2;
+    }
+  }, [collapsed, selectedLessonId]);
 
   const { totalLessons, completedLessons } = useMemo(() => {
     let total = 0;
@@ -184,20 +197,6 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
 
   return (
     <>
-      {collapsed ? (
-        <Button
-          type="primary"
-          icon={<Menu size={16} />}
-          onClick={onToggleCollapse}
-          className="mobile-sidebar-toggle"
-          size="large"
-        >
-          Menu
-        </Button>
-      ) : (
-        <div className="mobile-sidebar-overlay" onClick={onToggleCollapse} />
-      )}
-
       {/* Stays mounted when folded so the slot can clip it as it closes;
           `is-hidden` takes it out of view and focus once folded. */}
       <div className={`course-sidebar${collapsed ? ' is-hidden' : ''}`} aria-hidden={collapsed || undefined}>
@@ -236,7 +235,7 @@ const CourseSidebar: React.FC<CourseSidebarProps> = ({
         </header>
 
         {/* Modules — all always-expanded */}
-        <nav className="cs-toc" aria-label={t('Course modules') as string}>
+        <nav ref={listRef} className="cs-toc" aria-label={t('Course modules') as string}>
           {courseStructure?.map((module, moduleIndex) => {
             const mentor = firstNameOf(module);
             const directLessonCount = module.lessons?.filter((l) => !l.submoduleId).length ?? 0;

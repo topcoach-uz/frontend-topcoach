@@ -386,66 +386,47 @@ $active: rgba(139, 0, 0, 0.08);
   }
 }
 
-// ─────────────── Mobile: the panel becomes a drawer ───────────────
-.mobile-sidebar-overlay {
-  display: none;
-}
-.mobile-sidebar-toggle {
-  display: none;
-}
-
-// Matches the antd Sider `md` breakpoint the page collapses on.
-@media (max-width: 768px) {
-  .desktop-only { display: none !important; }
-
+// Ant's modal drawer handles focus, Escape, background scroll and dismissal.
+.lesson-drawer {
   .course-sidebar {
-    position: fixed;
-    top: 8px;
-    bottom: 8px;
-    left: 8px;
-    z-index: 1010;
-    width: min(86vw, 360px);
-    height: auto;
-    // Over page content: a solid-enough glass so the lesson doesn't show through.
-    background: rgba(251, 249, 246, 0.9);
-    box-shadow: var(--tc-shadow-3);
-    transition: transform var(--tc-dur-3) var(--tc-ease);
-
-    &.is-hidden {
-      transform: translateX(calc(-100% - 16px));
-      transition:
-        transform var(--tc-dur-3) var(--tc-ease),
-        visibility 0s linear var(--tc-dur-3);
-    }
+    width: 100%;
+    border-radius: 0;
+    background: var(--tc-canvas);
+    overflow-wrap: anywhere;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
-  .mobile-sidebar-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 1005;
-    display: block;
-    background: rgba(28, 26, 23, 0.32);
-    backdrop-filter: blur(2px);
-    -webkit-backdrop-filter: blur(2px);
+  .cs-header {
+    padding: max(16px, env(safe-area-inset-top)) 16px 14px;
+    gap: 12px;
   }
-
-  // Floating "Menu" pill, styled as the kit's primary button.
-  .ant-btn.mobile-sidebar-toggle {
-    position: fixed;
-    bottom: calc(16px + env(safe-area-inset-bottom));
-    left: 16px;
-    z-index: 70;
-    display: inline-flex !important;
-    height: 44px;
-    padding: 0 20px;
-    border: 0 !important;
-    border-radius: var(--tc-radius-pill);
-    background: var(--tc-brand) !important;
-    box-shadow: var(--tc-shadow-3);
-    font-weight: 600;
-  }
-
+  .cs-header__back,
   .cs-header__close {
     display: inline-grid;
+    width: 44px;
+    height: 44px;
+  }
+  .cs-header__title {
+    font-size: var(--tc-text-h3);
+  }
+  .cs-toc {
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+  .cs-row {
+    min-height: 48px;
+  }
+
+  @media (max-height: 500px) {
+    .cs-header {
+      padding-block: 8px;
+      gap: 4px;
+    }
+    .cs-header__eyebrow {
+      display: none;
+    }
+    .cs-header__title-row {
+      margin-top: 0;
+    }
   }
 }

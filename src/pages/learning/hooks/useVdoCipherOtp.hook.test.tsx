@@ -10,9 +10,7 @@ vi.mock('antd', () => ({ message: { error: vi.fn(), success: vi.fn(), warning: v
 import { message } from 'antd';
 import { ACCESS_TOKEN } from 'src/constants/storage';
 import { useVdoCipherOtp } from './useVdoCipherOtp';
-import { OTP_REFRESH_MS } from './vdoOtpTiming';
-
-type Resp = { status?: number; body?: unknown };
+import { OTP_REFRESH_MS, OTP_REQUEST_TIMEOUT_MS } from './vdoOtpTiming';
 
 const okResponse = (body: unknown, status = 200) =>
   ({
@@ -82,6 +80,95 @@ afterEach(() => {
 });
 
 describe('useVdoCipherOtp', () => {
+  it('starts loading on the very first render of each video without leaking a previous token', async () => {
+    const renders: ReturnType<typeof useVdoCipherOtp>[] = [];
+    const initialProps: { videoId: string | null } = { videoId: 'a' };
+    const { result, rerender } = renderHook(({ videoId }) => {
+      const value = useVdoCipherOtp({ videoId, onUnauthorized: vi.fn() });
+      renders.push(value);
+      return value;
+    }, { initialProps });
+    const pending = { otp: null, playbackInfo: null, loading: true, hasPlayed: false };
+    expect(renders[0]).toMatchObject(pending);
+    await flush();
+    act(() => result.current.markPlayed());
+    expect(result.current).toMatchObject({ otp: 'otp-1', hasPlayed: true });
+    renders.length = 0;
+    rerender({ videoId: 'b' });
+    expect(renders[0]).toMatchObject(pending);
+    await flush();
+    expect(result.current).toMatchObject({ otp: 'otp-2', playbackInfo: 'pb-2', loading: false });
+    renders.length = 0;
+    rerender({ videoId: null });
+    expect(renders[0]).toMatchObject({ ...pending, loading: false });
+  });
+
+  it('aborts a stalled initial request and allows immediate retry before the automatic backoff', async () => {
+    const late = deferred<Response>();
+    fetchMock.mockImplementationOnce(() => late.promise);
+    const { result } = setup();
+    const signal: AbortSignal = fetchMock.mock.calls[0][1].signal;
+    await advance(OTP_REQUEST_TIMEOUT_MS - 1);
+    expect(result.current.loading).toBe(true);
+    await advance(1);
+    expect(signal.aborted).toBe(true);
+    expect(result.current).toMatchObject({ otp: null, playbackInfo: null, loading: false });
+    expect(message.error).not.toHaveBeenCalled();
+    await act(async () => { expect(await result.current.refreshNow()).toBe(true); });
+    late.resolve(okResponse({ otp: 'late', playbackInfo: 'late-pb' }));
+    await advance(30_000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.current).toMatchObject({ otp: 'otp-1', playbackInfo: 'pb-1', loading: false });
+  });
+
+  it('settles a hung recovery without removing the current player and permits another attempt', async () => {
+    const { result } = setup();
+    await flush();
+    act(() => result.current.markPlayed());
+    fetchMock.mockImplementationOnce(() => deferred<Response>().promise);
+    let recovery!: Promise<boolean>;
+    act(() => { recovery = result.current.refreshNow(); });
+    expect(result.current).toMatchObject({ otp: 'otp-1', loading: true });
+    await advance(OTP_REQUEST_TIMEOUT_MS);
+    expect(await recovery).toBe(false);
+    expect(fetchMock.mock.calls[1][1].signal.aborted).toBe(true);
+    expect(result.current).toMatchObject({ otp: 'otp-1', loading: false, hasPlayed: true });
+    await act(async () => { expect(await result.current.refreshNow()).toBe(true); });
+    expect(result.current.otp).toBe('otp-2');
+    await advance(OTP_REFRESH_MS);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    null,
+    { otp: '', playbackInfo: 'pb' },
+    { otp: 'otp', playbackInfo: '   ' },
+    { otp: 10, playbackInfo: 'pb' },
+    { otp: 'otp' },
+  ])('rejects incomplete credentials %j and retries automatically', async (body) => {
+    fetchMock.mockImplementationOnce(async () => okResponse(body));
+    const { result } = setup();
+    await flush();
+    expect(result.current).toMatchObject({ otp: null, playbackInfo: null, loading: false });
+    expect(message.error).not.toHaveBeenCalled();
+    await advance(30_000);
+    expect(result.current).toMatchObject({ otp: 'otp-1', playbackInfo: 'pb-1', loading: false });
+  });
+
+  it('cancels pending work on a lesson switch and unmount without starting a retry', async () => {
+    fetchMock.mockImplementation(() => deferred<Response>().promise);
+    const { rerender, unmount } = setup();
+    rerender({ videoId: 'vid-2' });
+    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+    expect(fetchMock.mock.calls[1][1].signal.aborted).toBe(false);
+    unmount();
+    expect(fetchMock.mock.calls[1][1].signal.aborted).toBe(true);
+    await flush();
+    expect(vi.getTimerCount()).toBe(0);
+    await advance(OTP_REFRESH_MS);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('1. fetches once initially, then refreshes at 240s and 480s while not played', async () => {
     const { result } = setup();
     await flush();
@@ -134,6 +221,21 @@ describe('useVdoCipherOtp', () => {
     setFullscreen(null);
     await advance(30_000);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.current.otp).toBe('otp-2');
+  });
+
+  it('retains credentials when fullscreen starts during a refresh and schedules another try', async () => {
+    const { result } = setup();
+    await flush();
+    const request = deferred<Response>();
+    fetchMock.mockImplementationOnce(() => request.promise);
+    await advance(OTP_REFRESH_MS);
+    setFullscreen(document.body);
+    request.resolve(okResponse({ otp: 'stale', playbackInfo: 'stale-pb' }));
+    await flush();
+    expect(result.current.otp).toBe('otp-1');
+    setFullscreen(null);
+    await advance(30_000);
     expect(result.current.otp).toBe('otp-2');
   });
 

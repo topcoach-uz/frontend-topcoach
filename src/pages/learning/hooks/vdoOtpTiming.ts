@@ -3,6 +3,8 @@
 export const OTP_TTL_SECONDS = 300;
 /** Refresh while the student has not pressed play, comfortably inside the TTL. */
 export const OTP_REFRESH_MS = 240_000;
+/** Bound both the initial load and recovery when a mobile connection stalls. */
+export const OTP_REQUEST_TIMEOUT_MS = 15_000;
 /** Backoff after a failed refresh: 30s, then 60s (repeated). */
 export const OTP_RETRY_DELAYS_MS = [30_000, 60_000];
 

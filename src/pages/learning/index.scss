@@ -676,70 +676,124 @@ $gap: 12px;
   to { opacity: 1; }
 }
 
-// Responsive — Mobile: the sidebar is a drawer (see CourseSidebar.scss), the
-// lesson panel runs edge to edge with a small gutter.
-@media (max-width: 768px) {
-  // Phones: the window scrolls as usual (no nested column scroller).
-  .learning-page.ant-layout {
+// The lesson layout hook also covers tablets and wide, short phones.
+// Keep the same DOM and iframe through rotation, with one page scroller.
+.learning-page.ant-layout.is-compact {
+  height: auto;
+  min-height: calc(100dvh - #{$header-h});
+  overflow: visible;
+  padding: 0 0 max(24px, env(safe-area-inset-bottom));
+
+  .learning-content.ant-layout {
     height: auto;
-    min-height: calc(100dvh - #{$header-h});
-    padding: $gap $gap 88px;
+    margin: 0;
+    padding: 0;
     overflow: visible;
-
-    .learning-content.ant-layout {
-      height: auto;
-      margin-top: 0;
-      padding-top: 0;
-      padding-right: 0;
-      overflow: visible;
-      mask-image: none;
-      -webkit-mask-image: none;
-    }
-
-    // The drawer is position: fixed (CourseSidebar.scss); the slot takes no room.
-    .learning-sidebar-slot {
-      position: fixed;
-      top: 0;
-      left: 0;
-      z-index: 1000;
-      width: 0;
-      height: 0;
-    }
-    .learning-sidebar.ant-layout-sider {
-      overflow: visible;
-    }
-    .learning-panel-toggle {
-      display: none;
-    }
-
-    .lesson-container {
-      border-radius: var(--tc-radius-lg);
-
-      .lesson-header-editorial {
-        display: block;
-        padding: 20px 20px 18px;
-
-        // Phones: the action drops under the title, full width.
-        > .lh-action {
-          margin-top: 14px;
-
-          .tc-btn {
-            width: 100%;
-          }
-        }
-
-        .lh-title {
-          font-size: var(--tc-text-h2);
-          line-height: 1.25;
-        }
-      }
-
-      .lesson-content {
-        padding: 16px 16px 20px;
-      }
-    }
+    mask-image: none;
+    -webkit-mask-image: none;
   }
 
+  .lesson-picker {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 16px;
+    color: var(--tc-muted);
+    font-size: var(--tc-text-body-sm);
+    font-variant-numeric: tabular-nums;
+
+    > span { flex: none; }
+  }
+
+  .mobile-sidebar-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 8px;
+    margin-left: -8px;
+    border: 0;
+    border-radius: var(--tc-radius-md);
+    background: transparent;
+    color: var(--tc-brand);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+
+    &:active { background: var(--tc-blush); }
+    &:focus-visible { outline: 2px solid currentColor; }
+  }
+
+  .lesson-container {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    animation: none;
+    background: transparent;
+    overflow-wrap: anywhere;
+
+    .lesson-header-editorial {
+      display: block;
+      padding: 12px 16px 18px;
+
+      > .lh-action {
+        margin-top: 16px;
+
+        .tc-btn {
+          width: 100%;
+          min-height: 46px;
+          white-space: normal;
+        }
+      }
+      .lh-title {
+        font-size: var(--tc-text-h2);
+        line-height: 1.25;
+        margin-bottom: 12px;
+      }
+      .lh-meta {
+        gap: 6px;
+        .tc-pill { padding: 0 10px; }
+        .lh-meta__mentor { margin-left: 0; }
+      }
+    }
+
+    .lesson-content {
+      padding: 12px 12px 0;
+
+      .lesson-description {
+        padding: 16px;
+        margin-top: 16px;
+      }
+      .lesson-locked { padding: 24px 16px; }
+    }
+
+    // Give the video the first row and the full available width. Lesson
+    // details, completion and questions remain in the normal reading flow.
+    &.has-video {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      padding-inline: 16px;
+
+      .lesson-header-editorial {
+        padding: 20px 0 0;
+        border-bottom: 0;
+      }
+      .lesson-content { display: contents; }
+      .video-content {
+        grid-row: 1;
+        margin-inline: -16px;
+        min-width: 0;
+      }
+      .ts-shell { width: 100%; box-sizing: border-box; }
+    }
+  }
+}
+
+@media (max-width: 768px) {
   .lesson-error,
   .unknown-lesson-type {
     @include ed-advisory-card;
@@ -874,39 +928,6 @@ $gap: 12px;
 .pdf-controls-desktop {
   @media (max-width: 768px) {
     display: none;
-  }
-}
-
-// Lesson description — mobile fine-tune (selectors apply when description
-// is rendered; main shape is defined inside .lesson-container above)
-.lesson-description {
-  @media (max-width: 768px) {
-    padding: 18px;
-
-    h3 {
-      font-size: 1.05rem;
-      margin: 0 0 8px 0;
-    }
-
-    p {
-      font-size: 0.9rem;
-      line-height: 1.55;
-    }
-  }
-}
-
-.content-area {
-  @media (max-width: 768px) {
-    padding: 16px;
-
-    .lesson-container {
-      padding: 0;
-    }
-
-    .video-content,
-    .lesson-content {
-      margin: 0;
-    }
   }
 }
 

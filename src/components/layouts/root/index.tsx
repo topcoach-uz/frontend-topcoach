@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { changeTheme, THEME_COLOR } from 'src/app/slices/layoutSlice';
 import { useAppDispatch, useTypedSelector } from 'src/app/store';
+import { isCoursePlayerPath } from 'src/lib/router/isCoursePlayerPath';
 import { scrollToTop } from 'src/utils';
 import CustomChatAgent from 'src/components/CustomChatAgent';
 import ElevenLabsLoginPrompt from 'src/components/ElevenLabsLoginPrompt';
@@ -13,10 +14,11 @@ export default function RootLayout() {
   const isAuthenticated = useTypedSelector((state) => state.auth.isAuthenticated);
 
   useEffect(() => {
-    scrollToTop();
+    // The course player positions its own scroller after a lesson change.
+    if (!isCoursePlayerPath(pathname)) scrollToTop();
     const theme = localStorage.getItem(THEME_COLOR) ?? 'light';
     dispatch(changeTheme(theme));
-  }, [pathname]);
+  }, [pathname, dispatch]);
 
   // Hide the AI chat FAB on admin pages, in the mentor console (the student
   // AI assistant isn't for mentors) and inside the SAT runner so it doesn't
@@ -31,7 +33,7 @@ export default function RootLayout() {
     pathname.startsWith('/counselor-console/') ||
     pathname.startsWith('/student-hub/sat-prep/runner') ||
     (pathname.startsWith('/student-hub/ielts-prep') && !isIeltsWorkspacePath(pathname)) ||
-    /^\/(?:programs\/admissions\/)?learning(?:\/|$)/.test(pathname) ||
+    isCoursePlayerPath(pathname) ||
     isApplicantWorkspacePath(pathname);
 
   return (
