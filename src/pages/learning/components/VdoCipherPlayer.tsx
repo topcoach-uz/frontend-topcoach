@@ -6,6 +6,8 @@ import './VdoCipherPlayer.scss';
 
 interface VdoCipherPlayerProps {
   videoId: string;
+  /** Public page URL for this lesson, without any playback credentials. */
+  lessonUrl: string;
   otp: string;
   playbackInfo: string;
   title: string;
@@ -114,6 +116,7 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
   onPlay,
   onRequestNewOtp,
   videoId,
+  lessonUrl,
 }) => {
   const playerRef = useRef<HTMLDivElement>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -136,8 +139,7 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
   );
   const appLabel = inApp.app ?? 'this app';
   const openInBrowser = () => {
-    const href = window.location.href;
-    const url = buildOpenInBrowserUrl(href, inApp.platform);
+    const url = buildOpenInBrowserUrl(lessonUrl, inApp.platform);
     if (inApp.platform === 'android') {
       window.location.href = url;
     } else {
@@ -146,10 +148,10 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
   };
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(lessonUrl);
       message.success('Link copied');
     } catch {
-      message.info(window.location.href);
+      message.info(lessonUrl);
     }
   };
   const openLabel = inApp.platform === 'android' ? 'Open in Chrome' : 'Open in browser';

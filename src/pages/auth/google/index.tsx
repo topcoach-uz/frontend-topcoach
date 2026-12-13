@@ -13,6 +13,7 @@ import { loginCheck } from 'src/app/slices/authSlice';
 import { message } from 'antd';
 import { isOnboardingComplete, OnboardingStatus } from 'src/lib/onboarding';
 import { trackLogin } from 'src/lib/meta-pixel';
+import { signInForLesson, takeGoogleLesson } from 'src/lib/router/lessonSignIn';
 // import { PhoneNumberModal } from 'src/components/form/item/PhoneFormItem';
 
 // Module-level guard: short codes already exchanged during this page load.
@@ -26,6 +27,7 @@ export default function GoogleAuthenticationPage() {
   const { searchParams } = useParamsHook();
   const shortCode = searchParams.get('c') || '';
   const exchangeToken = searchParams.get('exchangeToken') || '';
+  const isGoogleSignIn = !!(shortCode || exchangeToken) && searchParams.get('method') !== 'email';
   const [exchangeSuccess, setExchangeSuccess] = useState(false);
   const exchangedRef = useRef(false);
   const dispatch = useAppDispatch();
@@ -88,6 +90,7 @@ export default function GoogleAuthenticationPage() {
     // the landing page renders instantly, with no second loader.
     if (!profileReady || !bootstrapReady) return;
 
+    const lesson = takeGoogleLesson();
     if (orgs?.some(m => m.status === 'active' && m.organization.status === 'active' && (m.role === 'owner' || m.role === 'counselor')) && data?.managementRole !== 'SuperAdmin') {
       const target = localStorage.getItem('redirectAfterLogin');
       localStorage.removeItem('redirectAfterLogin');
@@ -99,7 +102,7 @@ export default function GoogleAuthenticationPage() {
       return;
     }
 
-    const redirectUrl = localStorage.getItem('redirectAfterLogin');
+    const redirectUrl = (isGoogleSignIn && lesson) || localStorage.getItem('redirectAfterLogin');
     localStorage.removeItem('redirectAfterLogin');
     // Never bounce back to an auth page — fall back to home ('/').
     // SPA navigation (not window.location.href): getMe is already fresh in
@@ -112,7 +115,7 @@ export default function GoogleAuthenticationPage() {
     } else {
       navigate(target, { replace: true });
     }
-  }, [profileReady, onboardingComplete, bootstrapReady, orgs, data, navigate]);
+  }, [profileReady, onboardingComplete, bootstrapReady, orgs, data, navigate, isGoogleSignIn]);
 
   useEffect(() => {
     const code = shortCode || exchangeToken;
@@ -172,9 +175,10 @@ export default function GoogleAuthenticationPage() {
         // Genuine failure (expired / already-used code) — don't hang on the
         // loader; send the user back to retry sign-in.
         message.error(err?.response?.data?.message ?? 'Sign-in link expired. Please try again.', 8);
-        navigate('/auth/signin', { replace: true });
+        const lesson = takeGoogleLesson();
+        navigate(lesson && isGoogleSignIn ? signInForLesson(lesson) : '/auth/signin', { replace: true });
       });
-  }, [shortCode, exchangeToken, navigate]);
+  }, [shortCode, exchangeToken, navigate, isGoogleSignIn]);
 
   // This page's only job now is the OAuth code exchange + bootstrap
   // warm-up; the role choice (formerly rendered here) moved to the

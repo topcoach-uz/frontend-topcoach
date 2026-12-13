@@ -12,8 +12,8 @@
   height: auto;
   min-height: auto;
   box-shadow: none;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   font-family: $serif;
   color: $ink;
   gap: 14px;
@@ -131,14 +131,14 @@
     }
   }
 
-  // Sits exactly over the (possibly centred) player, not the whole column.
+  // Confine the spinner to the player's grid row, below any browser notice.
   .loading-overlay {
     position: absolute;
-    top: 0;
-    left: 50%;
+    grid-row: 1 / 2;
+    inset: 0;
+    margin-inline: auto;
     width: min(100%, calc(var(--video-max-h) * 16 / 9));
-    aspect-ratio: 16 / 9;
-    transform: translateX(-50%);
+    height: auto;
     background: rgba(0, 0, 0, 0.8);
     display: flex;
     flex-direction: column;
@@ -165,11 +165,20 @@
     }
   }
 
+  .in-app-notice ~ .loading-overlay {
+    grid-row: 2 / 3;
+  }
+
+  // The error card needs room for wrapped text and actions, even on
+  // landscape phones where the video height budget is only a few pixels.
+  .vdocipher-player--error {
+    width: 100%;
+    aspect-ratio: auto;
+  }
+
   .error-overlay {
-    // Fills the 16:9 player box (.vdocipher-player--error) and is fully
-    // opaque so the page never shows through on mobile.
-    position: absolute;
-    inset: 0;
+    position: relative;
+    min-height: 202px;
     background: #0f0d0c;
     display: flex;
     align-items: center;
@@ -182,6 +191,7 @@
       color: #fff;
       padding: 32px;
       max-width: 420px;
+      overflow-wrap: anywhere;
 
       .error-icon {
         font-size: 36px;
@@ -399,25 +409,12 @@
   .vdocipher-player-container {
     .video-title h3 { font-size: 1.1rem; }
     --video-max-h: 10000px; // phones: full width, natural 16:9 height
-    .vdocipher-player { min-height: unset; aspect-ratio: 16 / 9; border-radius: var(--tc-radius-md); }
+    .vdocipher-player { border-radius: var(--tc-radius-md); }
     .video-actions { padding: 14px 0 6px; }
-
-    // Error content is taller than a 16:9 phone-width box: let the box grow
-    // so buttons are never clipped.
-    .vdocipher-player--error {
-      aspect-ratio: auto;
-      overflow: visible;
-
-      .error-overlay {
-        position: relative;
-        inset: auto;
-        min-height: 202px;
-      }
-    }
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 480px), (max-height: 480px) {
   .vdocipher-player-container .error-overlay .error-content {
     padding: 18px 16px;
 

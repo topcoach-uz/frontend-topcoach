@@ -123,7 +123,7 @@ export const rtkQueryErrorLogger: Middleware =
                 last401ToastTime = now;
                 message.warning('Your session has expired. Please log in again.');
               }
-              store.dispatch(logout());
+              store.dispatch(logout('expired'));
             }
           }
         }
