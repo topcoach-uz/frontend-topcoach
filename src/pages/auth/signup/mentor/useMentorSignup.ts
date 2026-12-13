@@ -1,4 +1,4 @@
-import { message, Steps } from 'antd';
+import { message } from 'antd';
 import { useForm, useWatch } from 'antd/es/form/Form';
 import { UploadFile } from 'antd/lib';
 import dayjs from 'dayjs';
@@ -108,12 +108,6 @@ export default function useMentorSignup() {
       .catch((err) => {
         console.log(err);
       });
-  };
-
-  const { Step } = Steps;
-
-  const onChange = (value: number) => {
-    handleMakeParams('step', value.toString());
   };
 
   // Registration
@@ -311,8 +305,6 @@ export default function useMentorSignup() {
     onNext,
     onPrev,
     onComplete,
-    Step,
-    onChange,
     form,
     current,
     loading,

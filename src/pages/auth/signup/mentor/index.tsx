@@ -1,9 +1,8 @@
-import { Steps } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { FormInstance } from 'antd/lib';
 import { Link } from 'react-router-dom';
 import AlreadyHaveAccount from 'src/components/AlreadyHaveAccount';
 import { Logo } from 'src/components/logos';
-import useColors from 'src/hooks/useColors';
 import AcademicInfo from '../_components/academicInfo';
 import Background from '../_components/background';
 import { FormButtonsProps } from '../_components/buttons';
@@ -20,35 +19,35 @@ export interface MentorRegistrationFormProps {
   checkEmail?: string;
 }
 
+const STEP_COUNT = 6;
+
 export default function MentorRegistration() {
+  const { t } = useTranslation();
   const {
-    Step,
     current,
     form,
-    onChange,
     onComplete,
     onNext,
     onPrev,
     loading,
     formError,
   } = useMentorSignup();
+  const formButtonsProps = { current, lastStep: STEP_COUNT - 1, onNext, onPrev, onComplete };
 
   return (
-    <div>
-      <Steps
-        progressDot={CustomProgressDot}
-        onChange={onChange}
-        current={current}
-        direction="horizontal"
-        responsive={false}
+    <div className={styles.registration}>
+      <div
+        className={styles.progress}
+        role="progressbar"
+        aria-label={t('btn.signUp')}
+        aria-valuemin={0}
+        aria-valuemax={STEP_COUNT}
+        aria-valuenow={current + 1}
       >
-        <Step className={styles.individual_step} />
-        <Step className={styles.individual_step} />
-        <Step className={styles.individual_step} />
-        <Step className={styles.individual_step} />
-        <Step className={styles.individual_step} />
-        <Step className={styles.individual_step} />
-      </Steps>
+        {Array.from({ length: STEP_COUNT }, (_, index) => (
+          <span key={index} className={index <= current ? styles.active : undefined} />
+        ))}
+      </div>
 
       <Link to="/">
         <Logo className={styles.logo} />
@@ -56,40 +55,33 @@ export default function MentorRegistration() {
       {current === 0 ? (
         <PersonalInfo
           form={form}
-          formButtonsProps={{ current, lastStep: 5, onNext, onPrev, onComplete }}
+          formButtonsProps={formButtonsProps}
         />
       ) : current === 1 ? (
         <DetailedInfo
           form={form}
-          formButtonsProps={{ current, lastStep: 5, onNext, onPrev, onComplete }}
+          formButtonsProps={formButtonsProps}
           formError={formError}
         />
       ) : current === 2 ? (
         <AcademicInfo
           form={form}
-          formButtonsProps={{ current, lastStep: 5, onNext, onPrev, onComplete }}
+          formButtonsProps={formButtonsProps}
         />
       ) : current === 3 ? (
         <AboutMeAndMotivation
           form={form}
-          formButtonsProps={{ current, lastStep: 5, onNext, onPrev, onComplete }}
+          formButtonsProps={formButtonsProps}
         />
       ) : current === 4 ? (
         <Support
           form={form}
-          formButtonsProps={{ current, lastStep: 5, onNext, onPrev, onComplete }}
+          formButtonsProps={formButtonsProps}
         />
-      ) : current === 5 ? (
+      ) : current === STEP_COUNT - 1 ? (
         <Background
           form={form}
-          formButtonsProps={{
-            current,
-            lastStep: 5,
-            onNext,
-            onPrev,
-            onComplete,
-            loading,
-          }}
+          formButtonsProps={{ ...formButtonsProps, loading }}
         />
       ) : (
         ''
@@ -98,23 +90,3 @@ export default function MentorRegistration() {
     </div>
   );
 }
-
-const CustomProgressDot = (dot: any, { status }: any) => {
-  const colors = useColors();
-  return (
-    <div
-      style={{
-        width: '62px',
-        height: '4px',
-        backgroundColor:
-          status === 'process' || status === 'finish'
-            ? colors.colorPrimary
-            : colors.colorBorder,
-        borderRadius: '2px',
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-      }}
-    ></div>
-  );
-};

@@ -6,9 +6,8 @@ import {
   useValidateAndPayMutation,
 } from 'src/app/services/sessions';
 import { BuySubscriptionPlanDto } from 'src/app/api/Api';
-import { CustomButton, CustomText } from 'src/components/common';
+import { CustomButton } from 'src/components/common';
 import { InputFormItem } from 'src/components/form';
-import { themeFontSize } from 'src/constants/theme';
 import useParamsHook from 'src/hooks/params';
 import styles from './payment-sms.module.scss';
 
@@ -138,24 +137,11 @@ export default function PaymentSmsPage() {
   return (
     <main>
       <div className={'container ' + styles.container}>
-        <CustomText
-          fontSize={themeFontSize.fontSizeTitle2}
-          fontWeight="bold"
-          mt={30}
-        >
-          Confirm Your Payment
-        </CustomText>
-        <CustomText
-          fontSize={themeFontSize.fontSizeTitle5}
-          mt={20}
-          centered
-          mb={60}
-          width={700}
-          lineHeight={1.3}
-        >
+        <h1>Confirm Your Payment</h1>
+        <p>
           We have sent an SMS with a verification code to your registered mobile
           number. Please enter the code below to confirm your payment.
-        </CustomText>
+        </p>
         <Form
           form={form}
           className={styles.form}
@@ -171,6 +157,7 @@ export default function PaymentSmsPage() {
             onChange={(value) => setOtpValue(value)}
           />
           <CustomButton
+            height={46}
             htmlType="submit"
             type="primary"
             loading={isLoading || isSubscriptionLoading}

@@ -223,7 +223,7 @@ export const LessonEditorModal: React.FC<LessonEditorModalProps> = ({
         <Form.Item name="description" label="Description (optional)">
           <Input.TextArea rows={2} placeholder="Short description students see in the player." />
         </Form.Item>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <div className="ra-editor-pair">
           <Form.Item
             name="durationMinutes"
             label="Duration (minutes)"
@@ -241,14 +241,7 @@ export const LessonEditorModal: React.FC<LessonEditorModalProps> = ({
         </div>
 
         <div style={{ marginTop: 4 }}>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 8,
-            }}
-          >
+          <div className="ra-editor-heading">
             <strong style={{ fontSize: 13, color: '#1f2937' }}>
               Materials ({attachments.length})
             </strong>
@@ -285,15 +278,7 @@ export const LessonEditorModal: React.FC<LessonEditorModalProps> = ({
             </div>
           )}
           {attachments.map((a, idx) => (
-            <div
-              key={a.id}
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '120px 1fr 1fr 36px',
-                gap: 8,
-                marginBottom: 8,
-              }}
-            >
+            <div key={a.id} className="ra-editor-material">
               <Select
                 value={a.kind}
                 onChange={(v) =>
@@ -325,6 +310,7 @@ export const LessonEditorModal: React.FC<LessonEditorModalProps> = ({
                 }
               />
               <Button
+                aria-label="Remove material"
                 icon={<Trash2 size={14} />}
                 onClick={() =>
                   setAttachments((prev) => prev.filter((_, i) => i !== idx))
@@ -435,14 +421,7 @@ export const QuestionEditorModal: React.FC<QuestionEditorModalProps> = ({
         </Form.Item>
 
         <div style={{ marginBottom: 16 }}>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 8,
-            }}
-          >
+          <div className="ra-editor-heading">
             <strong style={{ fontSize: 13, color: '#1f2937' }}>
               Answer options ({options.length})
             </strong>
@@ -460,15 +439,7 @@ export const QuestionEditorModal: React.FC<QuestionEditorModalProps> = ({
             style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}
           >
             {options.map((opt, i) => (
-              <div
-                key={i}
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'auto 1fr 36px',
-                  gap: 8,
-                  alignItems: 'center',
-                }}
-              >
+              <div key={i} className="ra-editor-option">
                 <Radio value={i}>Correct</Radio>
                 <Input
                   placeholder={`Option ${i + 1}`}
@@ -480,6 +451,7 @@ export const QuestionEditorModal: React.FC<QuestionEditorModalProps> = ({
                   }
                 />
                 <Button
+                  aria-label="Remove answer option"
                   icon={<Trash2 size={14} />}
                   onClick={() => {
                     setOptions((prev) => prev.filter((_, idx) => idx !== i));
@@ -569,6 +541,7 @@ export const AssignmentEditorDrawer: React.FC<AssignmentEditorDrawerProps> = ({
 
   return (
     <Drawer
+      rootClassName="course-editor"
       open={open}
       onClose={onClose}
       title={`Week ${weekNumber} assignment`}
@@ -613,7 +586,7 @@ export const AssignmentEditorDrawer: React.FC<AssignmentEditorDrawerProps> = ({
           <Select mode="multiple" options={FILE_TYPE_OPTIONS} />
         </Form.Item>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <div className="ra-editor-pair">
           <Form.Item name="maxFileSizeMb" label="Max file size (MB)" rules={[{ required: true }]}>
             <InputNumber min={1} max={500} style={{ width: '100%' }} />
           </Form.Item>

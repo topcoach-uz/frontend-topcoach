@@ -23,10 +23,14 @@ export default function RootLayout() {
   // Hide the AI chat FAB on admin pages, in the mentor console (the student
   // AI assistant isn't for mentors) and inside the SAT runner so it doesn't
   // overlap the test surface, and in the course player, where it covered the
-  // quiz and PDF controls.
+  // quiz and PDF controls. The floating login prompt covers the sign-in
+  // link and step buttons on the mentor registration form.
   const hideChatFab =
     pathname.startsWith('/onboarding') ||
+    pathname === '/auth/signup/mentor' ||
     pathname.startsWith('/admin') ||
+    pathname === '/course-admin' ||
+    pathname.startsWith('/course-admin/') ||
     pathname === '/mentor' ||
     pathname.startsWith('/mentor/') ||
     pathname === '/counselor-console' ||

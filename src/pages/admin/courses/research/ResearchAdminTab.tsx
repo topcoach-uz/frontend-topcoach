@@ -360,7 +360,7 @@ const WeekBody: React.FC<WeekBodyProps> = ({
         {week.videoLessons.length === 0 && <div className="ra-empty">No lessons yet.</div>}
         {week.videoLessons.map((lesson) => (
           <div key={lesson.id} className="ra-row" style={{ display: 'block' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '32px 1fr auto', gap: 12, alignItems: 'center' }}>
+            <div className="ra-lesson-line">
               <div className="icon">
                 <Video size={14} />
               </div>
@@ -386,12 +386,13 @@ const WeekBody: React.FC<WeekBodyProps> = ({
                   Edit
                 </Button>
                 <Popconfirm
+                  overlayClassName="course-confirm"
                   title="Remove this lesson?"
                   okText="Remove"
                   okButtonProps={{ danger: true }}
                   onConfirm={() => onDeleteLesson(lesson.id)}
                 >
-                  <Button size="small" danger icon={<Trash2 size={13} />} />
+                  <Button size="small" danger aria-label="Delete lesson" icon={<Trash2 size={13} />} />
                 </Popconfirm>
               </div>
             </div>
@@ -451,12 +452,13 @@ const WeekBody: React.FC<WeekBodyProps> = ({
                 Edit
               </Button>
               <Popconfirm
+                  overlayClassName="course-confirm"
                 title="Remove this question?"
                 okText="Remove"
                 okButtonProps={{ danger: true }}
                 onConfirm={() => onDeleteQuestion(q.id)}
               >
-                <Button size="small" danger icon={<Trash2 size={13} />} />
+                <Button size="small" danger aria-label="Delete question" icon={<Trash2 size={13} />} />
               </Popconfirm>
             </div>
           </div>

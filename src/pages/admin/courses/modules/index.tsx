@@ -14,6 +14,8 @@ import {
   Row, 
   Col, 
   Statistic,
+  ConfigProvider,
+  Checkbox,
   Progress,
   Switch,
   Tabs,
@@ -758,7 +760,7 @@ const CourseManagementAdmin: React.FC = () => {
         }, 0);
         const totalLessons = moduleLessonsCount + submoduleLessonsCount;
         return (
-          <Tag color="green">{totalLessons} lessons</Tag>
+          <Tag color="green">{totalLessons} {totalLessons === 1 ? 'lesson' : 'lessons'}</Tag>
         );
       },
     },
@@ -776,7 +778,7 @@ const CourseManagementAdmin: React.FC = () => {
       title: 'Actions',
       key: 'actions',
       render: (_: any, record: Module) => (
-        <Space>
+        <Space className="course-actions">
           <Button
             type="primary"
             size="small"
@@ -812,6 +814,7 @@ const CourseManagementAdmin: React.FC = () => {
             Edit
           </Button>
           <Popconfirm
+            overlayClassName="course-confirm"
             title="Are you sure you want to delete this module?"
             onConfirm={() => handleDeleteModule(record.id)}
           >
@@ -922,7 +925,7 @@ const CourseManagementAdmin: React.FC = () => {
       title: 'Actions',
       key: 'actions',
       render: (_: any, record: Lesson) => (
-        <Space>
+        <Space className={record.lessonType === 'live_session' ? 'course-actions has-attendance' : 'course-actions'}>
           {record.lessonType === 'live_session' && <Button size="small" onClick={() => setAttendanceLesson(record)}>Classes & attendance</Button>}
           <Button
             type="primary"
@@ -959,6 +962,7 @@ const CourseManagementAdmin: React.FC = () => {
             Edit
           </Button>
           <Popconfirm
+            overlayClassName="course-confirm"
             title="Are you sure you want to delete this lesson?"
             onConfirm={() => handleDeleteLesson(record.id)}
           >
@@ -982,10 +986,10 @@ const CourseManagementAdmin: React.FC = () => {
   return (
     <div className="course-modules-admin">
       <div className="admin-header">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+        <div className="course-toolbar">
           <div>
-        <h1>Course Content Management</h1>
-        <p>Manage modules, lessons, and resources for your courses</p>
+            <h1>Course Content Management</h1>
+            <p>Manage modules, lessons, and resources for your courses</p>
           </div>
           <Segmented
             options={[
@@ -1093,7 +1097,7 @@ const CourseManagementAdmin: React.FC = () => {
                 dataSource={modules}
                 loading={loading}
                 rowKey="id"
-                pagination={{ pageSize: 10 }}
+                pagination={{ pageSize: 10, responsive: true }}
               />
                   </>
                 ),
@@ -1135,7 +1139,7 @@ const CourseManagementAdmin: React.FC = () => {
                       })}
                 loading={loading}
                 rowKey="id"
-                pagination={{ pageSize: 10 }}
+                pagination={{ pageSize: 10, responsive: true }}
               />
                   </>
                 ),
@@ -1198,7 +1202,7 @@ const CourseManagementAdmin: React.FC = () => {
             </Col>
           </Row>
 
-          <Row gutter={16}>
+          <Row gutter={16} className="course-numbers">
             <Col span={12}>
               <Form.Item
                 name="orderIndex"
@@ -1231,10 +1235,7 @@ const CourseManagementAdmin: React.FC = () => {
           </Form.Item>
 
           <Form.Item name="isActive" valuePropName="checked">
-            <div style={{ display: 'flex', alignItems: 'center' }}>
-              <input type="checkbox" style={{ marginRight: 8 }} />
-              <span>Active</span>
-            </div>
+            <Checkbox>Active</Checkbox>
           </Form.Item>
 
           <Form.Item>
@@ -1321,7 +1322,7 @@ const CourseManagementAdmin: React.FC = () => {
                 ]}
               >
                 <Select 
-                  placeholder="Select module (optional if submodule selected)"
+                  placeholder="Select module"
                   allowClear
                 >
                   {modules.map(module => (
@@ -1336,10 +1337,11 @@ const CourseManagementAdmin: React.FC = () => {
               <Form.Item
                 name="submoduleId"
                 label="Submodule"
+                extra="Choose either a module or a submodule."
                 dependencies={['moduleId']}
               >
                 <Select 
-                  placeholder="Select submodule (optional if module selected)"
+                  placeholder="Select submodule"
                   allowClear
                 >
                   {modules.flatMap(module => 
@@ -1368,7 +1370,7 @@ const CourseManagementAdmin: React.FC = () => {
             </Col>
           </Row>
 
-          <Row gutter={16}>
+          <Row gutter={16} className="course-numbers">
             <Col span={12}>
               <Form.Item
                 name="orderIndex"
@@ -1514,18 +1516,12 @@ const CourseManagementAdmin: React.FC = () => {
           <Row gutter={16}>
             <Col span={12}>
               <Form.Item name="isPremium" valuePropName="checked">
-                <div style={{ display: 'flex', alignItems: 'center' }}>
-                  <input type="checkbox" style={{ marginRight: 8 }} />
-                  <span>Premium Content</span>
-                </div>
+                <Checkbox>Premium Content</Checkbox>
               </Form.Item>
             </Col>
             <Col span={12}>
               <Form.Item name="isActive" valuePropName="checked">
-                <div style={{ display: 'flex', alignItems: 'center' }}>
-                  <input type="checkbox" style={{ marginRight: 8 }} />
-                  <span>Active</span>
-                </div>
+                <Checkbox>Active</Checkbox>
               </Form.Item>
             </Col>
           </Row>
@@ -1627,7 +1623,7 @@ const CourseManagementAdmin: React.FC = () => {
             </Col>
           </Row>
 
-          <Row gutter={16}>
+          <Row gutter={16} className="course-numbers">
             <Col span={12}>
               <Form.Item
                 name="orderIndex"
@@ -1647,18 +1643,12 @@ const CourseManagementAdmin: React.FC = () => {
           <Row gutter={16}>
             <Col span={12}>
               <Form.Item name="isDownloadable" valuePropName="checked">
-                <div style={{ display: 'flex', alignItems: 'center' }}>
-                  <input type="checkbox" style={{ marginRight: 8 }} />
-                  <span>Downloadable</span>
-                </div>
+                <Checkbox>Downloadable</Checkbox>
               </Form.Item>
             </Col>
             <Col span={12}>
               <Form.Item name="isPremium" valuePropName="checked">
-                <div style={{ display: 'flex', alignItems: 'center' }}>
-                  <input type="checkbox" style={{ marginRight: 8 }} />
-                  <span>Premium Resource</span>
-                </div>
+                <Checkbox>Premium Resource</Checkbox>
               </Form.Item>
             </Col>
           </Row>
@@ -1881,6 +1871,7 @@ const CourseManagementAdmin: React.FC = () => {
                         return (
                           <div
                             key={field.key}
+                            className="course-task-option"
                             style={{
                               display: 'flex',
                               alignItems: 'center',
@@ -2075,4 +2066,12 @@ const CourseManagementAdmin: React.FC = () => {
   );
 };
 
-export default CourseManagementAdmin; 
+// Ant Design renders these outside the page. Keep the editor layout scoped
+// to this route, including the attendance dialog shared with the mentor console.
+export default function CourseEditor() {
+  return (
+    <ConfigProvider modal={{ className: 'course-editor' }}>
+      <CourseManagementAdmin />
+    </ConfigProvider>
+  );
+}

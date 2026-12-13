@@ -20,6 +20,13 @@
     }
   }
 
+  .course-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+
   .stats-row {
     margin-bottom: 24px;
     
@@ -211,45 +218,6 @@
     }
   }
 
-  // Responsive design
-  @media (max-width: 768px) {
-    padding: 16px;
-    
-    .admin-header {
-      h1 {
-        font-size: 24px;
-      }
-      
-      p {
-        font-size: 14px;
-      }
-    }
-    
-    .stats-row {
-      .ant-col {
-        margin-bottom: 16px;
-      }
-    }
-    
-    .ant-table {
-      font-size: 12px;
-      
-      .ant-table-thead > tr > th,
-      .ant-table-tbody > tr > td {
-        padding: 8px 12px;
-      }
-    }
-    
-    .ant-modal {
-      width: 95% !important;
-      margin: 16px;
-      
-      .ant-modal-body {
-        padding: 16px;
-      }
-    }
-  }
-
   // Loading states
   .ant-spin {
     .ant-spin-dot {
@@ -275,4 +243,192 @@
       }
     }
   }
-} 
+}
+
+@media (max-width: 991.98px) {
+  .course-modules-admin {
+    padding: 16px 12px;
+    overflow-wrap: anywhere;
+
+    .admin-header {
+      margin-bottom: 16px;
+      h1 { font-size: 22px; line-height: 1.25; }
+      p { font-size: 14px; }
+    }
+
+    .course-toolbar {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 14px;
+
+      .ant-segmented { font-size: 14px; }
+      .ant-segmented-item { flex: 1 1 auto; }
+      .ant-segmented-item-label {
+        padding-inline: 6px;
+        display: grid;
+        place-items: center;
+        min-height: 44px;
+        line-height: 1.25;
+        white-space: normal;
+      }
+    }
+
+    .stats-row {
+      row-gap: 12px;
+      margin-bottom: 16px;
+
+      .ant-col { flex: 0 0 50%; max-width: 50%; }
+      .ant-card { height: 100%; }
+      .ant-card-body { padding: 12px; }
+      .ant-statistic-title { font-size: 13px; color: #525252; }
+      .ant-statistic-content { font-size: 22px; }
+    }
+
+    .file-helper .ant-card-body,
+    .main-content > .ant-card-body { padding: 12px; }
+    .file-helper code { white-space: normal; }
+
+    .content-header {
+      .ant-tabs-nav-list { width: 100%; }
+      .ant-tabs-tab { flex: 1; justify-content: center; margin: 0; }
+      .tab-header > .ant-space,
+      .tab-header .ant-space-item,
+      .tab-header .ant-btn { width: 100%; }
+    }
+
+    .ant-btn, .ant-tabs-tab { min-height: 44px; }
+    .ant-btn-icon-only { min-width: 44px; }
+  }
+
+}
+
+@media (max-width: 1199.98px) {
+  // All values remain visible. Put the title above the metadata and the
+  // actions below it, using the existing rows and handlers on both tabs.
+  .course-modules-admin .main-content,
+  .course-editor {
+    .ant-table {
+      overflow: visible;
+      font-size: 14px;
+
+      table, tbody { display: block; }
+      thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+
+      .ant-table-tbody > .ant-table-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 10px;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+
+        + .ant-table-row { margin-top: 12px; }
+        > td {
+          display: block;
+          max-width: 100%;
+          padding: 0;
+          border: 0;
+          overflow-wrap: anywhere;
+          &:first-child, &:last-child { flex-basis: 100%; }
+        }
+        .ant-tag { margin-inline-end: 0; }
+        .module-title, .lesson-title { font-size: 16px; }
+        .ant-avatar { flex-shrink: 0; }
+      }
+    }
+
+    .course-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin-top: 4px;
+      &.has-attendance > :first-child { grid-column: 1 / -1; }
+
+      .ant-btn {
+        width: 100%;
+        height: auto;
+        padding: 6px 4px;
+        gap: 4px;
+        font-size: 14px;
+        white-space: normal;
+        line-height: 1.25;
+      }
+    }
+  }
+
+}
+
+@media (max-width: 991.98px) {
+  // Course forms live in Ant Design portals, outside .course-modules-admin.
+  .course-editor.ant-modal {
+    top: 0;
+    max-width: calc(100% - 16px);
+    margin: 8px auto;
+    padding-bottom: 0;
+
+    .ant-modal-content {
+      // styles/help.scss sets the desktop padding with !important.
+      padding: 16px !important;
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 16px);
+      max-height: calc(100dvh - 16px);
+    }
+    .ant-modal-header { padding-right: 36px; }
+    .ant-modal-close { top: 6px; right: 6px; width: 44px; height: 44px; }
+    .ant-modal-body {
+      min-height: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+      margin-inline: -8px;
+      padding: 4px 8px;
+    }
+    .ant-modal-footer { display: flex; justify-content: flex-end; flex-wrap: wrap; row-gap: 8px; }
+  }
+
+  .course-confirm.ant-popover { max-width: calc(100vw - 24px); }
+  .course-confirm .ant-btn,
+  .course-editor .ant-btn { min-height: 44px; }
+
+  .course-editor {
+    overflow-wrap: anywhere;
+
+    .ant-btn-icon-only { min-width: 44px; }
+    .ant-form-item-label { white-space: normal; }
+    .ant-input, .ant-select-single, .ant-picker,
+    .ant-input-number, .ant-input-number-input { min-height: 44px; font-size: 16px; }
+    .ant-input-number .ant-input-number-input { height: 44px; padding-inline: 10px !important; }
+    .ant-checkbox-wrapper, .ant-radio-wrapper { align-items: center; min-height: 44px; }
+    .ant-space { flex-wrap: wrap; }
+
+    // Only order and duration/size share a row. Long selectors and URLs
+    // have the full dialog width even at 320px.
+    .ant-form .ant-row:not(.ant-form-item-row) > .ant-col {
+      flex: 0 0 100%;
+      max-width: 100%;
+    }
+    .ant-form .ant-row.course-numbers > .ant-col:first-child {
+      flex-basis: 38%;
+      max-width: 38%;
+    }
+    .ant-form .ant-row.course-numbers > .ant-col:last-child {
+      flex-basis: 62%;
+      max-width: 62%;
+    }
+    .ant-form-inline {
+      flex-direction: column;
+      .ant-form-item { margin: 0; }
+      .ant-picker, .ant-input-number, .ant-input { width: 100% !important; }
+    }
+    .course-task-option {
+      flex-wrap: wrap;
+      .ant-form-item { min-width: calc(100% - 44px); }
+    }
+  }
+}
