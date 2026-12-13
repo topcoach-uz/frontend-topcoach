@@ -8,18 +8,17 @@ import type { CourseModuleDto, CourseLessonDto } from 'src/app/services/courses'
 import CourseSidebar from './components/CourseSidebar';
 import VideoPlayer from './components/VideoPlayer';
 import VdoCipherPlayer from './components/VdoCipherPlayer';
+import { useVdoCipherOtp } from './hooks/useVdoCipherOtp';
 import PDFViewer from './components/PDFViewer';
 import TaskSubmission from './components/TaskSubmission';
 import LiveClassSchedule from './components/LiveClassSchedule';
 import SatHtml from 'src/components/sat-prep/SatHtml';
 import 'src/pages/student-hub/sat-prep/sat-text-lesson.scss';
-import { ACCESS_TOKEN } from 'src/constants/storage';
 import './index.scss';
 import CoursePreview from './CoursePreview';
 import { useDispatch } from 'react-redux';
 import { coursesApi } from 'src/app/services/courses';
 import { useTypedSelector } from 'src/app/store';
-import { baseUrl } from 'src/app/services/api/const';
 
 import StudentThemeProvider from 'src/lib/antd/StudentThemeProvider';
 import { Spinner, StatusPill } from 'src/components/student-hub/ui';
@@ -42,9 +41,6 @@ const LearningPage: React.FC<LearningPageProps> = () => {
   // ALL STATE HOOKS - MUST BE DECLARED BEFORE ANY CONDITIONAL LOGIC
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
-  const [vdocipherOTP, setVdocipherOTP] = useState<string | null>(null);
-  const [vdocipherPlaybackInfo, setVdocipherPlaybackInfo] = useState<string | null>(null);
-  const [isLoadingOTP, setIsLoadingOTP] = useState(false);
   const [lastCompletionTime, setLastCompletionTime] = useState<number>(0);
   const [isCurrentLessonCompleted, setIsCurrentLessonCompleted] = useState(false);
   const [forceUpdate, setForceUpdate] = useState(0);
@@ -197,76 +193,6 @@ const LearningPage: React.FC<LearningPageProps> = () => {
     }
   };
 
-  // Generate VdoCipher OTP function
-  const generateVdoCipherOTP = React.useCallback(async (videoId: string) => {
-    try {
-      setIsLoadingOTP(true);
-      const token = localStorage.getItem(ACCESS_TOKEN);
-      
-      if (!token) {
-        throw new Error('No authentication token found');
-      }
-
-      // Extract and clean domain from current location
-      // VdoCipher requires clean domain format (no protocol, no www, no port for production)
-      let domain = window.location.hostname;
-      
-      // Remove 'www.' prefix if present
-      if (domain.startsWith('www.')) {
-        domain = domain.substring(4);
-      }
-      
-      // Build domain list for whitelisting
-      // Note: Domain must be whitelisted in VdoCipher dashboard first
-      const domains: string[] = [];
-      
-      if (domain === 'localhost' || domain === '127.0.0.1') {
-        // For localhost, include both variants
-        domains.push('localhost');
-        domains.push('127.0.0.1');
-      } else {
-        // For production, use clean domain (no port)
-        domains.push(domain);
-        // Also include with port for development/staging if port is present and not standard
-        const port = window.location.port;
-        if (port && port !== '80' && port !== '443') {
-          domains.push(`${domain}:${port}`);
-        }
-      }
-
-      console.log('Extracted domains for VdoCipher OTP:', domains);
-
-      const response = await fetch(`${baseUrl}/vdocipher/generate-otp`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          videoId,
-          ttl: 300,
-          domain: domains, // Pass array of allowed domains
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ message: 'Unknown error' }));
-        throw new Error(`Failed to generate OTP: ${response.status} - ${errorData.message || 'Unknown error'}`);
-      }
-
-      const data = await response.json();
-      setVdocipherOTP(data.otp);
-      setVdocipherPlaybackInfo(data.playbackInfo);
-      
-      console.log('VdoCipher OTP generated successfully for domain:', domain);
-    } catch (error) {
-      console.error('Failed to generate VdoCipher OTP:', error);
-      message.error('Failed to load secure video. Please try again.');
-    } finally {
-      setIsLoadingOTP(false);
-    }
-  }, []);
-
   // Check if lesson has tasks and if they're all completed
   const { data: lessonTasks } = useGetTasksByLessonQuery(selectedLessonId || '', {
     skip: !selectedLessonId,
@@ -383,11 +309,6 @@ const LearningPage: React.FC<LearningPageProps> = () => {
     }
   }, [isAuthenticated, navigate]);
 
-
-  useEffect(() => {
-    setVdocipherOTP(null);
-    setVdocipherPlaybackInfo(null);
-  }, [selectedLessonId]);
 
   useEffect(() => {
     if (lastCompletionTime > 0) {
@@ -596,28 +517,23 @@ const LearningPage: React.FC<LearningPageProps> = () => {
     return null;
   }, [courseStructure, selectedLessonId]);
 
-  useEffect(() => {
-    if (selectedLesson?.useVdoCipher && selectedLesson?.vdocipherVideoId && !vdocipherOTP) {
-      console.log('Generating VdoCipher OTP for video:', selectedLesson.vdocipherVideoId);
-      generateVdoCipherOTP(selectedLesson.vdocipherVideoId);
-    }
-  }, [selectedLesson, vdocipherOTP, generateVdoCipherOTP]);
+  const handleOtpUnauthorized = React.useCallback(() => {
+    message.warning('Please log in to access the learning content');
+    navigate('/auth/signin', { replace: true });
+  }, [navigate]);
 
-  useEffect(() => {
-    if (selectedLesson) {
-      console.log('Selected lesson data:', {
-        id: selectedLesson.id,
-        title: selectedLesson.title,
-        lessonType: selectedLesson.lessonType,
-        useVdoCipher: selectedLesson.useVdoCipher,
-        vdocipherVideoId: selectedLesson.vdocipherVideoId,
-        contentUrl: selectedLesson.contentUrl,
-        vdocipherOTP,
-        vdocipherPlaybackInfo,
-        isLoadingOTP
-      });
-    }
-  }, [selectedLesson, vdocipherOTP, vdocipherPlaybackInfo, isLoadingOTP]);
+  const {
+    otp: vdocipherOTP,
+    playbackInfo: vdocipherPlaybackInfo,
+    markPlayed: markVdoPlayed,
+    refreshNow: refreshVdoOtp,
+  } = useVdoCipherOtp({
+    videoId:
+      selectedLesson?.useVdoCipher && selectedLesson?.vdocipherVideoId
+        ? selectedLesson.vdocipherVideoId
+        : null,
+    onUnauthorized: handleOtpUnauthorized,
+  });
 
   const serverCompleted = userProgress?.progress?.find((l: any) => String(l.lessonId) === String(selectedLessonId))?.isCompleted || false;
   const isSelectedLessonCompleted = serverCompleted || isCurrentLessonCompleted;
@@ -1053,6 +969,8 @@ const LearningPage: React.FC<LearningPageProps> = () => {
                           }
                         }}
                         onComplete={completeSelectedLesson}
+                        onPlay={markVdoPlayed}
+                        onRequestNewOtp={refreshVdoOtp}
                         showCompleteAction={false}
                       />
                     )}
