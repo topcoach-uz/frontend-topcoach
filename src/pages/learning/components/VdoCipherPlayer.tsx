@@ -1,5 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { message } from 'antd';
 import { CheckCircle2 } from 'lucide-react';
+import { buildOpenInBrowserUrl, detectInAppBrowser } from '../utils/inAppBrowser';
 import './VdoCipherPlayer.scss';
 
 interface VdoCipherPlayerProps {
@@ -25,6 +27,22 @@ interface VdoCipherPlayerProps {
 
 /** Automatic recoveries from a player error before asking the student to retry. */
 const MAX_AUTO_RECOVERIES = 2;
+
+/** Best-effort extraction of a code/message from whatever the player's
+ *  `error` event (or the underlying media element) exposes. Never throws. */
+const readPlayerError = (evt: unknown, video: unknown): string | null => {
+  try {
+    const e = evt as { code?: unknown; message?: unknown; detail?: { code?: unknown; message?: unknown } } | null;
+    const v = video as { error?: { code?: unknown; message?: unknown } | null } | null;
+    const parts = [
+      e?.code ?? e?.detail?.code ?? v?.error?.code,
+      e?.message ?? e?.detail?.message ?? v?.error?.message,
+    ].filter((x) => x !== undefined && x !== null && x !== '');
+    return parts.length ? parts.join(' - ') : null;
+  } catch {
+    return null;
+  }
+};
 
 const VDO_API_SRC = 'https://player.vdocipher.com/v2/api.js';
 
@@ -101,6 +119,40 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [blockedInApp, setBlockedInApp] = useState(false);
+
+  // In-app WebViews (Telegram, Instagram…) often lack Widevine DRM, so retrying
+  // there is pointless — steer the student to a real browser instead.
+  const inApp = useMemo(
+    () =>
+      typeof navigator === 'undefined'
+        ? { inApp: false, app: null, platform: 'other' as const }
+        : detectInAppBrowser(
+            navigator.userAgent,
+            typeof window !== 'undefined' ? (window as unknown as Record<string, unknown>) : null,
+          ),
+    [],
+  );
+  const appLabel = inApp.app ?? 'this app';
+  const openInBrowser = () => {
+    const href = window.location.href;
+    const url = buildOpenInBrowserUrl(href, inApp.platform);
+    if (inApp.platform === 'android') {
+      window.location.href = url;
+    } else {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  };
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      message.success('Link copied');
+    } catch {
+      message.info(window.location.href);
+    }
+  };
+  const openLabel = inApp.platform === 'android' ? 'Open in Chrome' : 'Open in browser';
 
   // The parent passes inline arrow functions, so their identity changes on
   // every render. Holding them in refs keeps them out of the effect deps —
@@ -134,6 +186,8 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
     recoveriesRef.current = 0;
     recoveringRef.current = false;
     setReconnecting(false);
+    setErrorCode(null);
+    setBlockedInApp(false);
   }, [videoId]);
 
   const requestRecovery = React.useCallback(async () => {
@@ -145,6 +199,7 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
     recoveringRef.current = true;
     pendingSeekRef.current = lastTimeRef.current;
     setError(null);
+    setBlockedInApp(false);
     setReconnecting(true);
     const ok = await request().catch(() => false);
     if (!ok) {
@@ -177,6 +232,7 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
     const spinnerFallback = setTimeout(() => setIsLoading(false), 5000);
 
     setError(null);
+    setBlockedInApp(false);
     setIsLoading(true);
     recoveringRef.current = false;
 
@@ -264,11 +320,17 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
           maxReportedRef.current = pct;
           onProgressUpdateRef.current(pct);
         };
-        const handleError = () => {
+        const handleError = (evt?: Event) => {
           if (recoveringRef.current) {
             return;
           }
           setIsLoading(false);
+          setErrorCode(readPlayerError(evt, video));
+          if (inApp.inApp) {
+            setReconnecting(false);
+            setBlockedInApp(true);
+            return;
+          }
           if (recoveriesRef.current < MAX_AUTO_RECOVERIES && onRequestNewOtpRef.current) {
             recoveriesRef.current += 1;
             void requestRecovery();
@@ -319,7 +381,7 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
       detachListeners?.();
       container.innerHTML = '';
     };
-  }, [otp, playbackInfo, requestRecovery]);
+  }, [otp, playbackInfo, requestRecovery, inApp.inApp]);
 
   // Security: Disable right-click and keyboard shortcuts
   useEffect(() => {
@@ -355,6 +417,47 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
     };
   }, []);
 
+  const retry = () => {
+    if (onRequestNewOtp) {
+      void requestRecovery();
+    } else {
+      window.location.reload();
+    }
+  };
+
+  if (blockedInApp) {
+    return (
+      <div className="vdocipher-player-container">
+        <div className="video-title">
+          <h3>{title}</h3>
+        </div>
+        <div className="vdocipher-player vdocipher-player--error">
+          <div className="error-overlay">
+            <div className="error-content">
+              <h3>Open in your browser</h3>
+              <p>
+                Videos can't play inside {appLabel}'s browser. Open this lesson in Chrome or Safari
+                to watch.
+              </p>
+              <div className="error-actions">
+                <button type="button" className="retry-button retry-button--primary" onClick={openInBrowser}>
+                  {openLabel}
+                </button>
+                <button type="button" className="retry-button" onClick={() => void copyLink()}>
+                  Copy link
+                </button>
+              </div>
+              <button type="button" className="error-link" onClick={retry}>
+                Try again
+              </button>
+              {errorCode && <p className="error-code">Error code: {errorCode}</p>}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (error) {
     return (
       <div className="vdocipher-player-container">
@@ -367,16 +470,8 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
               <div className="error-icon">⚠️</div>
               <h3>Video Error</h3>
               <p>{error}</p>
-              <button
-                className="retry-button"
-                onClick={() => {
-                  if (onRequestNewOtp) {
-                    void requestRecovery();
-                  } else {
-                    window.location.reload();
-                  }
-                }}
-              >
+              {errorCode && <p className="error-code">Error code: {errorCode}</p>}
+              <button className="retry-button" onClick={retry}>
                 Retry
               </button>
             </div>
@@ -390,6 +485,15 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
     <div className="vdocipher-player-container">
       {/* The Safari incompatibility hint now lives in the lesson header
           as a compact badge; keeping the box here would duplicate it. */}
+
+      {inApp.inApp && (
+        <div className="in-app-notice" role="note">
+          <span>Video may not play in {appLabel}'s browser.</span>
+          <button type="button" className="error-link" onClick={openInBrowser}>
+            {openLabel}
+          </button>
+        </div>
+      )}
 
       <div
         ref={playerRef}
