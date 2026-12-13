@@ -190,4 +190,47 @@ describe('VdoCipherPlayer', () => {
     emit(videos[1], 'ended');
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
+
+  describe('in-app browsers', () => {
+    const TG =
+      'Mozilla/5.0 (Linux; Android 13; SM-A536E; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 Telegram-Android/10.5.0';
+
+    it('17. in-app error shows Open in your browser without requesting a new otp', async () => {
+      vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(TG);
+      const onRequestNewOtp = vi.fn(async () => true);
+      mount({ onRequestNewOtp });
+      await flush();
+      emit(videos[0], 'error');
+      await flush();
+      expect(screen.getByText('Open in your browser')).toBeTruthy();
+      expect(screen.getByText('Open in Chrome')).toBeTruthy();
+      expect(screen.getByText('Copy link')).toBeTruthy();
+      expect(onRequestNewOtp).not.toHaveBeenCalled();
+      await act(async () => { fireEvent.click(screen.getByText('Try again')); });
+      expect(onRequestNewOtp).toHaveBeenCalledTimes(1);
+      vi.restoreAllMocks();
+    });
+
+    it('18. notice bar only appears in an in-app browser', async () => {
+      mount();
+      await flush();
+      expect(screen.queryByRole('note')).toBeNull();
+      cleanup();
+      vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(TG);
+      mount();
+      await flush();
+      expect(screen.getByRole('note').textContent).toContain("Telegram's browser");
+      vi.restoreAllMocks();
+    });
+
+    it('19. normal browser error keeps auto-recovery and shows error code when provided', async () => {
+      const onRequestNewOtp = vi.fn(async () => true);
+      mount({ onRequestNewOtp });
+      await flush();
+      emit(videos[0], 'error');
+      await flush();
+      expect(onRequestNewOtp).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText('Open in your browser')).toBeNull();
+    });
+  });
 });

@@ -205,6 +205,40 @@
         line-height: 1.55;
       }
 
+      .error-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+
+      .error-code {
+        margin: 12px 0 0;
+        font-family: $sans;
+        font-size: 0.72rem;
+        color: #9a948c;
+      }
+
+      .error-link {
+        background: none;
+        border: 0;
+        padding: 4px;
+        color: #d6d3cc;
+        font-family: $sans;
+        font-size: 0.78rem;
+        text-decoration: underline;
+        cursor: pointer;
+      }
+
+      .retry-button--primary {
+        background: #fff;
+        color: #0f0d0c;
+        border-color: #fff;
+
+        &:hover { background: #e9e6e0; }
+      }
+
       .retry-button {
         background: transparent;
         color: #fff;
@@ -224,6 +258,30 @@
           border-color: #fff;
         }
       }
+    }
+  }
+
+  .in-app-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 8px 12px;
+    border: 1px solid $hairline;
+    border-radius: $radius-sm;
+    font-family: $sans;
+    font-size: 0.8rem;
+    color: $ink-soft;
+
+    .error-link {
+      background: none;
+      border: 0;
+      padding: 0;
+      color: $brand;
+      font: inherit;
+      font-weight: 600;
+      text-decoration: underline;
+      cursor: pointer;
     }
   }
 
@@ -343,5 +401,29 @@
     --video-max-h: 10000px; // phones: full width, natural 16:9 height
     .vdocipher-player { min-height: unset; aspect-ratio: 16 / 9; border-radius: var(--tc-radius-md); }
     .video-actions { padding: 14px 0 6px; }
+
+    // Error content is taller than a 16:9 phone-width box: let the box grow
+    // so buttons are never clipped.
+    .vdocipher-player--error {
+      aspect-ratio: auto;
+      overflow: visible;
+
+      .error-overlay {
+        position: relative;
+        inset: auto;
+        min-height: 202px;
+      }
+    }
+  }
+}
+
+@media (max-width: 480px) {
+  .vdocipher-player-container .error-overlay .error-content {
+    padding: 18px 16px;
+
+    .error-icon { font-size: 26px; margin-bottom: 8px; }
+    h3 { font-size: 1.05rem; margin-bottom: 8px; }
+    p { font-size: 0.85rem; margin-bottom: 14px; }
+    .retry-button { padding: 8px 14px; }
   }
 }
