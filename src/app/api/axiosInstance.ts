@@ -203,7 +203,7 @@ export const refreshToken = async (originalUrl?: string, error?: Error) => {
     !isAuthUrl(originalUrl) &&
     !onAuthPage()
   ) {
-    store.dispatch(logout());
+    store.dispatch(logout('expired'));
   }
   return Promise.reject(error);
 };

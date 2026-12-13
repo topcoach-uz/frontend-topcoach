@@ -6,6 +6,8 @@ import {
   BrowserRouter as Router,
   Routes,
   Navigate,
+  createPath,
+  useLocation,
   useParams,
   useSearchParams,
 } from "react-router-dom";
@@ -33,6 +35,7 @@ import RootLayout from "src/components/layouts/root";
 import Loader from "src/components/loader";
 import SetNewPasswordPage from "src/pages/auth/forgot-password/set-new-password";
 import { CustomRouter } from "./CustomRouter";
+import { signInForLesson } from "./lessonSignIn";
 import customHistory from "../history";
 import { ErrorBoundary } from "react-error-boundary";
 import ErrorFallback from "src/components/ErrorFallback";
@@ -226,6 +229,11 @@ function TopCoachManagementCanonicalRedirect() {
   }
   const slug = PROGRAM_TAB_SLUG[raw] ?? "enrollments";
   return <Navigate to={`/new-admin/programs/${slug}`} replace />;
+}
+
+function LessonSignIn() {
+  const location = useLocation();
+  return <Navigate to={signInForLesson(createPath(location))} replace />;
 }
 
 function RouterProvider() {
@@ -540,30 +548,15 @@ function RouterProvider() {
               <Route path="/programs/admissions-mentorship" element={<ProgramsAdmissionsMentorshipPageLazy />} />
               <Route path="/programs/sat" element={<ProgramsSatPageLazy />} />
               <Route path="/programs/research" element={<ProgramsResearchPageLazy />} />
-              <Route 
-                path="/learning" 
-                element={
-                  isAuthenticated ? <LearningPageLazy /> : <Navigate to="/auth/signin" replace />
-                } 
-              />
-              <Route 
-                path="/learning/:lessonId" 
-                element={
-                  isAuthenticated ? <LearningPageLazy /> : <Navigate to="/auth/signin" replace />
-                } 
-              />
-              <Route 
-                path="/programs/admissions/learning" 
-                element={
-                  isAuthenticated ? <Navigate to="/learning?course=admissions" replace /> : <Navigate to="/auth/signin" replace />
-                } 
-              />
-              <Route 
-                path="/programs/admissions/learning/:lessonId" 
-                element={
-                  isAuthenticated ? <LearningPageLazy /> : <Navigate to="/auth/signin" replace />
-                } 
-              />
+              <Route element={isAuthenticated ? <Outlet /> : <LessonSignIn />}>
+                <Route path="/learning" element={<LearningPageLazy />} />
+                <Route path="/learning/:lessonId" element={<LearningPageLazy />} />
+                <Route
+                  path="/programs/admissions/learning"
+                  element={<Navigate to="/learning?course=admissions" replace />}
+                />
+                <Route path="/programs/admissions/learning/:lessonId" element={<LearningPageLazy />} />
+              </Route>
               <Route path="/programs/success" element={<ProgramsSuccessPageLazy />} />
               <Route path="/contact-form" element={<ContactFormPageLazy />} />
               {/* Community Feed — single-post permalink (auth-walled). */}
