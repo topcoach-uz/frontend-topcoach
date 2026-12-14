@@ -1673,3 +1673,20 @@
     animation: satx-fade 160ms ease both;
   }
 }
+
+// Touch screens: a row whose title is a link opens from anywhere on the row;
+// buttons inside the row stay on top and keep their own action.
+@media (pointer: coarse) {
+  .fs-row:has(> .fs-row__main > a.fs-row__title) {
+    position: relative;
+    a.fs-row__title::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+    .fs-row__end {
+      position: relative;
+      z-index: 1;
+    }
+  }
+}

@@ -4029,3 +4029,21 @@
     }
   }
 }
+
+// Touch screens: text links and the 20px skill checkboxes get a ~44px tap
+// area without changing the layout (padding offset by negative margin, or an
+// invisible hit area around the box).
+@media (pointer: coarse) {
+  .satx-link {
+    padding-block: 12px;
+    margin-block: -12px;
+  }
+  .satx-check {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -12px;
+    }
+  }
+}
