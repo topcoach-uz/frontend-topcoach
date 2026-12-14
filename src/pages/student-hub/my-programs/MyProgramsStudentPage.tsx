@@ -156,7 +156,7 @@ export default function MyProgramsStudentPage() {
           stateLabel={stateLabel}
           stateTone={stateTone}
           label={`since ${date(program.startsAt)}`}
-          options={data.programs.map((p) => ({ id: p.id, label: `${programDisplayName(p)} · ${date(p.startsAt)} · ${STATE[p.state][0]}` }))}
+          options={data.programs.map((p) => ({ id: p.id, name: programDisplayName(p), meta: `Since ${date(p.startsAt)}`, stateLabel: STATE[p.state][0], stateTone: STATE[p.state][1] }))}
           onChange={(id) => {
             const target = data.programs.find((p) => p.id === id);
             if (target) navigate(`${programUrl(target.program)}&enrollment=${encodeURIComponent(id)}`);

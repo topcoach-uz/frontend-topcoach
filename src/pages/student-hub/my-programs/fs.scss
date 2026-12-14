@@ -85,6 +85,9 @@
   justify-content: flex-end;
 }
 
+.fs-switch-wrap {
+  position: relative;
+}
 .fs-switch {
   @include lg.lg-thin;
   position: relative;
@@ -95,6 +98,7 @@
   padding: 0 12px 0 5px;
   border-radius: var(--tc-radius-pill);
   color: var(--tc-ink);
+  font: inherit;
   font-size: 13.5px;
   font-weight: 500;
   white-space: nowrap;
@@ -103,24 +107,130 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  &__chev {
+    color: var(--tc-muted);
+    transition: transform var(--tc-dur-2) var(--satx-out);
+  }
   &.is-select {
     cursor: pointer;
-    &:hover {
-      background: rgba(255, 255, 255, 0.85);
+    transition:
+      background-color var(--tc-dur-2) ease,
+      transform var(--tc-dur-1) var(--satx-out);
+    &:active {
+      transform: scale(0.98);
     }
-    &:focus-within {
-      outline: 2px solid var(--tc-brand);
-      outline-offset: 2px;
+    // A soft ring, not a heavy brand outline.
+    &:focus-visible {
+      outline: none;
+      box-shadow:
+        0 0 0 3px rgba(139, 0, 0, 0.14),
+        inset 0 1px 1px rgba(255, 255, 255, 0.95);
     }
   }
-  // The native select covers the pill: real keyboard and screen-reader behaviour.
-  select {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    opacity: 0;
+  &.is-open {
+    background: rgba(255, 255, 255, 0.9);
+    .fs-switch__chev {
+      transform: rotate(180deg);
+    }
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .fs-switch.is-select:hover {
+    background: rgba(255, 255, 255, 0.85);
+  }
+}
+
+// Program menu: glass popover under the pill.
+.fs-menu {
+  @include lg.lg-regular;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 300px;
+  max-width: min(360px, calc(100vw - 32px));
+  margin: 0;
+  padding: 6px;
+  border-radius: 18px;
+  // Near-opaque: text under a menu must never read through it.
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.95),
+    0 24px 48px -20px rgba(48, 43, 40, 0.35),
+    0 2px 8px rgba(48, 43, 40, 0.08);
+  list-style: none;
+  transform-origin: top left;
+  animation: fs-menu-in 180ms var(--satx-out) both;
+
+  &__title {
+    padding: 8px 12px 6px;
+    color: var(--tc-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
     cursor: pointer;
-    font: inherit;
+    outline: none;
+    transition: background-color var(--tc-dur-1) ease;
+
+    &:focus-visible,
+    &:focus {
+      background: var(--tc-surface-tonal);
+    }
+    &.is-selected {
+      background: var(--tc-blush);
+    }
+    &.is-selected:focus {
+      background: #f2dcd9;
+    }
+  }
+  &__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    strong {
+      overflow: hidden;
+      color: var(--tc-ink);
+      font-size: 14.5px;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    small {
+      color: var(--tc-muted);
+      font-size: 12.5px;
+    }
+  }
+  &__check {
+    flex-shrink: 0;
+    color: var(--tc-brand);
+    visibility: hidden;
+  }
+  .is-selected &__check {
+    visibility: visible;
+  }
+}
+@keyframes fs-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fs-menu {
+    animation: satx-fade 120ms ease both;
   }
 }
 
