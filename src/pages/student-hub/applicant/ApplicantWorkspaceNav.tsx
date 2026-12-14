@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { universityApi } from 'src/app/services/universities';
 import {
   BookOpen,
+  CalendarDays,
   Check,
   Circle,
   ClipboardList,
@@ -84,6 +85,8 @@ export type NavSection = {
   hidePanel?: boolean;
   /** Label the group even when it is the only one (Full Support). */
   groupLabels?: boolean;
+  /** The page shows these links as its own tab bar, so no chip row above it. */
+  pageTabs?: boolean;
   /** Content between the panel header and the links (e.g. the student card). */
   card?: ReactNode;
 };
@@ -151,6 +154,15 @@ function useNavSections() {
 
   const fullSupportActive = pathname === '/student-hub/full-support' || current.get('target') === 'full-support';
   const programsActive = pathname === '/student-hub/my-programs';
+  const fullSupportEnrolled = (programs.currentData?.data.programs ?? []).some((p) => p.program === 'full_support' && (p.state === 'active' || p.state === 'scheduled'));
+  const fullSupportTab = current.get('tab') || 'overview';
+  const fullSupportTabs = [
+    { key: 'overview', label: t('applicant.overview'), Icon: Compass },
+    { key: 'lessons', label: t('applicant.nav.lessons', 'Lessons'), Icon: CalendarDays },
+    { key: 'tasks', label: t('applicant.nav.fsTasks', 'Tasks'), Icon: ListChecks },
+    { key: 'mentors', label: t('applicant.nav.mentors', 'Mentors'), Icon: Users },
+    { key: 'programs', label: t('applicant.nav.programs', 'Programs'), Icon: Layers },
+  ];
 
   const sections: NavSection[] = [
     {
@@ -231,14 +243,26 @@ function useNavSections() {
       RailIcon: Heart,
       to: applicantLinks.fullSupport,
       groupLabels: true,
+      pageTabs: fullSupportEnrolled && fullSupportActive,
       card: <StudentCard name={data?.profile?.name || account?.profile?.name || account?.email || ''} degree={data?.profile?.targetDegree ?? null} intakeTerm={data?.profile?.intakeTerm ?? null} intakeYear={data?.profile?.intakeYear ?? null} />,
       groups: [{
         key: 'fullSupport',
         label: t('applicant.nav.fullSupport', 'Full Support'),
         links: [
-          { key: 'fsOverview', label: t('applicant.overview'), to: applicantLinks.fullSupport, Icon: Compass, active: fullSupportActive },
-          { key: 'fsContactSales', label: t('applicant.nav.contactSales', 'Contact sales'), to: applicantLinks.fullSupport, href: salesMailto(account?.email), Icon: Mail, active: false },
-          { key: 'programs', label: programNav.label, to: programNav.url, Icon: Layers, active: programsActive },
+          // Enrolled: the program's own sections. Not enrolled: how to start.
+          ...(fullSupportEnrolled
+            ? fullSupportTabs.map(({ key, label, Icon }) => ({
+                key: `fs-${key}`,
+                label,
+                to: key === 'overview' ? applicantLinks.fullSupport : `${applicantLinks.fullSupport}&tab=${key}`,
+                Icon,
+                active: (fullSupportActive && fullSupportTab === key) || (key === 'programs' && programsActive),
+              }))
+            : [
+                { key: 'fsOverview', label: t('applicant.overview'), to: applicantLinks.fullSupport, Icon: Compass, active: fullSupportActive && fullSupportTab !== 'programs' },
+                { key: 'fsContactSales', label: t('applicant.nav.contactSales', 'Contact sales'), to: applicantLinks.fullSupport, href: salesMailto(account?.email), Icon: Mail, active: false },
+                { key: 'programs', label: programNav.label, to: programNav.url, Icon: Layers, active: programsActive },
+              ]),
         ],
       }],
     },
@@ -530,7 +554,7 @@ export function ApplicantSectionTabs() {
   const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement>(null);
   const seen = new Set<string>();
-  const links = active.hidePanel
+  const links = active.hidePanel || active.pageTabs
     ? []
     : active.groups
         .flatMap((group) => group.links)

@@ -1,245 +1,226 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRight, Check, Layers, Mail } from "lucide-react";
-import {
-  useCreateFullSupportCheckoutMutation,
-  useGetFullSupportPaymentQuery,
-} from "src/app/services/fullSupportCheckoutApi";
-import { FULL_SUPPORT_SALES_EMAIL, salesMailto } from "./fullSupportSales";
-import "./fullSupportGate.scss";
+/**
+ * Full Support for a student who isn't enrolled yet (Figma "Overview · not
+ * enrolled"): how to start, what's included, and their other programs.
+ *
+ * Community enrollment does NOT grant Full Support: it's a separate,
+ * admin-managed program. Sales agrees a price, then enables a CLICK payment
+ * for the student's account; enrollment follows CLICK's confirmation.
+ */
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ArrowRight, CalendarDays, GraduationCap, ListChecks, Mail, Users } from 'lucide-react';
+import { studentProgramsApi, type StudentProgram } from 'src/app/services/studentProgramsApi';
+import { useAppDispatch } from 'src/app/store';
+import { useCreateFullSupportCheckoutMutation, useGetFullSupportPaymentQuery } from 'src/app/services/fullSupportCheckoutApi';
+import { FsShell } from '../my-programs/fsShell';
+import { ProgramsEmpty, ProgramsTab, type FsTab } from '../my-programs/fsTabs';
+import { Tile } from '../my-programs/fsParts';
+import { FULL_SUPPORT_SALES_EMAIL, salesMailto } from './fullSupportSales';
 
-
-const INCLUDES = [
-  "Weekly strategy and accountability",
-  "Essay, profile, and SAT support",
-  "Built around your goals and timeline",
-];
+const PROGRAM_URL = 'https://topcoachuni.com/programs';
 
 const STEPS = [
-  { title: "Contact sales", desc: "From the email on your account." },
-  { title: "Agree on your plan", desc: "Scope, mentors and price." },
-  { title: "Payment is enabled", desc: "Your program appears in My Programs." },
+  { title: 'Contact sales', desc: 'From the email on your account.' },
+  { title: 'Agree on your plan', desc: 'Scope, mentors and price.' },
+  { title: 'Payment is enabled', desc: 'Pay with CLICK; your program appears in My Programs.' },
 ];
 
-/** Breadcrumb, eyebrow, title and one line of copy: the head of every Full Support page. */
-export function FsxPageHead({ page, title, subtitle }: { page: string; title: ReactNode; subtitle?: ReactNode }) {
-  return (
-    <>
-      <nav className="fsx-crumbs" aria-label="Breadcrumb">
-        <span>Full Support</span>
-        <span aria-hidden>/</span>
-        <span aria-current="page">{page}</span>
-      </nav>
-      <header className="fsx-head">
-        <p className="fsx-eyebrow">Full Support · Mentorship</p>
-        <h1>{title}</h1>
-        {subtitle && <p>{subtitle}</p>}
-      </header>
-    </>
-  );
-}
-
-/** "My Programs" heading with the time-zone note. */
-export function FsxProgramsHead({ title = "My Programs" }: { title?: string }) {
-  return (
-    <div className="fsx-section-head">
-      <h2>{title}</h2>
-      <p>All times in Tashkent (UTC+5)</p>
-    </div>
-  );
-}
-
-export function FsxProgramsEmpty() {
-  return (
-    <section className="fsx-empty" aria-labelledby="fsx-empty-title">
-      <span className="fsx-empty__icon" aria-hidden>
-        <Layers size={23} strokeWidth={1.75} absoluteStrokeWidth />
-      </span>
-      <h3 id="fsx-empty-title">No programs enrolled yet</h3>
-      <p>Your mentoring programs will appear here after enrollment.</p>
-    </section>
-  );
-}
+const FEATURES = [
+  { Icon: Users, title: 'A dedicated mentor team', desc: 'Applications, essays, research and activities mentors.' },
+  { Icon: CalendarDays, title: '1:1 lessons on a schedule', desc: 'Regular sessions with notes you can revisit.' },
+  { Icon: ListChecks, title: 'Tasks with feedback', desc: 'Assignments and revisions tracked in one place.' },
+  { Icon: GraduationCap, title: 'Community and SAT Prep', desc: 'Included learning alongside your mentorship.' },
+];
 
 export function FullSupportPaymentGate({
+  programs = [],
+  now = Date.now(),
   salesEmail = FULL_SUPPORT_SALES_EMAIL,
-  programUrl = "https://topcoachuni.com/programs",
-  programs,
+  programUrl = PROGRAM_URL,
 }: {
+  /** The student's other programs (not Full Support). */
+  programs?: StudentProgram[];
+  now?: number;
   salesEmail?: string;
   programUrl?: string;
-  /** Programs the student already has (other than Full Support); empty state when absent. */
-  programs?: ReactNode;
 }) {
-  const returned =
-    new URLSearchParams(window.location.search).get("fullSupportPayment") === "returned";
+  const [params] = useSearchParams();
+  const returned = params.get('fullSupportPayment') === 'returned';
   const { data, isLoading, isError, isFetching, refetch } = useGetFullSupportPaymentQuery(undefined, {
     pollingInterval: returned ? 3000 : 10000,
     refetchOnMountOrArgChange: true,
     refetchOnFocus: true,
   });
   const [createCheckout, { isLoading: creating }] = useCreateFullSupportCheckoutMutation();
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const state = data?.data;
   const offer = state?.offer;
+  // Paid: the program opens as soon as the workspace includes it. Refetch it
+  // (never reload the page: if the two ever disagree, a reload would loop).
+  const dispatch = useAppDispatch();
+  const enrolled = !!state?.enrolled;
   useEffect(() => {
-    if (state?.enrolled) window.location.reload();
-  }, [state?.enrolled]);
+    if (!enrolled) return;
+    const refresh = () => dispatch(studentProgramsApi.util.invalidateTags([{ type: 'FullSupportCurriculumProgress', id: 'program-workspace' }]));
+    refresh();
+    const timer = window.setInterval(refresh, 5000);
+    return () => window.clearInterval(timer);
+  }, [enrolled, dispatch]);
   const contact = salesMailto(state?.accountEmail, salesEmail);
+  const ready = offer?.status === 'authorized' && !state?.enrolled;
+  const currentStep = ready ? 2 : 0;
+  const tab: FsTab = params.get('tab') === 'programs' ? 'programs' : 'overview';
+
   const pay = async () => {
     if (!offer) return;
-    setError("");
+    setError('');
     try {
       const result = await createCheckout({ offerId: offer.id }).unwrap();
       const url = new URL(result.data.url);
-      if (url.origin !== "https://my.click.uz" || url.pathname !== "/services/pay")
-        throw Error("Invalid checkout");
+      if (url.origin !== 'https://my.click.uz' || url.pathname !== '/services/pay') throw Error('Invalid checkout');
       window.location.assign(url.toString());
     } catch (e) {
-      const message = (e as { data?: { message?: unknown } })?.data?.message;
-      setError(
-        typeof message === "string" ? message : "Could not open CLICK. Refresh your payment details and try again.",
-      );
+      const msg = (e as { data?: { message?: unknown } })?.data?.message;
+      setError(typeof msg === 'string' ? msg : 'Could not open CLICK. Refresh your payment details and try again.');
       void refetch();
     }
   };
-  const ready = offer?.status === "authorized" && !state?.enrolled;
-  // Step 1 is current until sales enables payment; then step 3 is.
-  const currentStep = ready ? 2 : 0;
 
   return (
-    <div className="fsx">
-      <FsxPageHead
-        page="Overview"
-        title={ready ? "Your Full Support payment is ready." : "Start with a conversation with sales."}
-        subtitle={
-          ready
-            ? "Sales has enabled payment for your account at the agreed price."
-            : "The team will discuss your plan and enable payment at an agreed price."
-        }
-      />
-
-      <section className="fsx-hero" aria-labelledby="fsx-hero-title">
-        <div className="fsx-hero__copy">
-          {isLoading ? (
-            <>
-              <h2 id="fsx-hero-title">1:1 sessions with top mentors</h2>
-              <p role="status">Checking your account…</p>
-            </>
-          ) : isError ? (
-            <div role="alert" className="fsx-hero__state">
-              <h2 id="fsx-hero-title">We couldn’t load your payment options.</h2>
-              <div className="fsx-actions">
-                <button type="button" className="fsx-btn fsx-btn--primary" onClick={() => void refetch()}>
-                  Try again
-                </button>
-              </div>
+    <FsShell
+      title="Full Support"
+      trail={`Full Support · ${tab === 'programs' ? 'Programs' : 'Overview'}`}
+      tabs={['overview', 'programs']}
+      active={tab}
+      actions={
+        <>
+          <a href={programUrl} target="_blank" rel="noreferrer noopener" className="satx-btn satx-btn--outline">
+            View Full Support <ArrowRight size={16} aria-hidden />
+          </a>
+          <a href={contact} className="satx-btn satx-btn--primary">
+            <Mail size={16} aria-hidden /> Contact sales
+          </a>
+        </>
+      }
+    >
+      {tab === 'programs' ? (
+        programs.length ? <ProgramsTab programs={programs} now={now} /> : <ProgramsEmpty browse={programUrl} />
+      ) : (
+        <div className="satx-page">
+          <section className="satx-card fs-hero" aria-labelledby="fs-hero-title">
+            <div className="fs-hero__copy">
+              <span className="satx-eyebrow fs-hero__eyebrow">Full Support · 1:1 mentorship</span>
+              {isLoading ? (
+                <>
+                  <h2 id="fs-hero-title">Work one-on-one with mentors from Stanford, Harvard and MIT.</h2>
+                  <p role="status">Checking your account…</p>
+                </>
+              ) : isError ? (
+                <div role="alert">
+                  <h2 id="fs-hero-title">We couldn’t load your payment options.</h2>
+                  <p>Check your connection and try again.</p>
+                  <div className="fs-hero__actions">
+                    <button type="button" className="satx-btn satx-btn--primary" onClick={() => void refetch()}>
+                      Try again
+                    </button>
+                  </div>
+                </div>
+              ) : enrolled ? (
+                <div role="status">
+                  <h2 id="fs-hero-title">You’re enrolled in Full Support.</h2>
+                  <p>We’re opening your program. This usually takes a few seconds.</p>
+                  <div className="fs-hero__actions">
+                    <button type="button" className="satx-btn satx-btn--outline" onClick={() => window.location.reload()}>
+                      Refresh now
+                    </button>
+                  </div>
+                </div>
+              ) : ready ? (
+                <>
+                  <h2 id="fs-hero-title">Your Full Support payment is ready.</h2>
+                  <p>Sales has enabled payment for your account at the agreed price.</p>
+                  <p className="fs-price">
+                    {new Intl.NumberFormat('en-US').format(offer.amountUzs)} <span>UZS · one-time payment</span>
+                  </p>
+                  {returned && <p role="status">Waiting for CLICK to confirm your payment. If you cancelled, you can try again.</p>}
+                  <div className="fs-hero__actions">
+                    <button type="button" className="satx-btn satx-btn--primary satx-btn--lg" disabled={creating || isFetching} onClick={() => void pay()}>
+                      {creating ? 'Opening CLICK…' : 'Pay with CLICK'}
+                    </button>
+                    {returned ? (
+                      <button type="button" className="satx-btn satx-btn--outline satx-btn--lg" disabled={isFetching} onClick={() => void refetch()}>
+                        Check payment status
+                      </button>
+                    ) : (
+                      <a href={contact} className="satx-btn satx-btn--outline satx-btn--lg">
+                        Questions about the price?
+                      </a>
+                    )}
+                  </div>
+                  <p className="satx-muted">Full Support unlocks after CLICK confirms your payment. Returning to this page alone doesn’t confirm it.</p>
+                </>
+              ) : (
+                <>
+                  <h2 id="fs-hero-title">Work one-on-one with mentors from Stanford, Harvard and MIT.</h2>
+                  <p>
+                    Start with a conversation with sales. Contact the team from the email registered on your account; they’ll discuss your plan and
+                    enable payment at an agreed price.
+                  </p>
+                  <p className="fs-account">
+                    <Mail size={15} aria-hidden /> Your account: {state?.accountEmail || 'your registered email'}
+                  </p>
+                  {offer?.status === 'paid' && <p className="fs-notice-inline">A previous payment was received. Contact sales about your current access.</p>}
+                  <div className="fs-hero__actions">
+                    <a href={contact} className="satx-btn satx-btn--primary satx-btn--lg">
+                      <Mail size={17} aria-hidden /> Contact sales
+                    </a>
+                    <a href={programUrl} target="_blank" rel="noreferrer noopener" className="satx-btn satx-btn--outline satx-btn--lg">
+                      View Full Support <ArrowRight size={17} aria-hidden />
+                    </a>
+                  </div>
+                </>
+              )}
+              {error && (
+                <p role="alert" className="fs-error">
+                  {error}
+                </p>
+              )}
             </div>
-          ) : ready ? (
-            <>
-              <h2 id="fsx-hero-title">Full Support · one-time payment</h2>
-              <p className="fsx-price">
-                {new Intl.NumberFormat("en-US").format(offer.amountUzs)} <span>UZS</span>
-              </p>
-              {returned && (
-                <p role="status">Waiting for payment confirmation from CLICK. If you cancelled, you can try again.</p>
-              )}
-              <div className="fsx-actions">
-                <button
-                  type="button"
-                  className="fsx-btn fsx-btn--primary"
-                  disabled={creating || isFetching}
-                  onClick={() => void pay()}
-                >
-                  {creating ? "Opening CLICK…" : "Pay with CLICK"}
-                </button>
-                {returned ? (
-                  <button
-                    type="button"
-                    className="fsx-btn fsx-btn--secondary"
-                    disabled={isFetching}
-                    onClick={() => void refetch()}
-                  >
-                    Check payment status
-                  </button>
-                ) : (
-                  <a href={contact} className="fsx-btn fsx-btn--secondary">
-                    Questions about the price?
-                  </a>
-                )}
-              </div>
-              <p className="fsx-note">
-                Full Support unlocks after CLICK confirms your payment. Returning to this page alone does not confirm
-                payment.
-              </p>
-            </>
-          ) : (
-            <>
-              <h2 id="fsx-hero-title">1:1 sessions with top mentors</h2>
-              <p>
-                Contact sales using the email registered on your account. Work one-on-one with mentors from Stanford,
-                Harvard, MIT and other world-leading universities.
-              </p>
-              <p className="fsx-account">
-                <Mail size={16} strokeWidth={1.75} absoluteStrokeWidth aria-hidden />
-                <span>
-                  Your account: {state?.accountEmail || "your registered email"}
-                </span>
-              </p>
-              {offer?.status === "paid" && (
-                <p className="fsx-note">A previous payment was received. Contact sales about your current access.</p>
-              )}
-              <div className="fsx-actions">
-                <a href={contact} className="fsx-btn fsx-btn--primary">
-                  <Mail size={18} strokeWidth={1.75} absoluteStrokeWidth aria-hidden />
-                  Contact sales
-                </a>
-                <a href={programUrl} target="_blank" rel="noreferrer noopener" className="fsx-btn fsx-btn--secondary">
-                  View Full Support
-                  <ArrowRight size={18} strokeWidth={1.75} absoluteStrokeWidth aria-hidden />
-                </a>
-              </div>
-            </>
-          )}
-          {error && (
-            <p role="alert" className="fsx-error">
-              {error}
-            </p>
-          )}
-        </div>
+            <aside className="fs-steps" aria-labelledby="fs-steps-title">
+              <h3 id="fs-steps-title">How it works</h3>
+              <ol>
+                {STEPS.map((s, i) => (
+                  <li key={s.title} className={i === currentStep ? 'is-current' : i < currentStep ? 'is-done' : undefined} aria-current={i === currentStep ? 'step' : undefined}>
+                    <span className="fs-steps__num" aria-hidden>
+                      {i + 1}
+                    </span>
+                    <span>
+                      <strong>{s.title}</strong>
+                      <small>{s.desc}</small>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </aside>
+          </section>
 
-        <aside className="fsx-steps" aria-labelledby="fsx-steps-title">
-          <h3 id="fsx-steps-title">How it works</h3>
-          <ol>
-            {STEPS.map((step, i) => (
-              <li key={step.title} className={i === currentStep ? "is-current" : undefined}
-                aria-current={i === currentStep ? "step" : undefined}>
-                <span className="fsx-steps__num" aria-hidden>
-                  {i + 1}
-                </span>
-                <span>
-                  <strong>{step.title}</strong>
-                  <small>{step.desc}</small>
-                </span>
+          <ul className="fs-features" aria-label="What Full Support includes">
+            {FEATURES.map(({ Icon, title, desc }, i) => (
+              <li key={title} className="satx-card" style={{ ['--satx-i' as string]: i + 1 }}>
+                <Tile icon={Icon} />
+                <strong>{title}</strong>
+                <p>{desc}</p>
               </li>
             ))}
-          </ol>
-        </aside>
-      </section>
+          </ul>
 
-      <section className="fsx-includes" aria-labelledby="fsx-includes-title">
-        <h2 id="fsx-includes-title">Includes</h2>
-        <ul>
-          {INCLUDES.map((item) => (
-            <li key={item}>
-              <Check size={14} strokeWidth={2.2} absoluteStrokeWidth aria-hidden />
-              {item}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <FsxProgramsHead />
-      {programs ?? <FsxProgramsEmpty />}
-    </div>
+          <div className="fs-bar">
+            <h2>My Programs</h2>
+            <span className="satx-count">All times in Tashkent (UTC+5)</span>
+          </div>
+          {programs.length ? <ProgramsTab programs={programs} now={now} /> : <ProgramsEmpty browse={programUrl} />}
+        </div>
+      )}
+    </FsShell>
   );
 }
