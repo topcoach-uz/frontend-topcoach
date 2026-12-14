@@ -288,7 +288,6 @@ $ease-out: var(--tc-ease); // iOS-style deceleration
   &__text {
     display: flex;
     flex-direction: column;
-    gap: 2px;
     min-width: 0;
 
     strong {
@@ -305,8 +304,9 @@ $ease-out: var(--tc-ease); // iOS-style deceleration
       font-size: 12px;
       line-height: 16px;
     }
-    strong + small {
-      margin-top: 0;
+    // Figma: 2px under the name; the two detail lines sit flush (16px each).
+    strong {
+      margin-bottom: 2px;
     }
   }
 }
