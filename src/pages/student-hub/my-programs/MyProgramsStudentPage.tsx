@@ -63,7 +63,7 @@ export default function MyProgramsStudentPage() {
 
   const canUse = (tool: string) => !program || (program.capabilities ?? program.enabledTools ?? ALL_TOOLS).includes(tool);
   const tabs: FsTab[] = program
-    ? (['overview', 'lessons', 'tasks', 'mentors', 'programs'] as FsTab[]).filter((t) => (t === 'lessons' || t === 'tasks' ? canUse(t) : true))
+    ? (['overview', 'programs', 'lessons', 'tasks', 'mentors'] as FsTab[]).filter((t) => (t === 'lessons' || t === 'tasks' ? canUse(t) : true))
     : [];
   const asked = params.get('tab') as FsTab | null;
   const tab: FsTab = asked && tabs.includes(asked) ? asked : 'overview';

@@ -86,8 +86,6 @@ export type NavSection = {
   hidePanel?: boolean;
   /** Label the group even when it is the only one (Full Support). */
   groupLabels?: boolean;
-  /** The page shows these links as its own tab bar, so no chip row above it. */
-  pageTabs?: boolean;
   /** Content between the panel header and the links (e.g. the student card). */
   card?: ReactNode;
 };
@@ -161,10 +159,10 @@ function useNavSections() {
   const fullSupportTab = current.get('tab') || 'overview';
   const fullSupportTabs = [
     { key: 'overview', label: t('applicant.overview'), Icon: Compass },
+    { key: 'programs', label: t('applicant.nav.programs', 'Programs'), Icon: Layers },
     { key: 'lessons', label: t('applicant.nav.lessons', 'Lessons'), Icon: CalendarDays },
     { key: 'tasks', label: t('applicant.nav.fsTasks', 'Tasks'), Icon: ListChecks },
     { key: 'mentors', label: t('applicant.nav.mentors', 'Mentors'), Icon: Users },
-    { key: 'programs', label: t('applicant.nav.programs', 'Programs'), Icon: Layers },
   ];
 
   const sections: NavSection[] = [
@@ -246,7 +244,8 @@ function useNavSections() {
       RailIcon: Heart,
       to: applicantLinks.fullSupport,
       groupLabels: true,
-      pageTabs: fullSupportEnrolled && fullSupportActive,
+      // Full Support pages carry their own tab bar; a panel would repeat it.
+      hidePanel: true,
       card: <StudentCard name={data?.profile?.name || account?.profile?.name || account?.email || ''} degree={data?.profile?.targetDegree ?? null} intakeTerm={data?.profile?.intakeTerm ?? null} intakeYear={data?.profile?.intakeYear ?? null} />,
       groups: [{
         key: 'fullSupport',
@@ -557,7 +556,7 @@ export function ApplicantSectionTabs() {
   const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement>(null);
   const seen = new Set<string>();
-  const links = active.hidePanel || active.pageTabs
+  const links = active.hidePanel
     ? []
     : active.groups
         .flatMap((group) => group.links)
