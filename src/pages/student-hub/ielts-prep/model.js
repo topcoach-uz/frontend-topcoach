@@ -46,7 +46,29 @@ export function isCorrect(answer, key) {
 export function grade(answers, keys) {
   return keys.reduce((n, k, i) => n + Number(isCorrect(answers[i + 1], k)), 0);
 }
-export function band(correct) {
+// General Training reading needs more correct answers per band than Academic
+// (e.g. 30/40 is 6.0 in GT but 7.0 in Academic). Listening uses one table.
+const GT_READING = [
+  [40, 9],
+  [39, 8.5],
+  [37, 8],
+  [36, 7.5],
+  [34, 7],
+  [32, 6.5],
+  [30, 6],
+  [27, 5.5],
+  [23, 5],
+  [19, 4.5],
+  [15, 4],
+  [12, 3.5],
+  [9, 3],
+  [6, 2.5],
+  [4, 2],
+  [1, 1],
+];
+/** Band for a raw score out of 40. Pass `{ generalReading: true }` for GT reading. */
+export function band(correct, { generalReading = false } = {}) {
+  if (generalReading) return GT_READING.find(([n]) => correct >= n)?.[1] || 0;
   const cutoffs = [
     [39, 9],
     [37, 8.5],

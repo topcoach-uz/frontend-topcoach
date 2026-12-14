@@ -920,7 +920,7 @@
   padding: 32px 24px 96px;
   overflow-y: auto;
   display: block;
-  font-family: var(--r-sans);
+  font-family: var(--tc-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif);
 }
 
 .sat-review {
@@ -1297,4 +1297,69 @@
   &--bad strong {
     color: #8b0000;
   }
+}
+
+/* ───── Phones and narrow windows ─────
+ * Two side-by-side panes (240px minimum each) don't fit a phone: stack them,
+ * passage first with its own scroll, so the answer choices stay reachable. */
+@media (max-width: 720px) {
+  .sat-runner__topbar {
+    grid-template-columns: auto 1fr auto;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .sat-runner__section-divider,
+  .sat-runner__section-label,
+  .sat-runner__topbar-right .sat-runner__icon-btn span {
+    display: none;
+  }
+  .sat-runner__divider {
+    margin: 0 12px;
+  }
+  .sat-runner__body {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .sat-runner__pane {
+    flex: 0 0 auto !important;
+    min-width: 0;
+    padding: 18px 16px;
+    overflow: visible;
+  }
+  .sat-runner__pane--left {
+    max-height: 42vh;
+    overflow-y: auto;
+    border-bottom: 1.5px dashed #9ca3af;
+  }
+  .sat-runner__separator {
+    display: none;
+  }
+  .sat-runner__bottombar {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'nav nav'
+      'extra actions';
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    gap: 10px;
+  }
+  .sat-runner__nav-pill {
+    grid-area: nav;
+    justify-self: center;
+  }
+  .sat-runner__bottombar-left {
+    grid-area: extra;
+  }
+  .sat-runner__bottombar-right {
+    grid-area: actions;
+  }
+  .sat-runner__notes-panel {
+    width: 100%;
+  }
+}
+
+/* The briefing card can be taller than a short or landscape phone. */
+.sat-runner--briefing {
+  overflow-y: auto;
+  align-items: safe center;
+  padding: 16px 0;
 }

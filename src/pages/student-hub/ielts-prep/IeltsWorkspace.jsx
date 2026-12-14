@@ -820,12 +820,23 @@ function Clock({ r, timer, setModal, go, mark }) {
     }
   }, [remaining, clock?.deadline]);
   const start = (minutes, mode = "part") => {
-    setClock({
-      deadline: Date.now() + minutes * 60000,
-      mode,
-    });
-    setChoice("started");
+    const value = { deadline: Date.now() + minutes * 60000, mode };
     setOpen(false);
+    if (mode === "full" && !mock) {
+      // The whole section runs on the mock page, whose clock has its own key
+      // (no task part): store it there, not on this task's clock.
+      const mockKey = `${storagePrefix}workspace:clock:${r.type}:${r.book}:${r.test}:${r.skill}`;
+      try {
+        localStorage.setItem(mockKey, JSON.stringify(value));
+        localStorage.setItem(mockKey.replace(":clock:", ":timer-choice:"), JSON.stringify("started"));
+      } catch {
+        /* storage blocked: the mock page will offer the timer again */
+      }
+      go(testPath(r, r.skill, r.part) + "?mode=mock");
+      return;
+    }
+    setClock(value);
+    setChoice("started");
     if (mode === "full") go(testPath(r, r.skill, r.part) + "?mode=mock");
   };
   const mmss = `${pad(Math.floor(remaining / 60))} : ${pad(remaining % 60)}`;
@@ -2217,7 +2228,9 @@ function Scores({ r, Link }) {
   };
   const answeredOf = (s) => s.correct + s.incorrect;
   const bandOf = (label, keys, data) =>
-    keys && answeredOf(stats[label]) > 0 ? band(grade(data, keys)) : null;
+    keys && answeredOf(stats[label]) > 0
+      ? band(grade(data, keys), { generalReading: label === "Reading" && r.type === "general-training" })
+      : null;
   const l = bandOf("Listening", lk, a),
     rd = bandOf("Reading", rk, b);
   const writing = useWritingTaskBands(r);

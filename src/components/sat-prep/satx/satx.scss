@@ -1843,10 +1843,16 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
 
+    // Plain text flow: a narrow column wraps "Reading & Writing · 64 min ·
+    // 54 questions" as one line of text, not as separate ragged flex boxes.
     > span {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+      display: block;
+      padding: 8px 0;
+      line-height: 1.45;
+      svg {
+        margin-right: 6px;
+        vertical-align: -2px;
+      }
     }
     small {
       font-size: 12px;
@@ -3746,86 +3752,6 @@
       }
     }
   }
-  .satx-table {
-    padding: 0;
-    overflow: visible;
-    border: 0;
-    background: none;
-    box-shadow: none;
-
-    &__head {
-      display: none;
-    }
-    &__rows {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    &__row,
-    &.is-single .satx-table__row {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 10px;
-      padding: 14px;
-      border: 1px solid var(--tc-line);
-      border-radius: 16px;
-      background: #fff;
-      &:last-child {
-        border-bottom: 1px solid var(--tc-line);
-      }
-    }
-    &__test {
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      strong {
-        font-size: 15px;
-      }
-      > span {
-        font-size: 12px;
-      }
-    }
-  }
-  .satx-cell,
-  .satx-cell.is-none {
-    border: 1px solid var(--satx-inset-line);
-    border-radius: 12px;
-    background: var(--satx-inset-bg);
-  }
-  .satx-cell {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'section btn'
-      'body btn';
-    gap: 4px 12px;
-    padding: 10px 10px 10px 12px;
-
-    &__section {
-      grid-area: section;
-      display: inline-flex;
-      font-size: 12px;
-    }
-    &__body {
-      grid-area: body;
-      flex-wrap: wrap;
-      gap: 4px 8px;
-      > .satx-pill {
-        height: 22px;
-        font-size: 11.5px;
-      }
-    }
-    &__meter {
-      flex-basis: 100%;
-      max-width: 72px;
-    }
-    > .satx-btn {
-      grid-area: btn;
-      align-self: center;
-    }
-  }
-
   // Review
   .satx-breakdown__sections {
     gap: 10px;
@@ -4017,5 +3943,89 @@
     transition:
       opacity 200ms ease,
       visibility 0s;
+  }
+}
+
+// Mock table as cards when the page column is narrow (phones, or the
+// My learning panel open on a small laptop): a container query, not the window.
+@container satx (max-width: 680px) {
+  .satx-table {
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
+    box-shadow: none;
+
+    &__head {
+      display: none;
+    }
+    &__rows {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    &__row,
+    &.is-single .satx-table__row {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      padding: 14px;
+      border: 1px solid var(--tc-line);
+      border-radius: 16px;
+      background: #fff;
+      &:last-child {
+        border-bottom: 1px solid var(--tc-line);
+      }
+    }
+    &__test {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      strong {
+        font-size: 15px;
+      }
+      > span {
+        font-size: 12px;
+      }
+    }
+  }
+  .satx-cell,
+  .satx-cell.is-none {
+    border: 1px solid var(--satx-inset-line);
+    border-radius: 12px;
+    background: var(--satx-inset-bg);
+  }
+  .satx-cell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'section btn'
+      'body btn';
+    gap: 4px 12px;
+    padding: 10px 10px 10px 12px;
+
+    &__section {
+      grid-area: section;
+      display: inline-flex;
+      font-size: 12px;
+    }
+    &__body {
+      grid-area: body;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      > .satx-pill {
+        height: 22px;
+        font-size: 11.5px;
+      }
+    }
+    &__meter {
+      flex-basis: 100%;
+      max-width: 72px;
+    }
+    > .satx-btn {
+      grid-area: btn;
+      align-self: center;
+    }
   }
 }

@@ -723,6 +723,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    // "My learning / IELTS prep / Academic": the slashes need room.
+    > span {
+      margin: 0 6px;
+      color: var(--tc-subtle);
+    }
   }
   .applicant-content .applicant-breadcrumb {
     display: none;

@@ -83,7 +83,10 @@
     margin-left: auto;
   }
 
+  // Phones: the desktop 40px gap made the bar 9px wider than a 375px screen
+  // (the page then scrolled sideways); the icons sit right via margin-left.
   @media (max-width: 760px) {
+    gap: 12px;
     padding-left: 16px;
     padding-right: 16px;
   }

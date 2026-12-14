@@ -51,6 +51,7 @@ import OrgMembershipSidebar from '../components/OrgMembershipSidebar';
 import { applicantDegree } from './applicantOverviewModel';
 import { useApplicantOverview } from './ApplicantOverviewContext';
 import { useTypedSelector } from 'src/app/store';
+import { useCanUseSatPrep } from 'src/lib/satPrepAccess';
 import { salesMailto } from '../full-support/fullSupportSales';
 import './applicantNavigation.scss';
 
@@ -120,6 +121,8 @@ function useNavSections() {
   const taskStatus = current.get('status') ?? 'open';
   const onTasks = pathname === applicantLinks.tasks;
   const locked = (on: boolean) => on && communityLocked;
+  // Same rule as the SAT route gate: testers and admins have SAT without Community.
+  const canUseSat = useCanUseSatPrep(account?.managementRole as string | undefined, account?.email);
   const count = (value: number | undefined, accent = false) =>
     value ? <span className={`applicant-section-panel-meta${accent ? ' is-accent' : ''}`}>{value}</span> : undefined;
   const applications = data?.applications.state === 'ready' ? data.applications.data.total : undefined;
@@ -148,7 +151,7 @@ function useNavSections() {
     { key: 'researchPrep', label: t('applicant.researchPrepShort'), to: '/student-hub/research-prep', Icon: FlaskConical, active: matches('/student-hub/research-prep', true) || current.get('section') === 'research-program', locked: locked(true) },
     ...(degree === 'master'
       ? []
-      : [{ key: 'satTestPrep', label: t('applicant.satTestPrep'), to: applicantLinks.satCourse, Icon: Target, active: matches(applicantLinks.satCourse) || matches(applicantLinks.satPrep, true), locked: locked(true) }]),
+      : [{ key: 'satTestPrep', label: t('applicant.satTestPrep'), to: applicantLinks.satCourse, Icon: Target, active: matches(applicantLinks.satCourse) || matches(applicantLinks.satPrep, true), locked: locked(!canUseSat) }]),
     { key: 'ieltsTestPrep', label: t('applicant.ieltsTestPrep'), to: '/student-hub/ielts-prep', Icon: Headphones, active: matches('/student-hub/ielts-prep', true) },
   ];
 
