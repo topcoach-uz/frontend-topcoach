@@ -24,16 +24,36 @@ export function ProgramPayments() {
       void refetch();
     }
   }
-  if (isLoading) return <p role="status">Checking program payments…</p>;
-  if (isError) return <div className="mp-panel"><p>Payment details could not be loaded.</p><button className="mp-secondary" onClick={()=>void refetch()}>Retry payments</button></div>;
-  if (!data?.data.length) return null;
-  return <section className="mp-panel mp-section" aria-label="Program payments">
-    <h2>Ready for payment</h2>
-    <p className="mp-muted">Your agreed prices. Program access starts after CLICK confirms payment.</p>
-    {data.data.map(offer=><div className="mp-row" key={offer.id}>
-      <div><strong>{offer.programName}</strong><p>{new Intl.NumberFormat('en-US').format(offer.amountUzs)} UZS · One-time payment</p></div>
-      <button className="mp-primary" disabled={paying} onClick={()=>void pay(offer)}>Pay for {offer.programName}</button>
-    </div>)}
-    {error && <p role="alert">{error}</p>}
-  </section>;
+  if (isLoading || (!isError && !data?.data.length)) return null;
+  if (isError)
+    return (
+      <p role="alert" className="satx-card fs-notice">
+        Payment details could not be loaded.
+        <button type="button" className="satx-mini-btn" onClick={() => void refetch()}>Retry payments</button>
+      </p>
+    );
+  return (
+    <section className="satx-card" aria-labelledby="fs-pay-title">
+      <div className="satx-card-head">
+        <div>
+          <h2 id="fs-pay-title">Ready for payment</h2>
+          <p className="satx-muted">Your agreed prices. Program access starts after CLICK confirms payment.</p>
+        </div>
+      </div>
+      <ul className="fs-list">
+        {data!.data.map((offer) => (
+          <li className="fs-row" key={offer.id}>
+            <div className="fs-row__main">
+              <span className="fs-row__title">{offer.programName}</span>
+              <span className="fs-row__meta">{new Intl.NumberFormat('en-US').format(offer.amountUzs)} UZS · One-time payment</span>
+            </div>
+            <button type="button" className="satx-btn satx-btn--primary satx-btn--sm" disabled={paying} onClick={() => void pay(offer)}>
+              Pay for {offer.programName}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && <p role="alert" className="fs-error">{error}</p>}
+    </section>
+  );
 }

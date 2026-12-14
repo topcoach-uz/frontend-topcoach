@@ -9,6 +9,7 @@
  */
 
 import React, { useMemo, useState } from "react";
+import { startTest } from "./satRunState";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { message } from "antd";
 import {
@@ -169,29 +170,35 @@ const SatPracticeFlowPage: React.FC = () => {
       message.warning("Pick at least one subtopic");
       return;
     }
+    if (mixed) return;
     setComposing(true);
     try {
-      const skillNames = Array.from(selectedSkills).map((k) => k.split("/").slice(2).join("/"));
+      const skillNames = Array.from(new Set(Array.from(selectedSkills).map((k) => k.split("/").slice(2).join("/"))));
       const requested = count === "unlimited" ? 200 : count;
-      const result = await fetchQuestions({
-        skill: Array.from(new Set(skillNames)).join(","),
-        difficulty: Array.from(difficulties).join(","),
-        limit: requested,
-        order: "random",
-      }).unwrap();
+      // The API splits `skill` on commas, so names that contain one
+      // ("Form, Structure, and Sense") are asked for on their own.
+      const plain = skillNames.filter((s) => !s.includes(","));
+      const groups = [...(plain.length ? [plain.join(",")] : []), ...skillNames.filter((s) => s.includes(","))];
+      const difficulty = Array.from(difficulties).join(",");
+      const pages = await Promise.all(
+        groups.map((skill) => fetchQuestions({ skill, difficulty, limit: requested, order: "random" }).unwrap()),
+      );
+      const seen = new Set<string>();
+      const pool = pages.flatMap((p) => p.items).filter((q) => (seen.has(q.id) ? false : (seen.add(q.id), true)));
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+      }
+      const result = { items: pool.slice(0, requested) };
       if (!result.items.length) {
         message.warning("No questions matched. Try widening filters.");
         return;
       }
-      sessionStorage.setItem("sat-mock-test", JSON.stringify(result.items));
-      sessionStorage.setItem(
-        "sat-mock-test-meta",
-        JSON.stringify({
-          title: `Practice · ${selectedSkills.size} topic${selectedSkills.size > 1 ? "s" : ""}`,
-          section: result.items[0].section,
-          mode: "practice",
-        }),
-      );
+      startTest(result.items, {
+        title: `Practice · ${selectedSkills.size} topic${selectedSkills.size > 1 ? "s" : ""}`,
+        section: ([...selectedSections][0] as Section | undefined) ?? result.items[0]!.section,
+        mode: "practice",
+      });
       navigate("/student-hub/sat-prep/runner");
     } catch {
       message.error("Could not load questions.");
@@ -271,7 +278,10 @@ const SatPracticeFlowPage: React.FC = () => {
       : short
         ? `${eligibleTotal} of ${count}`
         : String(count);
-  const canStart = !composing && selectedSkills.size > 0 && eligibleTotal > 0;
+  // A session is saved under one section, so a set can't mix Math and R&W.
+  const selectedSections = new Set(Array.from(selectedSkills).map((k) => k.split("/")[0]));
+  const mixed = selectedSections.size > 1;
+  const canStart = !composing && selectedSkills.size > 0 && eligibleTotal > 0 && !mixed;
   const skillWord = (n: number) => `${n} ${n === 1 ? "skill" : "skills"}`;
 
   return (
@@ -331,7 +341,7 @@ const SatPracticeFlowPage: React.FC = () => {
             </div>
             <div className="satx-picker__meta">
               <span>
-                {subjectKeys.length} skills
+                {skillWord(subjectKeys.length)}
               </span>
               <span className="satx-legend" aria-label="Dots show which difficulty levels a topic has">
                 <span aria-hidden>Difficulty</span>
@@ -474,6 +484,11 @@ const SatPracticeFlowPage: React.FC = () => {
                 </ul>
               ) : (
                 <p className="satx-muted">Choose at least one skill to build your set.</p>
+              )}
+              {mixed && (
+                <p className="satx-muted satx-tone--warn" role="status">
+                  Practice one section at a time: your set has Math and Reading &amp; Writing skills. Remove one section’s skills to start.
+                </p>
               )}
             </div>
             <hr className="satx-hr" />

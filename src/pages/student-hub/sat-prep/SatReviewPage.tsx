@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { startTest } from "./satRunState";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, BookOpen, Calculator, Flag, Target } from "lucide-react";
 import { message } from "antd";
@@ -29,6 +30,7 @@ export default function SatReviewPage() {
   const [getQuestions, { isFetching }] = useLazyFilterSatQuestionsQuery();
   const [startingSkill, setStartingSkill] = useState<string | null>(null);
   const [section, setSection] = useState<"all" | "math" | "reading-writing">("all");
+  const [allSessions, setAllSessions] = useState(false);
   const mockSessions = data?.mockSessions ?? [];
   const scores = scoreBreakdown(mockSessions);
   const sessions = (data?.recentSessions ?? []).filter((s) => section === "all" || s.section === section);
@@ -43,11 +45,7 @@ export default function SatReviewPage() {
         navigate(`${BASE}/practice`);
         return;
       }
-      sessionStorage.setItem("sat-mock-test", JSON.stringify(result.items));
-      sessionStorage.setItem(
-        "sat-mock-test-meta",
-        JSON.stringify({ title: `${skill.skill} practice`, section: skill.section, mode: "practice" }),
-      );
+      startTest(result.items, { title: `${skill.skill} practice`, section: skill.section, mode: "practice" });
       navigate(`${BASE}/runner`);
     } catch {
       message.error("Could not start practice. Please try again.");
@@ -231,7 +229,7 @@ export default function SatReviewPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {sessions.map((s) => {
+                  {sessions.slice(0, allSessions ? undefined : 10).map((s) => {
                     const pct = s.totalQ ? Math.round((s.correctQ / s.totalQ) * 100) : 0;
                     const isMock = s.estimatedScore != null;
                     return (
@@ -276,7 +274,16 @@ export default function SatReviewPage() {
                 </tbody>
               </table>
             ) : (
-              <p className="satx-empty">No sessions yet. Your completed practice sets and mocks will appear here.</p>
+              <p className="satx-empty">
+                {section === "all"
+                  ? "No sessions yet. Your completed practice sets and mocks will appear here."
+                  : `No recent ${section === "math" ? "Math" : "Reading & Writing"} sessions.`}
+              </p>
+            )}
+            {sessions.length > 10 && (
+              <button type="button" className="satx-link" style={{ marginTop: 14 }} aria-expanded={allSessions} onClick={() => setAllSessions((v) => !v)}>
+                {allSessions ? "Show recent only" : `Show all ${sessions.length} sessions`}
+              </button>
             )}
           </Card>
 

@@ -13,13 +13,14 @@ import {
   baselineTotal,
   continueAction,
   didToday,
+  reviewedToday,
   scoreBreakdown,
   sectionTrend,
   currentWeek,
   streakState,
   weakestSkills,
 } from "./sat-overview-model";
-import { answeredCount, findResumableRun } from "./satRunState";
+import { answeredCount, findResumableRun, startTest } from "./satRunState";
 import { MOCK_TESTS } from "./sat-mock-catalog";
 import { useStudentProfile } from "src/hooks/useStudentHub";
 import { useGetAdmissionsProfileQuery } from "src/app/services/admissionsProfileApi";
@@ -84,15 +85,7 @@ const SatDashboardPage: React.FC = () => {
         navigate(`${BASE}/practice`);
         return;
       }
-      sessionStorage.setItem("sat-mock-test", JSON.stringify(result.items));
-      sessionStorage.setItem(
-        "sat-mock-test-meta",
-        JSON.stringify({
-          title: `${skill.skill} practice`,
-          section: skill.section,
-          mode: "practice",
-        }),
-      );
+      startTest(result.items, { title: `${skill.skill} practice`, section: skill.section, mode: "practice" });
       navigate(`${BASE}/runner`);
     } catch {
       message.error("Could not start practice. Please try again.");
@@ -183,7 +176,7 @@ const SatDashboardPage: React.FC = () => {
     },
     {
       key: "review",
-      done: false,
+      done: reviewedToday(),
       title: marked.length ? `Review ${marked.length} saved question${marked.length === 1 ? "" : "s"}` : "Revisit your saved questions",
       meta: marked.length ? "Check your reasoning and the explanations" : "Flag questions during practice",
       action: (primary: boolean) => (
@@ -203,7 +196,9 @@ const SatDashboardPage: React.FC = () => {
         </Link>
       ),
     },
-  ];
+    // Nothing saved means nothing to review: leave the step out rather than
+    // show a plan that can never be finished.
+  ].filter((s) => s.key !== "review" || marked.length > 0);
   const doneCount = steps.filter((s) => s.done).length;
   const currentStep = steps.find((s) => !s.done)?.key;
 

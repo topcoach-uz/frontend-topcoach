@@ -18,11 +18,41 @@ export interface SavedRun {
   savedAt: number;
 }
 
-export function runKey(questions: { id: string }[], meta: { mode?: string; mockId?: string }): string {
+export function runKey(questions: { id: string }[], meta: { mode?: string; mockId?: string; startId?: string }): string {
   const ids = questions.map((q) => q.id).join(',');
   let h = 0;
   for (let i = 0; i < ids.length; i++) h = (h * 31 + ids.charCodeAt(i)) | 0;
-  return `${RUN_PREFIX}${meta.mode ?? 'practice'}:${meta.mockId ?? ''}:${questions.length}:${(h >>> 0).toString(36)}`;
+  // `startId` makes each Start a new run: mocks and packs compose the same
+  // questions every time, so without it a fresh start resumed the old run
+  // (or, if its clock had run out, auto-submitted it at once).
+  return `${RUN_PREFIX}${meta.mode ?? 'practice'}:${meta.mockId ?? ''}:${meta.startId ?? ''}:${questions.length}:${(h >>> 0).toString(36)}`;
+}
+
+export interface TestMetaInput {
+  title: string;
+  section?: 'math' | 'reading-writing';
+  mode: 'mock' | 'pack' | 'practice';
+  durationMin?: number;
+  mockId?: string;
+}
+
+/**
+ * Start a test from scratch: store its questions and meta with a new start id
+ * and drop the previous test's saved run. Resuming goes through the runner
+ * without calling this, so it keeps the stored start id and finds its run.
+ */
+export function startTest<T extends { id: string }>(questions: T[], meta: TestMetaInput) {
+  try {
+    const prevRaw = sessionStorage.getItem(TEST_KEY);
+    const prevMeta = sessionStorage.getItem(TEST_META_KEY);
+    if (prevRaw) clearRun(runKey(JSON.parse(prevRaw), prevMeta ? JSON.parse(prevMeta) : {}));
+  } catch {
+    /* unreadable leftovers: nothing to clear */
+  }
+  const full = { ...meta, startId: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
+  sessionStorage.setItem(TEST_KEY, JSON.stringify(questions));
+  sessionStorage.setItem(TEST_META_KEY, JSON.stringify(full));
+  return full;
 }
 
 export function loadRun(key: string): SavedRun | null {
@@ -42,9 +72,26 @@ export function saveRun(key: string, run: SavedRun) {
   }
 }
 
+const notesKey = (key: string) => `${key}:notes`;
+export function loadNotes(key: string): Record<string, string> {
+  try {
+    return JSON.parse(sessionStorage.getItem(notesKey(key)) || '{}') as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+export function saveNotes(key: string, notes: Record<string, string>) {
+  try {
+    sessionStorage.setItem(notesKey(key), JSON.stringify(notes));
+  } catch {
+    /* quota: notes just won't survive a reload */
+  }
+}
+
 export function clearRun(key: string) {
   try {
     sessionStorage.removeItem(key);
+    sessionStorage.removeItem(notesKey(key));
   } catch {
     /* ignore */
   }

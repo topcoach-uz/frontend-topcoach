@@ -322,3 +322,20 @@ export function currentWeek(dates: string[], now = new Date()) {
     };
   });
 }
+
+// "Review saved questions" in Today's plan: done once a saved question is opened today.
+const REVIEWED_KEY = "sat-reviewed-on";
+export function markReviewedToday(now: Date = new Date()) {
+  try {
+    localStorage.setItem(REVIEWED_KEY, localDay(now));
+  } catch {
+    /* private mode: the plan just won't tick this step */
+  }
+}
+export function reviewedToday(now: Date = new Date()) {
+  try {
+    return localStorage.getItem(REVIEWED_KEY) === localDay(now);
+  } catch {
+    return false;
+  }
+}

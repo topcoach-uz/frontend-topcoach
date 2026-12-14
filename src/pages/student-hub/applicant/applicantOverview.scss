@@ -1110,10 +1110,14 @@ $vibrant-muted: #5f5650;
     inset: -28px 0;
     z-index: -1;
     pointer-events: none;
+    // Each light sits fully inside the layer (centre ± size stays within
+    // 0–100%) and reaches transparent before its edge. The old ones were
+    // centred near the corners, so they were cut off mid-colour and showed
+    // as a hard-edged box behind the stat cards.
     background:
-      radial-gradient(38% 46% at 8% 10%, rgba(139, 0, 0, 0.16), transparent 70%),
-      radial-gradient(34% 40% at 92% 38%, rgba(232, 160, 150, 0.32), transparent 72%),
-      radial-gradient(40% 44% at 22% 92%, rgba(246, 205, 170, 0.36), transparent 72%);
+      radial-gradient(closest-side at 22% 26%, rgba(139, 0, 0, 0.12), transparent),
+      radial-gradient(closest-side at 80% 40%, rgba(232, 160, 150, 0.3), transparent),
+      radial-gradient(closest-side at 30% 78%, rgba(246, 205, 170, 0.34), transparent);
     // No blur filter: these gradients already fade to transparent, and a
     // filtered layer here is re-sampled by every glass card stacked on it.
   }

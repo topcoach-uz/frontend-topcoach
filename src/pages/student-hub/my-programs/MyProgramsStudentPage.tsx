@@ -1,77 +1,241 @@
-import { ProgramPayments } from './ProgramPayments';
-import { downloadProgramReport } from "src/app/services/programReports";
+/**
+ * Full Support (`/student-hub?section=others&target=full-support`) and My
+ * Programs (`/student-hub/my-programs`): one workspace per program enrollment
+ * with Overview, Lessons, Tasks, Mentors and Programs tabs (Figma "Full
+ * Support · Redesign").
+ *
+ * - On the Full Support route the student's Full Support enrollment opens
+ *   directly; without one they see the sales / payment page.
+ * - On My Programs a single current program opens directly; otherwise the
+ *   program list shows until one is chosen (`?program=` / `?enrollment=`).
+ */
 import { useEffect, useState } from 'react';
-import { applicantLinks } from 'src/lib/applicantWorkspace';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { CalendarDays, ArrowUpRight, ArrowRight, Users, Clock, Layers } from 'lucide-react';
-import { useGetMyMentoringProgramsQuery, type StudentProgram, type ProgramTask } from 'src/app/services/studentProgramsApi';
-import type {SessionLogDto} from 'src/app/services/fullSupportApi';
-import { selectProgramEnrollment, programDisplayName, roleNames, currentPrograms, latestPrograms, programUrl, safeWebUrl, taskStatus } from './programModel';
-import {nextLesson,lessonLabel,mentorTaskLink} from '../full-support/fullSupportOverviewModel';
-import {FullSupportPaymentGate} from '../full-support/FullSupportPaymentGate';
-import './myPrograms.scss';
-import { useSegmentThumb, SegmentThumb } from 'src/components/student-hub/ui/SegmentThumb';
-const time=(value:string)=>new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tashkent'}).format(new Date(value));
-const date=(value:string)=>new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Tashkent'}).format(new Date(value));
-const stateLabels={active:'Active',scheduled:'Starts soon',expired:'Access ended',revoked:'Enrollment ended'};
-const tabs=['Overview','Lessons','Tasks','Mentors'] as const;
-export default function MyProgramsStudentPage(){
- const q=useGetMyMentoringProgramsQuery(undefined,{pollingInterval:30000,refetchOnMountOrArgChange:true,refetchOnFocus:true});
- const [params,setParams]=useSearchParams();const location=useLocation();const [lesson,setLesson]=useState<SessionLogDto|null>(null);
- const [downloading,setDownloading]=useState(false);const [reportError,setReportError]=useState<{enrollmentId:string;message:string}|null>(null);
- const data=q.currentData?.data;const all=latestPrograms(data?.programs??[]);const current=currentPrograms(all);
- const legacy=location.pathname!=='/student-hub/my-programs';const requested=params.get('program')||(legacy?'full_support':null);
- const requestedEnrollment=params.get('enrollment');
- const program=selectProgramEnrollment(data?.programs??[],requested,requestedEnrollment);
- useEffect(()=>{if(params.get('programPayment')!=='returned'||program?.state==='active')return;let checks=0;const timer=window.setInterval(()=>{void q.refetch();if(++checks>=40)window.clearInterval(timer);},3000);return()=>window.clearInterval(timer);},[params,program?.state,q.refetch]);
- useEffect(()=>{setLesson(null);setReportError(null);},[program?.id]);
- const canUse=(tool:string)=>!program||(program.capabilities??program.enabledTools??['lessons','tasks','milestones','reports','progress']).includes(tool);
- const visibleTabs=tabs.filter(t=>t==='Lessons'?canUse('lessons'):t==='Tasks'?canUse('tasks'):true);
- const selectedTab=params.get('tab');const tab=visibleTabs.find(t=>t.toLowerCase()===selectedTab)||'Overview';
- const tabsThumb=useSegmentThumb<HTMLDivElement>(tab);
- const selectTab=(value:string)=>{const next=new URLSearchParams(params);next.set('tab',value.toLowerCase());setParams(next);setLesson(null);};
- const tasks=(list:ProgramTask[],name?:string)=><div className="mp-rows">{list.length?list.map(t=><div className="mp-row" key={t.id}><div>{name&&<small className="mp-badge">{name}</small>}<Link to={mentorTaskLink(t.id)}>{t.task}</Link><p>Due {date(t.deadline)} · {t.mentorName}</p></div><span className="mp-badge">{taskStatus[t.status]}</span></div>):<p className="mp-empty">No assignments yet. Your mentor’s tasks and feedback will appear here.</p>}</div>;
- const mentors=(p:StudentProgram)=><div className="mp-rows">{p.roles.map(role=>{const m=p.mentors.find(m=>m.role===role);return <div className="mp-row" key={role}><div className="mp-person"><span className="mp-avatar">{m?m.name.split(/\s+/).map(s=>s[0]).slice(0,2).join(''):<Users size={18}/>}</span><div><strong>{m?.name||'Not assigned yet'}</strong><p>{roleNames[role]||role} mentor</p></div></div>{m&&<Link to="/student-hub?section=messages">Messages <ArrowUpRight size={14}/></Link>}</div>})}{p.mentors.filter(m=>m.role==='legacy').map(m=><div className="mp-row" key={m.id}><div><strong>{m.name}</strong><p>Existing mentor</p></div><Link to="/student-hub?section=messages">Messages</Link></div>)}</div>;
- const lessonCard=(p:StudentProgram)=>{const next=nextLesson(p.sessions);return <section className="mp-panel"><div className="mp-eyebrow"><CalendarDays size={16}/>Next lesson</div>{next?<><h3>{next.description||'Mentoring session'}</h3><p>{time(next.dateTime)}</p><p className="mp-muted">{next.mentorName} · {next.duration}</p><button className="mp-primary" onClick={()=>setLesson(next)}>Lesson details <ArrowUpRight size={16}/></button></>:<><h3>Your schedule is coming soon</h3><p className="mp-muted">Your mentor’s next program lesson will appear here.</p></>}</section>};
- if(q.isLoading||(!data&&q.isFetching))return <section className="my-programs"><h1>My Programs</h1><p role="status">Loading your programs…</p></section>;
- if(q.isError||!data)return <section className="my-programs"><h1>My Programs</h1><div role="alert"><p>We couldn’t load your programs. Please try again.</p><button className="mp-secondary" onClick={()=>void q.refetch()}>Try again</button></div></section>;
- if(legacy&&!program)return <FullSupportPaymentGate/>;
- const shared=!!(data.unscopedSessions.length||data.unscopedTasks.length||data.unscopedMilestones?.length);
- const sessionRows=(sessions:SessionLogDto[])=><div className="mp-rows">{sessions.length?sessions.map(s=><div className="mp-row" key={s.id}><div><button className="mp-link" onClick={()=>setLesson(s)}>{s.description||'Mentoring session'}</button><p>{time(s.dateTime)} · {s.mentorName} · {s.actualDurationMinutes!=null?s.actualDurationMinutes+' min actual':s.duration+' planned'}</p></div><span className="mp-badge">{lessonLabel(s)}</span></div>):<p className="mp-empty">No lessons recorded for this program yet.</p>}</div>;
- return <section className="my-programs">
- <ProgramPayments/>
- {params.get('programPayment')==='returned'&&program?.state!=='active'&&<p role="status">Waiting for CLICK confirmation. Returning here alone does not confirm payment. <button className="mp-secondary" onClick={()=>void q.refetch()}>Check access</button></p>}
- <header className="mp-heading"><div><h1>{program?programDisplayName(program):'My Programs'}</h1><p>{program?'Your mentors, lessons, and next steps.':'Your next lessons and tasks across your programs.'}</p></div>{q.isFetching&&<small role="status">Updating…</small>}</header>
- {program&&(data.programs.length>1)&&<div className="mp-switcher"><Link to={programUrl()}>← All programs</Link><label>Program <select aria-label="Switch program" value={program.id} onChange={e=>{setParams({enrollment:e.target.value});setLesson(null);}}>{data.programs.map(p=><option value={p.id} key={p.id}>{programDisplayName(p)} · {date(p.startsAt)} · {stateLabels[p.state]}</option>)}</select></label></div>}
- {!program&&(requested||requestedEnrollment)&&<p role="status">You don’t have an enrollment for that program. Your available programs are below.</p>}
- {!program&&<><div className="mp-program-grid">{all.map(p=>{const next=nextLesson(p.sessions);return <Link className="mp-program-card" to={programUrl(p.program)+'&enrollment='+encodeURIComponent(p.id)} key={p.id}><div className="mp-row"><h2>{programDisplayName(p)}</h2><ArrowUpRight size={18}/></div><span className="mp-badge">{stateLabels[p.state]}</span><p>{p.mentors.length} mentors assigned · {p.tasks.filter(t=>t.status==='assigned'||t.status==='revision_requested').length} tasks to do</p><p>{next?'Next: '+time(next.dateTime):'No upcoming lesson'}</p><small>{p.accessEndsAt?'Access until '+time(p.accessEndsAt):'Access: no end date set'}</small></Link>})}</div>{!all.length&&<section className="mp-empty-state" aria-labelledby="mp-empty-title">
-  <span className="mp-empty-state__icon" aria-hidden><Layers size={22}/></span>
-  <h2 id="mp-empty-title">No programs yet</h2>
-  <p>When you join a mentoring program, your mentors, lessons and tasks come together here.</p>
-  <div className="mp-empty-state__actions">
-   <Link className="mp-primary" to="/student-hub?section=others&target=full-support">Explore Full Support <ArrowRight size={16}/></Link>
-   <Link className="mp-secondary" to="/programs">Browse programs</Link>
-  </div>
- </section>}
- {current.length>1&&<div className="mp-two mp-section"><section><h2>Next lessons</h2>{current.map(p=>({p,next:nextLesson(p.sessions)})).filter(x=>x.next).sort((a,b)=>Date.parse(a.next!.dateTime)-Date.parse(b.next!.dateTime)).slice(0,3).map(({p,next})=><div className="mp-row" key={next!.id}><div><span className="mp-badge">{programDisplayName(p)}</span><h3>{next!.description||'Mentoring session'}</h3><p>{time(next!.dateTime)}</p><Link to={programUrl(p.program)+'&tab=lessons'}>View lesson →</Link></div></div>)}{!current.some(p=>nextLesson(p.sessions))&&<p className="mp-empty">No upcoming program lessons.</p>}</section><section><h2>Tasks needing attention</h2>{current.flatMap(p=>p.tasks.filter(t=>t.status==='assigned'||t.status==='revision_requested').map(t=>({p,t}))).sort((a,b)=>a.t.deadline.localeCompare(b.t.deadline)).slice(0,3).map(({p,t})=><div key={t.id}>{tasks([t],programDisplayName(p))}</div>)}{!current.some(p=>p.tasks.some(t=>t.status==='assigned'||t.status==='revision_requested'))&&<p className="mp-empty">You’re caught up on program tasks.</p>}</section></div>}</>}
- {program&&<>
- {canUse('reports')&&<div className="mp-row"><button className="mp-secondary" disabled={downloading} onClick={async()=>{setDownloading(true);setReportError(null);try{await downloadProgramReport(program.id,'my',programDisplayName(program));}catch{setReportError({enrollmentId:program.id,message:'Could not download your program report. Please try again.'});}finally{setDownloading(false);}}}>{downloading?'Preparing PDF…':'Download program PDF'}</button>{reportError?.enrollmentId===program.id&&<p role="alert">{reportError.message}</p>}</div>}
- <div className="mp-access"><span className="mp-badge">{stateLabels[program.state]}</span><div><small>Enrolled</small>{date(program.startsAt)}</div>{program.teachingEndsAt&&<div><small>Teaching ends</small>{time(program.teachingEndsAt)}</div>}<div><small>Access until</small>{program.accessEndsAt?time(program.accessEndsAt):'No end date set'}</div></div>
- {program.state==='scheduled'&&<p className="mp-notice">Your program starts {date(program.startsAt)}. Your assigned mentors and schedule are shown below.</p>}
- {['expired','revoked'].includes(program.state)&&<p className="mp-notice">This enrollment has ended. Your lesson records remain available here. Contact your program team about renewal.</p>}
- <div ref={tabsThumb.ref} data-lens={tabsThumb.lens} className="mp-tabs" role="tablist" aria-label="Program sections"><SegmentThumb style={tabsThumb.style}/>{visibleTabs.map(t=><button role="tab" aria-selected={tab===t} id={'mp-tab-'+t} aria-controls="mp-content" key={t} onClick={()=>selectTab(t)}>{t}{t==='Tasks'?' ('+program.tasks.length+')':''}</button>)}</div>
- <div role="tabpanel" id="mp-content" aria-labelledby={'mp-tab-'+tab}>
- {tab==='Overview'&&<><div className="mp-two">{canUse("lessons")&&lessonCard(program)}<section className="mp-panel"><div className="mp-eyebrow"><Users size={16}/>Your mentors</div>{mentors(program)}</section></div>
- {canUse('progress')&&!!program.progress?.length&&<section className="mp-panel mp-section"><h2>Your program progress</h2>{program.progress.map(item=><div key={item.key}><div className="mp-row"><span>{item.key}</span><span>{item.percent}%{item.target?' · '+item.target:''}</span></div><progress aria-label={item.key} max={100} value={item.percent}/></div>)}</section>}
- {program.allocatedMinutes!=null&&<section className="mp-panel mp-section"><div className="mp-row"><h2>Your mentoring hours</h2><span>{((program.remainingMinutes||0)/60).toLocaleString(undefined,{maximumFractionDigits:2})} of {((program.allocatedMinutes||0)/60).toLocaleString()} hours left</span></div><progress aria-label="Mentoring hours used" max={program.allocatedMinutes||1} value={program.usedMinutes}/><p>{(program.usedMinutes/60).toLocaleString(undefined,{maximumFractionDigits:2})} hours used · Actual completed work</p>{safeWebUrl(program.roadmapUrl)&&<a href={safeWebUrl(program.roadmapUrl)} target="_blank" rel="noopener noreferrer">View your roadmap ↗</a>}</section>}
- {canUse('milestones')&&<section className="mp-section"><div className="mp-row"><h2>Your mentoring goals</h2><span><Clock size={14}/> {(program.usedMinutes/60).toLocaleString(undefined,{maximumFractionDigits:2})} program hours completed</span></div>{program.milestones.map(m=><div className="mp-row" key={m.id}><span>{m.label}{m.description?' — '+m.description:''}{m.date?' · '+date(m.date):''}</span><span className="mp-badge">{m.done?'Completed':'In progress'}</span></div>)}{!program.milestones.length&&<p className="mp-empty">Your mentor hasn’t added goals yet.</p>}{program.program==='full_support'&&<p className="mp-muted">Included learning: Community and SAT Prep · <Link to={applicantLinks.admissions}>Open My Learning →</Link></p>}</section>}
- {canUse("tasks")&&<section className="mp-section"><div className="mp-row"><h2>Your next steps</h2><button className="mp-link" onClick={()=>selectTab('Tasks')}>View all tasks →</button></div>{tasks(program.tasks.filter(t=>t.status!=='approved').slice(0,3))}</section>}</>}
- {tab==='Lessons'&&<><h2>Program lessons</h2>{sessionRows(program.sessions)}</>}
- {tab==='Tasks'&&<><h2>Assignments & feedback</h2><p className="mp-muted">Opening an assignment takes you to your shared Tasks workspace.</p>{tasks(program.tasks)}<p className="mp-muted"><Link to="/student-hub/tasks?source=assigned">View all mentor tasks →</Link></p></>}
- {tab==='Mentors'&&<><h2>Your program team</h2>{mentors(program)}</>}
- </div></>}
- {shared&&<section className="mp-section mp-shared"><h2>{data.legacyHistoryLabel||"Other mentoring work (program unconfirmed)"}</h2><p className="mp-muted">These existing records haven’t been linked to a program. They stay together here.</p>{sessionRows(data.unscopedSessions)}{tasks(data.unscopedTasks)}{data.unscopedMilestones?.map(m=><div className="mp-row" key={m.id}><span>{m.label}{m.date?" · "+date(m.date):""}</span><span className="mp-badge">{m.done?"Completed":"In progress"}</span></div>)}<Link to="/student-hub/tasks?source=assigned">Open all mentor tasks →</Link></section>}
- {lesson&&<section className="mp-lesson-detail" aria-label="Lesson details"><div className="mp-row"><h2>{lesson.description||'Mentoring session'}</h2><button className="mp-secondary" onClick={()=>setLesson(null)}>Close</button></div><p>{time(lesson.dateTime)} · Tashkent (UTC+5)</p><p>{lesson.mentorName} · {lessonLabel(lesson)}</p><p>Attendance: {lesson.attendance==='unknown'?'Not recorded':lesson.attendance}</p>{lesson.sharedNotes&&<><h3>Shared notes</h3><p className="mp-preserve">{lesson.sharedNotes}</p></>}{safeWebUrl(lesson.meetingLink)&&<a className="mp-primary" href={safeWebUrl(lesson.meetingLink)} target="_blank" rel="noopener noreferrer">Open meeting ↗</a>}</section>}
- {all.length>0&&<p className="mp-footer">All times in Tashkent (UTC+5)</p>}
- </section>;
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { message } from 'antd';
+import { ArrowRight, Download, MessageCircle } from 'lucide-react';
+import { useGetMyMentoringProgramsQuery, type StudentProgram, type StudentPrograms } from 'src/app/services/studentProgramsApi';
+import { downloadProgramReport } from 'src/app/services/programReports';
+import { FullSupportGatePage } from './FullSupportGatePage';
+import { salesMailto } from '../full-support/fullSupportSales';
+import { ProgramPayments } from './ProgramPayments';
+import { latestPrograms, programDisplayName, programUrl, selectProgramEnrollment } from './programModel';
+import { FsShell, ProgramSwitcher, useMentorChat, useNow } from './fsShell';
+import { LessonsTab, MentorsTab, OverviewTab, ProgramsTab, TasksTab, type FsTab, type TabProps } from './fsTabs';
+import { LessonRow, Pill, TaskRow } from './fsParts';
+import { date, orderLessons, primaryMentor } from './fsModel';
+
+const STATE: Record<StudentProgram['state'], [string, string]> = {
+  active: ['Active', 'ok'],
+  scheduled: ['Starts soon', 'info'],
+  expired: ['Access ended', 'neutral'],
+  revoked: ['Enrollment ended', 'neutral'],
+};
+const ALL_TOOLS = ['lessons', 'tasks', 'milestones', 'reports', 'progress'];
+
+export default function MyProgramsStudentPage() {
+  const q = useGetMyMentoringProgramsQuery(undefined, { pollingInterval: 30000, refetchOnMountOrArgChange: true, refetchOnFocus: true });
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const now = useNow();
+  const chat = useMentorChat();
+  const [downloading, setDownloading] = useState(false);
+
+  const { refetch } = q;
+  const data = q.currentData?.data;
+  const all = latestPrograms(data?.programs ?? []);
+  const legacy = location.pathname !== '/student-hub/my-programs';
+  const requested = params.get('program') || (legacy ? 'full_support' : null);
+  const requestedEnrollment = params.get('enrollment');
+  const program = selectProgramEnrollment(data?.programs ?? [], requested, requestedEnrollment);
+
+  // Back from CLICK: poll until the enrollment turns active (2 minutes at most).
+  const returned = params.get('programPayment') === 'returned';
+  useEffect(() => {
+    if (!returned || program?.state === 'active') return;
+    let checks = 0;
+    const timer = window.setInterval(() => {
+      void refetch();
+      if (++checks >= 40) window.clearInterval(timer);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [returned, program?.state, refetch]);
+
+  const canUse = (tool: string) => !program || (program.capabilities ?? program.enabledTools ?? ALL_TOOLS).includes(tool);
+  const tabs: FsTab[] = program
+    ? (['overview', 'programs', 'lessons', 'tasks', 'mentors'] as FsTab[]).filter((t) => (t === 'lessons' || t === 'tasks' ? canUse(t) : true))
+    : [];
+  const asked = params.get('tab') as FsTab | null;
+  const tab: FsTab = asked && tabs.includes(asked) ? asked : 'overview';
+  const goTab = (t: FsTab) => {
+    const next = new URLSearchParams(params);
+    if (t === 'overview') next.delete('tab');
+    else next.set('tab', t);
+    setParams(next);
+    window.scrollTo({ top: 0 });
+  };
+
+  const baseTitle = legacy ? 'Full Support' : 'My Programs';
+  if (q.isLoading || (!data && q.isFetching))
+    return (
+      <FsShell title={baseTitle} trail={baseTitle}>
+        <p role="status" className="satx-state">
+          Loading your programs…
+        </p>
+      </FsShell>
+    );
+  if (q.isError || !data)
+    return (
+      <FsShell title={baseTitle} trail={baseTitle}>
+        <div role="alert" className="satx-card fs-alert">
+          <h2>We couldn’t load your programs.</h2>
+          <p className="satx-muted">Check your connection and try again.</p>
+          <button type="button" className="satx-btn satx-btn--outline" onClick={() => void q.refetch()}>
+            Try again
+          </button>
+        </div>
+      </FsShell>
+    );
+
+  // Full Support route, not enrolled in Full Support: sales and payment.
+  if (legacy && !program) return <FullSupportGatePage programs={all} now={now} />;
+
+  const shared = !!(data.unscopedSessions.length || data.unscopedTasks.length || data.unscopedMilestones?.length);
+  const sharedSection = shared && <SharedHistory data={data} now={now} />;
+  const paymentNotice = returned && program?.state !== 'active' && (
+    <p role="status" className="satx-card fs-notice">
+      Waiting for CLICK to confirm your payment. Returning here alone doesn’t confirm it.
+      <button type="button" className="satx-mini-btn" onClick={() => void q.refetch()}>
+        Check access
+      </button>
+    </p>
+  );
+
+  // My Programs with no program chosen: the list.
+  if (!program)
+    return (
+      <FsShell title="My Programs" trail="My Programs">
+        <div className="satx-page">
+          <ProgramPayments />
+          {paymentNotice}
+          {(requested || requestedEnrollment) && (
+            <p role="status" className="satx-card fs-notice">
+              You don’t have an enrollment for that program. Your available programs are below.
+            </p>
+          )}
+          <ProgramsTab programs={all} now={now} />
+          {sharedSection}
+        </div>
+      </FsShell>
+    );
+
+  const name = programDisplayName(program);
+  const mentor = primaryMentor(program, now);
+  const contact = salesMailto(undefined);
+  const tabProps: TabProps = { program, now, canUse, onMessage: chat.open, goTab, contact };
+  const [stateLabel, stateTone] = STATE[program.state];
+  const download = async () => {
+    setDownloading(true);
+    try {
+      await downloadProgramReport(program.id, 'my', name);
+    } catch {
+      message.error('Could not download your program report. Please try again.');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  return (
+    <FsShell
+      title={name}
+      trail={`${name} · ${tab[0]!.toUpperCase() + tab.slice(1)}`}
+      crumbs={legacy ? undefined : [{ label: 'My Programs', to: programUrl() }, { label: name }]}
+      switcher={
+        <ProgramSwitcher
+          value={program.id}
+          stateLabel={stateLabel}
+          stateTone={stateTone}
+          label={`since ${date(program.startsAt)}`}
+          options={data.programs.map((p) => ({ id: p.id, name: programDisplayName(p), meta: `Since ${date(p.startsAt)}`, stateLabel: STATE[p.state][0], stateTone: STATE[p.state][1] }))}
+          onChange={(id) => {
+            const target = data.programs.find((p) => p.id === id);
+            if (target) navigate(`${programUrl(target.program)}&enrollment=${encodeURIComponent(id)}`);
+          }}
+        />
+      }
+      actions={
+        <>
+          {canUse('reports') && (
+            <button type="button" className="satx-btn satx-btn--outline" disabled={downloading} onClick={() => void download()}>
+              <Download size={16} aria-hidden /> {downloading ? 'Preparing…' : <><span className="fs-hide-phone">Download report</span><span className="fs-only-phone">Report</span></>}
+            </button>
+          )}
+          {mentor && (
+            <button type="button" className="satx-btn satx-btn--primary" disabled={chat.opening} onClick={() => void chat.open(mentor)}>
+              <MessageCircle size={16} aria-hidden /> Message mentor
+            </button>
+          )}
+        </>
+      }
+      tabs={tabs}
+      active={tab}
+    >
+      <div className="satx-page" key={tab}>
+        <ProgramPayments />
+        {paymentNotice}
+        {program.state === 'scheduled' && (
+          <p className="satx-card fs-notice">Your program starts {date(program.startsAt)}. Your mentors and schedule are below.</p>
+        )}
+        {(program.state === 'expired' || program.state === 'revoked') && (
+          <p className="satx-card fs-notice">
+            This enrollment has ended. Your lessons and notes stay available here.
+            <a className="satx-link" href={contact}>
+              Ask about renewal <ArrowRight size={14} aria-hidden />
+            </a>
+          </p>
+        )}
+        {tab === 'overview' && <OverviewTab {...tabProps} />}
+        {tab === 'lessons' && <LessonsTab {...tabProps} />}
+        {tab === 'tasks' && <TasksTab {...tabProps} />}
+        {tab === 'mentors' && <MentorsTab {...tabProps} />}
+        {tab === 'programs' && <ProgramsTab programs={all} now={now} currentId={program.id} />}
+        {tab === 'overview' && sharedSection}
+      </div>
+      {chat.modal}
+    </FsShell>
+  );
 }
+
+/** Older lessons and tasks that were never linked to a program. */
+function SharedHistory({ data, now }: { data: StudentPrograms; now: number }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const lessons = orderLessons(data.unscopedSessions, now).all;
+  return (
+    <section className="satx-card" aria-labelledby="fs-shared-title">
+      <div className="satx-card-head">
+        <div>
+          <h2 id="fs-shared-title">Other mentoring work</h2>
+          <p className="satx-muted">Earlier lessons and tasks that aren’t linked to a program. They stay together here.</p>
+        </div>
+      </div>
+      <ul className="fs-list">
+        {lessons.map((s) => (
+          <LessonRow key={s.id} s={s} now={now} live={false} open={open === s.id} onToggle={() => setOpen(open === s.id ? null : s.id)} />
+        ))}
+        {data.unscopedTasks.map((t) => (
+          <TaskRow key={t.id} task={t} />
+        ))}
+        {data.unscopedMilestones?.map((m) => (
+          <li className="fs-row" key={m.id}>
+            <div className="fs-row__main">
+              <span className="fs-row__title">{m.label}</span>
+              {m.date && <span className="fs-row__meta">{date(m.date)}</span>}
+            </div>
+            <Pill tone={m.done ? 'ok' : 'neutral'}>{m.done ? 'Completed' : 'In progress'}</Pill>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+

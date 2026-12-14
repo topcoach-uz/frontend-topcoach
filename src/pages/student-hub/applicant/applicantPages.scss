@@ -853,6 +853,10 @@
 .applicant-page .applicant-editor input.applicant-title-input.ant-input,
 .applicant-page .applicant-editor textarea.applicant-writing.ant-input {
   background: transparent !important;
+  // Plain text on the white sheet: the workspace's glass-field blur would
+  // only add a square blur layer under the essay (invisible, but costly).
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   outline: none; // text fields match :focus-visible on mouse focus too; the sheet's focus ring covers it
 }
 .applicant-editor__prompt {
