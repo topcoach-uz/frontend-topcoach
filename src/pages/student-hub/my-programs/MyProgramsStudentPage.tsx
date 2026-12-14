@@ -15,7 +15,7 @@ import { message } from 'antd';
 import { ArrowRight, Download, MessageCircle } from 'lucide-react';
 import { useGetMyMentoringProgramsQuery, type StudentProgram, type StudentPrograms } from 'src/app/services/studentProgramsApi';
 import { downloadProgramReport } from 'src/app/services/programReports';
-import { FullSupportPaymentGate } from '../full-support/FullSupportPaymentGate';
+import { FullSupportGatePage } from './FullSupportGatePage';
 import { salesMailto } from '../full-support/fullSupportSales';
 import { ProgramPayments } from './ProgramPayments';
 import { latestPrograms, programDisplayName, programUrl, selectProgramEnrollment } from './programModel';
@@ -98,7 +98,7 @@ export default function MyProgramsStudentPage() {
     );
 
   // Full Support route, not enrolled in Full Support: sales and payment.
-  if (legacy && !program) return <FullSupportPaymentGate programs={all} now={now} />;
+  if (legacy && !program) return <FullSupportGatePage programs={all} now={now} />;
 
   const shared = !!(data.unscopedSessions.length || data.unscopedTasks.length || data.unscopedMilestones?.length);
   const sharedSection = shared && <SharedHistory data={data} now={now} />;

@@ -8,6 +8,7 @@ import { Meter } from 'src/components/sat-prep/satx/primitives';
 import { ViewTabs } from 'src/components/student-hub/ui';
 import { nextLesson, plannedMinutes } from '../full-support/fullSupportOverviewModel';
 import { programDisplayName, programUrl, safeWebUrl } from './programModel';
+import { ProgramsEmpty } from '../full-support/FullSupportPaymentGate';
 import {
   Avatar,
   DateTile,
@@ -691,22 +692,5 @@ function ProgramLessonRow({ p, s, hot }: { p: StudentProgram; s: SessionLogDto; 
         {programDisplayName(p)}
       </Pill>
     </li>
-  );
-}
-
-export function ProgramsEmpty({ browse }: { browse?: string }) {
-  return (
-    <section className="satx-card fs-empty-row" aria-label="No programs yet">
-      <Tile icon={Layers} tone="muted" />
-      <div className="fs-row__main">
-        <span className="fs-row__title">No programs enrolled yet</span>
-        <span className="fs-row__meta">Your mentoring programs will appear here after enrollment.</span>
-      </div>
-      {browse && (
-        <a className="satx-btn satx-btn--outline satx-btn--sm" href={browse} target="_blank" rel="noopener noreferrer">
-          Browse programs <ArrowRight size={14} aria-hidden />
-        </a>
-      )}
-    </section>
   );
 }
