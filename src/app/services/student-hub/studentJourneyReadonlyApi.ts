@@ -2,6 +2,7 @@
  * API service for counselors/admins to view student "My Journey" data in read-only mode
  */
 import { RtkApi } from '../api';
+import type { StudentMentor } from '../fullSupportApi';
 import { 
   StudentProfile,
   StudentEssay,
@@ -11,7 +12,25 @@ import {
 } from './types';
 
 // Types for the read-only API responses
-interface CollegeApplication {
+export interface LearningActivity {
+  lessons: number;
+  researchVideos: number;
+  liveClasses: number;
+  mentoring: number;
+  support: number;
+}
+
+export interface MentorAssignments {
+  mentors: StudentMentor[];
+  programs: { code: string; name: string | null }[];
+}
+
+export interface CollegeApplication {
+  university?: { name?: string | Record<string, string> };
+  program?: { programName: string };
+  major?: string;
+  category?: string;
+  submittedAt?: string;
   id: string;
   universityId?: string;
   universityName?: string;
@@ -40,6 +59,7 @@ export interface FullSupportSessionLog {
   duration: string;
   description: string;
   done: boolean;
+  outcome?: 'scheduled' | 'held' | 'cancelled' | 'rescheduled' | 'student_no_show' | 'mentor_no_show';
   meetingLink: string | null;
   mentorName: string | null;
   mentorAvatarUrl: string | null;
@@ -49,12 +69,14 @@ interface DashboardStats {
   totalApplications: number;
   submittedApplications: number;
   totalEssays: number;
+  finalizedEssays: number;
   inProgressEssays: number;
   totalDocuments: number;
   totalScholarships: number;
 }
 
 interface StudentDashboard {
+  student?: { name?: string; email?: string };
   profile: StudentProfile | null;
   stats: DashboardStats;
 }
@@ -142,6 +164,14 @@ export const studentJourneyReadonlyApi = RtkApi.injectEndpoints({
       }),
     }),
 
+    getStudentJourneyMentors: builder.query<{ data: MentorAssignments }, string>({
+      query: (userId) => `/student-journey/${encodeURIComponent(userId)}/mentors`,
+    }),
+
+    getStudentLearningActivity: builder.query<{ data: LearningActivity }, string>({
+      query: (userId) => `/student-journey/${encodeURIComponent(userId)}/learning-activity`,
+    }),
+
     // Get student mentor bookings (joined sessions)
     getStudentJourneyMentorBookings: builder.query<{ data: any[] }, string>({
       query: (userId) => ({
@@ -189,9 +219,10 @@ export const {
   useGetStudentJourneyDocumentsQuery,
   useGetStudentJourneyDocumentQuery,
   useGetStudentJourneyDashboardQuery,
+  useGetStudentJourneyMentorsQuery,
+  useGetStudentLearningActivityQuery,
   useGetStudentJourneyMentorBookingsQuery,
   useGetStudentJourneyFullSupportSessionsQuery,
   useGetStudentJourneyEventsQuery,
   useGetStudentJourneyTasksQuery,
 } = studentJourneyReadonlyApi;
-

@@ -13,6 +13,7 @@ import {
   useGetDocumentsQuery,
   useUploadDocumentMutation,
 } from "src/app/services/student-hub/documentManagementApi";
+import { isCssProfile } from "src/lib/studentDocumentCategory";
 import type { StudentDocument } from "src/app/services/student-hub/types";
 import { useGetCollegeApplicationsQuery } from "src/app/services/student-hub/applicationTrackingApi";
 import {
@@ -34,6 +35,7 @@ const documentLabels: Record<string, string> = {
   resume: "Resume / CV",
   portfolio: "Portfolio",
   certificate: "Certificate",
+  css_profile: "CSS Profile",
   other: "Other",
 };
 const masterDocumentLabels: Record<string, string> = {
@@ -51,6 +53,7 @@ const masterDocumentOrder = [
   DocumentType.TEST_SCORE,
   DocumentType.PORTFOLIO,
   DocumentType.CERTIFICATE,
+  "css_profile",
   DocumentType.OTHER,
 ];
 const formatSize = (size?: number) =>
@@ -68,9 +71,11 @@ export default function ApplicantDocumentsPage() {
   const { t } = useTranslation();
   const isMasters = useApplicantOverview().currentData?.profile?.targetDegree === "master";
   const labels = isMasters ? masterDocumentLabels : documentLabels;
+  const fileLabel = (file: StudentDocument) =>
+    isCssProfile(file) ? labels.css_profile : labels[file.documentType] ?? file.documentType;
   const query = useGetDocumentsQuery({ page: 1, limit: 100 });
   const [params, setParams] = useSearchParams();
-  const [form] = Form.useForm<{ documentType: DocumentType; applicationId?: string; category?: "uploaded" | "draft" }>();
+  const [form] = Form.useForm<{ documentType: DocumentType | "css_profile"; applicationId?: string; category?: "uploaded" | "draft" }>();
   const applications = useGetCollegeApplicationsQuery({ page: 1, limit: 100 });
   const [file, setFile] = useState<File>();
   const [fileList, setFileList] = useState<UploadFile[]>([]);
@@ -158,15 +163,16 @@ export default function ApplicantDocumentsPage() {
     setFileList([]);
     form.resetFields();
   };
-  const submit = async ({ documentType, applicationId, category }: { documentType: DocumentType; applicationId?: string; category?: "uploaded" | "draft" }) => {
+  const submit = async ({ documentType, applicationId, category }: { documentType: DocumentType | "css_profile"; applicationId?: string; category?: "uploaded" | "draft" }) => {
     if (!file) {
       message.error("Choose a file to upload.");
       return;
     }
     const body = new FormData();
     body.append("file", file);
-    body.append("documentType", documentType);
+    body.append("documentType", documentType === "css_profile" ? DocumentType.OTHER : documentType);
     body.append("metadata", JSON.stringify({
+      ...(documentType === "css_profile" ? { documentSubtype: "css_profile" } : {}),
       ...(applicationId ? { collegeApplicationId: applicationId } : {}),
       status: category === "draft" ? "draft" : "uploaded",
     }));
@@ -194,7 +200,7 @@ export default function ApplicantDocumentsPage() {
     }
   };
   const documents = (query.data?.data ?? []).filter((document) => {
-    const matchesSearch = `${document.fileName} ${labels[document.documentType] ?? document.documentType}`
+    const matchesSearch = `${document.fileName} ${fileLabel(document)}`
       .toLocaleLowerCase()
       .includes(search.trim().toLocaleLowerCase());
     if (!matchesSearch) return false;
@@ -295,8 +301,7 @@ export default function ApplicantDocumentsPage() {
                 <div>
                   <strong>{document.fileName}</strong>
                   <small>
-                    {labels[document.documentType] ??
-                      document.documentType}{" "}
+                    {fileLabel(document)}{" "}
                     · {formatSize(document.fileSize)} · Added{" "}
                     {displayDate(document.createdAt)}
                   </small>
@@ -364,7 +369,7 @@ export default function ApplicantDocumentsPage() {
             rules={[{ required: true }]}
           >
             <Select
-              options={(isMasters ? masterDocumentOrder : Object.values(DocumentType)).map((value) => ({
+              options={(isMasters ? masterDocumentOrder : Object.keys(documentLabels)).map((value) => ({
                 value,
                 label: labels[value],
               }))}

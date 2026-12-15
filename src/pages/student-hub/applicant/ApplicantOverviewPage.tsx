@@ -26,6 +26,8 @@ import {
   safeMeetingLink,
 } from './applicantOverviewModel';
 import { getTranslation } from 'src/lib/i18n/translationUtils';
+import { useGetMyCounselorMeetingsQuery } from 'src/app/services/orgMeetingsApi';
+import { confirmedSlot, meetingTimeZone, slotLabel, splitMeetings } from 'src/lib/orgMeetings';
 import { useGetMySessionsQuery } from 'src/app/services/sessions';
 import { useTypedSelector } from 'src/app/store';
 import {
@@ -66,6 +68,15 @@ export default function ApplicantOverviewPage() {
     skip: !authUserId,
     refetchOnMountOrArgChange: true,
   });
+  const counselorMeetings = useGetMyCounselorMeetingsQuery(authUserId ?? '', {
+    skip: !authUserId,
+    refetchOnMountOrArgChange: true,
+    pollingInterval: 60_000,
+  });
+  const { pending, upcoming } = splitMeetings(counselorMeetings.currentData ?? []);
+  const invitation = pending[0];
+  const nextMeeting = upcoming[0];
+  const nextSlot = nextMeeting && confirmedSlot(nextMeeting);
   const unratedSession = splitSessions(unwrapSessions(mySessions.data)).past.find((session) =>
     needsRating(session, authUserId),
   );
@@ -106,6 +117,7 @@ export default function ApplicantOverviewPage() {
   });
   const retry = () => {
     void refetch();
+    if (authUserId) void counselorMeetings.refetch();
     if (needsAssessment) {
       void status.refetch();
       void latest.refetch();
@@ -386,6 +398,22 @@ export default function ApplicantOverviewPage() {
         </div>
       </header>
 
+      {invitation && (
+        <Alert
+          type="info"
+          showIcon
+          message={invitation.title}
+          description={
+            <>
+              {invitation.counselorName} invited you to a school counseling session.{' '}
+              <Link className="ov-link" to={`${applicantLinks.sessions}?meeting=${encodeURIComponent(invitation.id)}`}>
+                Choose a time <ArrowRight size={14} aria-hidden />
+              </Link>
+            </>
+          }
+        />
+      )}
+
       <Link className="ov-fs-link" to={applicantLinks.fullSupport}>
         <Heart size={18} strokeWidth={1.75} aria-hidden />
         <span className="ov-fs-link__text">
@@ -658,11 +686,20 @@ export default function ApplicantOverviewPage() {
         <aside className="ov-col" aria-label={t('applicant.studyContext')}>
           <section className="ov-card">
             <div className="ov-card__head">
-              <h2>{t(next ? 'applicant.nextSession' : 'applicant.yourSessions')}</h2>
+              <h2>{t(next && !nextSlot ? 'applicant.nextSession' : 'applicant.yourSessions')}</h2>
               <Link className="ov-link" to={applicantLinks.sessions}>
                 {t('applicant.viewAll')}
               </Link>
             </div>
+            {nextSlot && (
+              <div className="ov-session">
+                <time dateTime={nextSlot.startsAt}>{slotLabel(nextSlot)} · {meetingTimeZone}</time>
+                <p>{nextMeeting.title} · {nextMeeting.counselorName}</p>
+                <Link className="ov-link" to={`${applicantLinks.sessions}?meeting=${encodeURIComponent(nextMeeting.id)}`}>
+                  View counselor session <ArrowRight size={14} aria-hidden />
+                </Link>
+              </div>
+            )}
             {!sessions ? (
               sectionError()
             ) : next ? (
@@ -681,6 +718,12 @@ export default function ApplicantOverviewPage() {
                   </a>
                 )}
               </div>
+            ) : nextSlot ? null : invitation ? (
+              <p className="ov-note">
+                <Link className="ov-link" to={applicantLinks.sessions}>
+                  Review your counselor invitation
+                </Link>
+              </p>
             ) : (
               <div className="ov-empty">
                 <p>{t('applicant.noSessions')}</p>

@@ -10,6 +10,7 @@
  */
 import { useMemo, useState } from 'react';
 import { CalendarClock, Video, User2 } from 'lucide-react';
+import { safeMeetingLink } from 'src/lib/orgMeetings';
 import { SessionTypeEnum } from 'src/app/api/Api';
 import {
   useGetStudentJourneyMentorBookingsQuery,
@@ -36,6 +37,7 @@ interface UnifiedSession {
   description?: string;
   meetingLink?: string | null;
   status: SessionStatus;
+  result?: string;
 }
 
 const TABS: { key: SessionStatus; label: string }[] = [
@@ -74,16 +76,16 @@ function fmtTime(d: Date): string {
 
 const STATUS_PILL: Record<SessionStatus, { tone: CcPillVariant; label: string }> = {
   upcoming: { tone: 'info', label: 'Upcoming' },
-  past: { tone: 'success', label: 'Completed' },
+  past: { tone: 'neutral', label: 'Past' },
   cancelled: { tone: 'neutral', label: 'Cancelled' },
 };
 
 export default function StudentSessionsReadonly({ studentUserId }: Props) {
-  const { data: bookingsRes, isLoading: bookingsLoading } =
+  const { data: bookingsRes, isLoading: bookingsLoading, isError: bookingsError, refetch: reloadBookings } =
     useGetStudentJourneyMentorBookingsQuery(studentUserId, {
       skip: !studentUserId,
     });
-  const { data: fsRes, isLoading: fsLoading } =
+  const { data: fsRes, isLoading: fsLoading, isError: fsError, refetch: reloadLogs } =
     useGetStudentJourneyFullSupportSessionsQuery(studentUserId, {
       skip: !studentUserId,
     });
@@ -113,6 +115,7 @@ export default function StudentSessionsReadonly({ studentUserId }: Props) {
         mentorName: s.mentor?.profile?.name ?? null,
         mentorAvatarUrl:
           s.mentor?.profile?.media?.find((m: any) => m?.url)?.url ?? null,
+        meetingLink: safeMeetingLink(s.calendarInfo?.meetingLink),
         status,
       });
     }
@@ -122,7 +125,9 @@ export default function StudentSessionsReadonly({ studentUserId }: Props) {
       const date = new Date(l.dateTime);
       const durationMin = parseDuration(l.duration);
       const status: SessionStatus =
-        !l.done && date.getTime() + durationMin * 60_000 > now
+        l.outcome === 'cancelled' || l.outcome === 'rescheduled'
+          ? 'cancelled'
+          : !l.done && (!l.outcome || l.outcome === 'scheduled') && date.getTime() + durationMin * 60_000 > now
           ? 'upcoming'
           : 'past';
       out.push({
@@ -134,7 +139,10 @@ export default function StudentSessionsReadonly({ studentUserId }: Props) {
         mentorName: l.mentorName,
         mentorAvatarUrl: l.mentorAvatarUrl,
         description: l.description,
-        meetingLink: l.meetingLink,
+        result: l.outcome && l.outcome !== 'scheduled'
+          ? l.outcome === 'held' ? 'Completed' : l.outcome.replace(/_/g, ' ')
+          : l.done ? 'Completed' : undefined,
+        meetingLink: safeMeetingLink(l.meetingLink),
         status,
       });
     }
@@ -164,6 +172,7 @@ export default function StudentSessionsReadonly({ studentUserId }: Props) {
           : 'upcoming');
 
   const visible = sessions.filter((s) => s.status === activeTab);
+  if (activeTab === 'upcoming') visible.reverse();
 
   if (isLoading) {
     return <div className="cc-sess-loading">Loading sessions…</div>;
@@ -171,6 +180,11 @@ export default function StudentSessionsReadonly({ studentUserId }: Props) {
 
   return (
     <div className="cc-sess">
+      {(bookingsError || fsError) && (
+        <div role="alert">Some sessions could not be loaded.{' '}
+          <button className="cc-detail-link" onClick={() => { reloadBookings(); reloadLogs(); }}>Try again</button>
+        </div>
+      )}
       <div className="cc-sess-tabs" role="tablist">
         {TABS.map((t) => (
           <button
@@ -227,7 +241,9 @@ export default function StudentSessionsReadonly({ studentUserId }: Props) {
                   ) : null}
                 </div>
                 <div className="cc-sess-right">
-                  <CcPill variant={pill.tone}>{pill.label}</CcPill>
+                  <CcPill variant={s.result === 'Completed' ? 'success' : pill.tone}>
+                    {s.result ?? pill.label}
+                  </CcPill>
                   {s.meetingLink && s.status === 'upcoming' ? (
                     <a
                       className="cc-sess-link"

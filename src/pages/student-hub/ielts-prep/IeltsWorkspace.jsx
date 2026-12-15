@@ -75,6 +75,8 @@ import {
   recordResult,
   resultDelta,
   nextTest,
+  practiceKeys,
+  submittedAttempt,
 } from "./scores.js";
 import { booksFor, testCount } from "./model.js";
 import { nextAvailableTest, isSkillAvailable } from "./catalog.js";
@@ -88,7 +90,7 @@ import { ImportedSpeakingPrompt, speakingQuestionText, speakingStorageKey } from
 import { ImportedWritingPrompt } from "./ImportedWriting.jsx";
 import { EXAM_TIMING, expiryAction, timingFor } from "./timer.js";
 import { ImportedListeningQuestions } from "./ImportedListening.jsx";
-import { listeningPart, listeningKeys, completeListeningKeys, listeningPartForQuestion, practiceRelease } from "./listening-library.js";
+import { listeningPart, listeningKeys, listeningPartForQuestion, practiceRelease } from "./listening-library.js";
 import { extraPassages, ExtraReadingQuestions } from "./reading-extra.jsx";
 
 const WorkspaceContext = createContext(null);
@@ -758,7 +760,8 @@ function StartPanel({ r, timer }) {
   );
 }
 function Clock({ r, timer, setModal, go, mark }) {
-  const { storagePrefix } = useContext(WorkspaceContext);
+  const { storagePrefix, readingLibrary, listeningLibrary, onRecordAttempt } = useContext(WorkspaceContext);
+  const readAnswers = useRead();
   const mock = new URLSearchParams(location.search).get("mode") === "mock";
   const { clock, setClock, setChoice } = timer;
   const [open, setOpen] = useState(false),
@@ -774,6 +777,22 @@ function Clock({ r, timer, setModal, go, mark }) {
   const remaining = clock?.deadline
     ? Math.max(0, Math.ceil((clock.deadline - now) / 1000))
     : clock?.remaining || 0;
+  // A score-page visit also shows partial answers from other sections.
+  // Only an explicit submission creates a new practice record.
+  const syncNotice = onRecordAttempt && ["reading", "listening"].includes(r.skill)
+    ? " Your school counselor can see the practice score and question counts."
+    : "";
+  const finish = () => {
+    const library = r.skill === "reading" ? readingLibrary : listeningLibrary;
+    const attempt = submittedAttempt(r, library?.data, readAnswers);
+    if (attempt && onRecordAttempt) {
+      onRecordAttempt({ ...attempt, requestId: crypto.randomUUID() });
+    }
+    mark(r, r.skill, "done");
+    setClock(null);
+    setChoice(null);
+    go(testPath(r, "score"));
+  };
   const submit = () => {
     const progress = ["listening", "reading"].includes(r.skill)
       ? skillProgress(
@@ -784,17 +803,11 @@ function Clock({ r, timer, setModal, go, mark }) {
         )
       : null;
     const unanswered = progress ? QUESTION_TOTAL - progress.answered : 0;
-    const finish = () => {
-      mark(r, r.skill, "done");
-      setClock(null);
-      setChoice(null);
-      go(testPath(r, "score"));
-    };
     setModal({
       title: "Submit Test?",
-      body: unanswered
+      body: (unanswered
         ? `You have ${unanswered} unanswered. Submit anyway?`
-        : "Finish this test and review your answers?",
+        : "Finish this test and review your answers?") + syncNotice,
       actionLabel: unanswered ? "Submit anyway" : "Submit Test",
       action: finish,
     });
@@ -809,13 +822,9 @@ function Clock({ r, timer, setModal, go, mark }) {
       setClock(null);
       setModal({
         title: "Time is up",
-        body: "Your time is up and your answers are saved. Submit to see your score, or close this to keep practising.",
+        body: "Your time is up and your answers are saved. Submit to see your score, or close this to keep practising." + syncNotice,
         actionLabel: "Submit and see score",
-        action: () => {
-          mark(r, r.skill, "done");
-          setChoice(null);
-          go(testPath(r, "score"));
-        },
+        action: finish,
       });
     }
   }, [remaining, clock?.deadline]);
@@ -2208,8 +2217,8 @@ function Scores({ r, Link }) {
     useContext(WorkspaceContext);
   const a = read(`${storageKey({ ...r, skill: "listening" })}:library:${practiceRelease(listeningLibrary?.data)}`, {}),
     b = read(`${storageKey({ ...r, skill: "reading" })}:library:${practiceRelease(readingLibrary?.data)}`, {}),
-    lk = completeListeningKeys(listeningLibrary?.data),
-    rk = completeListeningKeys(readingLibrary?.data, 3),
+    lk = practiceKeys({ ...r, skill: "listening" }, listeningLibrary?.data),
+    rk = practiceKeys({ ...r, skill: "reading" }, readingLibrary?.data),
     valid = !!(lk || rk);
   const stats = {
     Listening: answerStats(a, lk || []),

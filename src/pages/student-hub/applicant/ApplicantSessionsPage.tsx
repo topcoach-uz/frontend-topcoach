@@ -10,6 +10,7 @@ import { useTypedSelector } from "src/app/store";
 import ChatModal from "src/components/chat/ChatModal";
 import { GoogleMeetingSvg } from "src/assets/svg";
 import { ApplicantPage, QueryState } from "./ApplicantPage";
+import { StudentCounselorMeetings } from "./StudentCounselorMeetings";
 import YourMentors from "./YourMentors";
 import { safeMeetingLink } from "./applicantOverviewModel";
 import {
@@ -299,15 +300,16 @@ export default function ApplicantSessionsPage() {
   );
 
   return (
-    <ApplicantPage title="My sessions" subtitle="Your lessons and 1:1 sessions with mentors.">
+    <ApplicantPage title="My sessions" subtitle="Your school counselor meetings, lessons and 1:1 mentor sessions.">
+      {userId && <StudentCounselorMeetings key={userId} userId={userId} />}
       <QueryState loading={query.isLoading || lessonsQuery.isLoading} error={query.isError} retry={query.refetch}>
         <YourMentors />
         <section className="st-sessions" aria-labelledby="sessions-upcoming">
           <h2 id="sessions-upcoming">
-            Upcoming <span className="st-count">{upcomingCards.length}</span>
+            Upcoming mentor sessions <span className="st-count">{upcomingCards.length}</span>
           </h2>
           {upcomingCards.length === 0 ? (
-            <p className="st-empty">No upcoming sessions. When your mentor schedules a lesson, it appears here.</p>
+            <p className="st-empty">No upcoming mentor sessions. When your mentor schedules a lesson, it appears here.</p>
           ) : (
             grid(upcomingCards, true)
           )}
@@ -315,7 +317,7 @@ export default function ApplicantSessionsPage() {
 
         <section className="st-sessions" aria-labelledby="sessions-past">
           <h2 id="sessions-past">
-            Past <span className="st-count">{pastCards.length}</span>
+            Past mentor sessions <span className="st-count">{pastCards.length}</span>
           </h2>
           {pastCards.length === 0 ? <p className="st-empty">Your completed sessions will appear here.</p> : grid(pastCards, false)}
         </section>

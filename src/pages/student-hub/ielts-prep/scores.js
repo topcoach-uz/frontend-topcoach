@@ -1,4 +1,35 @@
 // Pure score maths + result-history helpers for the Scores page.
+import { answerStats, practicePartCount, storageKey } from "./model.js";
+import { completeListeningKeys, practiceRelease } from "./listening-library.js";
+
+export function practiceKeys(r, library) {
+  // Imported General Training reading may be split into five or six parts
+  // instead of three passages. Each format must still have all 40 keys.
+  const parts = r.skill === "reading" ? 3 : 4;
+  return completeListeningKeys(library, parts) ||
+    (r.skill === "reading" && r.type === "general-training"
+      ? completeListeningKeys(library, practicePartCount(r))
+      : null);
+}
+
+/** Send only a submitted section's counts. Never upload drafts or answer keys. */
+export function submittedAttempt(r, library, read) {
+  if (r.skill !== "reading" && r.skill !== "listening") return null;
+  const keys = practiceKeys(r, library);
+  if (!keys) return null;
+  const answers = read(`${storageKey(r)}:library:${practiceRelease(library)}`, {});
+  const { correct, incorrect } = answerStats(answers, keys);
+  if (!correct && !incorrect) return null;
+  return {
+    skill: r.skill,
+    testType: r.type,
+    book: String(r.book),
+    test: r.test,
+    correct,
+    answered: correct + incorrect,
+  };
+}
+
 /** IELTS overall: mean of the four bands, rounded to the nearest half band. */
 export function roundHalf(n) {
   return Math.round(n * 2) / 2;

@@ -1,0 +1,71 @@
+.cc-meeting-dialog {
+  .ant-modal-content { background: var(--cc-bg-surface); }
+  .ant-modal-header { background: transparent; }
+  .ant-modal-title {
+    color: var(--cc-text);
+    font: 500 1.45rem/1.25 var(--cc-serif);
+  }
+  .ant-modal-body > p {
+    color: var(--cc-text-secondary);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+  .ant-btn-primary {
+    background: var(--cc-accent);
+    &:not(:disabled):hover { background: var(--cc-accent-hover); }
+  }
+  .cc-meeting-options {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 12px;
+    .ant-segmented { background: var(--cc-bg-subtle); }
+    .ant-segmented-item-selected { color: var(--cc-accent); }
+    svg { vertical-align: middle; }
+  }
+  fieldset {
+    padding: 0;
+    margin: 0 0 12px;
+    min-width: 0;
+    border: 0;
+    legend {
+      margin-bottom: 8px;
+      color: var(--cc-text-secondary);
+      font-size: 0.88rem;
+      border: 0;
+    }
+    .ant-btn-link { color: var(--cc-accent); padding: 0; }
+  }
+  .cc-meeting-slot {
+    display: flex;
+    align-items: start;
+    gap: 6px;
+    .ant-form-item { flex: 1; min-width: 0; margin-bottom: 8px; }
+    input { max-width: 100%; }
+  }
+  @media (max-width: 450px) {
+    .cc-meeting-options { display: block; }
+    .ant-btn { min-height: 44px; }
+  }
+}
+
+.cc-meetings {
+  color: var(--cc-text);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+  h3 { margin: 0 0 6px; font: 500 1.15rem/1.25 var(--cc-serif); }
+  p { color: var(--cc-text-secondary); margin: 0 0 8px; white-space: pre-wrap; }
+  summary { cursor: pointer; color: var(--cc-accent); font-weight: 600; padding: 10px 0; }
+}
+.cc-meeting-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid var(--cc-hairline);
+  > div:first-child { flex: 1 1 240px; min-width: 0; }
+  h4 { margin: 0 0 4px; font-size: 0.96rem; font-weight: 600; }
+  time { display: block; font-variant-numeric: tabular-nums; }
+  time + p, a { display: block; margin-top: 8px; }
+  a { color: var(--cc-accent); font-weight: 600; }
+}

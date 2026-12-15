@@ -1,4 +1,13 @@
 import { RtkApi } from "./api";
+export type CreateIeltsAttempt = {
+  requestId: string;
+  skill: "reading" | "listening";
+  testType: "academic" | "general-training";
+  book: string;
+  test: number;
+  answered: number;
+  correct: number;
+};
 export type IeltsSubmission = {
   id: string;
   practiceKey: string;
@@ -26,6 +35,13 @@ export type CreateIeltsSubmission = {
 };
 export const ieltsPracticeApi = RtkApi.injectEndpoints({
   endpoints: (builder) => ({
+    recordIeltsAttempt: builder.mutation<{ saved: boolean }, CreateIeltsAttempt>({
+      query: (body) => ({
+        url: "ielts-practice/attempts",
+        method: "POST",
+        body,
+      }),
+    }),
     getIeltsSubmissions: builder.query<IeltsSubmission[], string>({
       query: (practiceKey) => ({
         url: "ielts-practice/submissions",
@@ -79,6 +95,7 @@ export const ieltsPracticeApi = RtkApi.injectEndpoints({
   }),
 });
 export const {
+  useRecordIeltsAttemptMutation,
   useLazyGetIeltsSubmissionsQuery,
   useCreateIeltsSubmissionMutation,
   useUploadIeltsRecordingMutation,
