@@ -2226,7 +2226,9 @@ function Scores({ r, Link }) {
   };
   const answeredOf = (s) => s.correct + s.incorrect;
   const bandOf = (label, keys, data) =>
-    keys && answeredOf(stats[label]) > 0 ? band(grade(data, keys)) : null;
+    keys && answeredOf(stats[label]) > 0
+      ? band(grade(data, keys), { generalReading: label === "Reading" && r.type === "general-training" })
+      : null;
   const l = bandOf("Listening", lk, a),
     rd = bandOf("Reading", rk, b);
   const writing = useWritingTaskBands(r);
