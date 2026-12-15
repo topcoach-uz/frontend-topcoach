@@ -285,3 +285,38 @@ $serif: 'Iowan Old Style', 'Charter', Georgia, serif;
   .st-scard:hover { transform: none; }
   .st-scard-live-dot { animation: none; }
 }
+
+.st-counselor {
+  > p { margin-bottom: 12px; color: $secondary; font-size: 0.875rem; }
+  summary { padding: 12px 0; color: $brand; font-weight: 600; cursor: pointer; }
+  .st-sched-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    max-width: 1216px;
+    align-items: start;
+  }
+  .st-counselor-session {
+    max-width: 600px;
+    overflow-wrap: anywhere;
+    h3 { margin: 0; color: $ink; font: 500 1.2rem/1.2 $serif; }
+    p { margin: 0 0 4px; color: $secondary; font-size: 0.875rem; }
+    time { font-size: 0.875rem; font-variant-numeric: tabular-nums; color: $ink; }
+    .st-scard-note { white-space: pre-wrap; }
+    fieldset { padding: 0; margin: 12px 0 0; border: 0; min-width: 0; }
+    legend { font-weight: 600; font-size: 0.875rem; margin-bottom: 6px; border: none; }
+    .ant-radio-group { display: grid; gap: 6px; }
+    .ant-radio-wrapper {
+      min-height: 44px;
+      padding: 8px 10px;
+      border: 1px solid $hairline;
+      border-radius: 10px;
+      margin: 0;
+      align-items: center;
+      -webkit-tap-highlight-color: transparent;
+      &-checked { border-color: $brand; background: $brand-soft; }
+    }
+    .ant-alert { margin: 12px 0 0; }
+    @media (max-width: 600px) {
+      .ant-btn { min-height: 44px; }
+    }
+  }
+}

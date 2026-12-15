@@ -18,6 +18,7 @@ export const apiTagTypes = [
   'CounselorDashboard',
   'CounselorStudents',
   'CounselorStudentPrograms',
+  'OrgMeetings',
   'CounselorInvitations',
   'CounselorStaff',
   'CounselorAudit',

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, useEffect, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   Button,
@@ -8,18 +8,17 @@ import {
   Modal,
   Skeleton,
   Spin,
-  Tabs,
   message,
 } from 'antd';
 import dayjs from 'dayjs';
 import {
   ArrowLeft,
   GraduationCap,
-  CalendarClock,
+  Files,
+  FileText,
   Compass,
   Layers,
   AlertTriangle,
-  Gauge,
   Mail,
   MessageCircle,
   Plus,
@@ -33,18 +32,21 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useCounselorConsole } from '../CounselorConsoleContext';
-import { CcStat, type CcStatTone } from '../components/CcStat';
+import { CcStat } from '../components/CcStat';
 import { CcPill, type CcPillVariant } from '../components/CcPill';
 import { CcAvatar } from '../components/CcAvatar';
 import { CcPageHead } from '../components/CcPageHead';
 import { CcEmpty } from '../components/CcEmpty';
 import { CC_PROGRAM_COLOR, CC_OTHER } from '../charts/ccEcharts';
-import { useGetUserByIdQuery } from 'src/app/services/users';
+import { ScheduleSessionButton, CounselorMeetings } from '../_journey/CounselorMeetings';
+import { CollegeList, Documents, Essays } from '../_journey/StudentMaterials';
+import type { StudentProfile } from 'src/app/services/student-hub/types';
 import { useFindOrCreateCounselorConversationMutation } from 'src/app/services/chat/chatApi';
 import ChatModal from 'src/components/chat/ChatModal';
 import {
   useGetStudentJourneyDashboardQuery,
-  useGetStudentJourneyProfileQuery,
+  useGetStudentJourneyMentorsQuery,
+  type MentorAssignments,
   useGetStudentJourneyMentorBookingsQuery,
   useGetStudentJourneyTasksQuery,
 } from 'src/app/services/student-hub/studentJourneyReadonlyApi';
@@ -56,22 +58,15 @@ import {
   useGetStudentSatDetailQuery,
   useGetStudentResearchDetailQuery,
   type StudentProgramsResponse,
-  type StudentAdmissionsProgram,
-  type StudentSatProgram,
-  type StudentResearchProgram,
-  type StudentFullSupportProgram,
 } from 'src/app/services/counselorConsoleApi';
 import './StudentProfilePage.scss';
 
-// Heavy tab content is reused verbatim from the read-only "My Journey"
-// drill-down (already org-auth'd on the backend) and code-split so each tab's
-// bundle only loads when the counselor opens it.
+const StudentReport = lazy(() => import('../_report/StudentReport'));
+const IeltsPrepTab = lazy(() => import('../_programs/IeltsPrepTab'));
 const SessionsTab = lazy(
   () => import('src/pages/counselor-console/_journey/StudentDataBookingsCard'),
 );
 
-// Per-program deep-dives. Each is mounted only when the student actually has
-// that program, so a counselor never opens a tab into an empty shell.
 const FullSupportTab = lazy(
   () => import('src/pages/counselor-console/_programs/FullSupportTab'),
 );
@@ -96,20 +91,6 @@ const ProfileDetailTab = lazy(
 );
 
 // ── status → pill variant maps ──────────────────────────────────────────────
-const PROGRAM_PILL: Record<string, CcPillVariant> = {
-  approved: 'success',
-  accepted: 'success',
-  admitted: 'success',
-  submitted: 'info',
-  in_review: 'info',
-  pending: 'warning',
-  waitlisted: 'warning',
-  rejected: 'danger',
-  declined: 'danger',
-  draft: 'neutral',
-  not_started: 'neutral',
-};
-
 const PROFILE_STATUS_PILL: Record<string, CcPillVariant> = {
   complete: 'success',
   reviewed: 'accent',
@@ -154,16 +135,6 @@ function EmptyState({
   return <CcEmpty icon={icon ?? <Layers size={20} />} title={children} />;
 }
 
-function InlineError({ title, text }: { title: string; text: string }) {
-  return (
-    <div className="cc-profile-error cc-profile-error--inline">
-      <AlertTriangle size={20} />
-      <div className="cc-profile-error-title">{title}</div>
-      <div className="cc-profile-error-text">{text}</div>
-    </div>
-  );
-}
-
 interface SectionProps {
   title: string;
   children: ReactNode;
@@ -181,293 +152,188 @@ function Section({ title, children, action }: SectionProps) {
   );
 }
 
+const sections = [
+  ['profile', 'Profile'],
+  ['colleges', 'College list'],
+  ['programs', 'Programs involved'],
+  ['mentor', 'Mentor assigned'],
+  ['tests', 'Test preps'],
+  ['essays', 'Essays'],
+  ['documents', 'Documents'],
+  ['report', 'Report'],
+] as const;
+
+// Keep existing roster links and browser history useful after regrouping the page.
+function sectionFor(view: string) {
+  if (['admissions', 'full-support', 'research', 'major-match', 'overview'].includes(view)) return 'programs';
+  if (['sat', 'ielts'].includes(view)) return 'tests';
+  if (view === 'sessions') return 'mentor';
+  return sections.find(([key]) => key === view)?.[0] ?? 'profile';
+}
+
 export default function CounselorConsoleStudentProfilePage() {
   const { userId } = useParams<{ userId: string }>();
   const { orgId, org } = useCounselorConsole();
-  const [searchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState('overview');
-  useEffect(() => { setActiveTab(searchParams.get('tab') === 'tasks' ? 'tasks' : 'overview'); }, [userId, searchParams]);
+  if (!userId || !orgId) return <div className="cc-profile"><BackLink /><CcEmpty title="Select a school and a student" /></div>;
 
-  const hasUser = !!userId;
+  // Discard open dialogs, cached form state and selected files when switching students.
+  return <StudentDetails key={`${orgId}:${userId}`} userId={userId} orgId={orgId} school={org?.name ?? ''} />;
+}
 
-  const { data: userData, isLoading: userLoading } = useGetUserByIdQuery(
-    userId ?? '',
-    { skip: !hasUser },
-  );
+function StudentDetails({ orgId, userId, school }: { orgId: string; userId: string; school: string }) {
+  const [params, setParams] = useSearchParams();
+  const view = params.get('tab') ?? params.get('section') ?? 'profile';
+  const active = sectionFor(view);
+  const navigate = (tab: string) => {
+    const next = new URLSearchParams(params);
+    next.delete('section');
+    next.set('tab', tab);
+    setParams(next, { preventScrollReset: true });
+  };
 
-  const {
-    data: dashboardRes,
-    isLoading: dashboardLoading,
-    isError: dashboardError,
-  } = useGetStudentJourneyDashboardQuery(userId ?? '', { skip: !hasUser });
+  const scope = { orgId, userId };
+  const programs = useGetStudentProgramsQuery(scope);
+  const dashboard = useGetStudentJourneyDashboardQuery(userId);
+  const tasks = useGetStudentJourneyTasksQuery(userId);
+  const assignments = useGetStudentJourneyMentorsQuery(userId, { skip: active !== 'mentor' && active !== 'programs' });
+  const data = dashboard.currentData?.data;
+  const profile = data?.profile;
+  const summary = programs.currentData;
+  const studentName = data?.student?.name || profile?.profile?.name || data?.student?.email || 'Student';
+  const studentEmail = data?.student?.email;
+  const { curriculum, graduationYear } = profile?.academicProfile ?? {};
+  const profileStatus = profile?.profileStatus;
+  const meetingProps = { ...scope, studentName };
 
-  const { data: profileRes } = useGetStudentJourneyProfileQuery(userId ?? '', {
-    skip: !hasUser,
-  });
-
-  const { data: programsData, isLoading: programsLoading } =
-    useGetStudentProgramsQuery(
-      { orgId: orgId ?? '', userId: userId ?? '' },
-      { skip: !hasUser || !orgId },
-    );
-
-  const dashboard = dashboardRes?.data;
-  const profile: any = dashboard?.profile ?? profileRes?.data;
-
-  const studentName =
-    userData?.profile?.name || profile?.profile?.name || 'Student';
-  const studentEmail = (userData as any)?.email as string | undefined;
-  const graduationYear = profile?.academicProfile?.graduationYear as
-    | number
-    | undefined;
-  const curriculum = profile?.academicProfile?.curriculum as
-    | string
-    | undefined;
-  const profileStatus = profile?.profileStatus as string | undefined;
-
-  const completion = profile?.completionPercentage ?? 0;
-
-  // Header progress reflects the furthest-along real program the student is
-  // enrolled in (from the programs endpoint); falls back to profile completion
-  // when they're not in any progress-bearing program.
-  const bestProgram = bestProgramProgress(programsData);
-  const overallProgress = bestProgram?.progress ?? completion;
-
-  // ── Invalid / missing route param ──
-  if (!hasUser) {
-    return (
-      <div className="cc-profile">
-        <BackLink />
-        <div className="cc-profile-error">
-          <AlertTriangle size={22} />
-          <div className="cc-profile-error-title">No student selected</div>
-          <div className="cc-profile-error-text">
-            This URL is missing a student id. Return to the student list and
-            pick a student to view their profile.
-          </div>
-        </div>
-      </div>
-    );
+  if (dashboard.isError || programs.isError) {
+    const denied = [programs.error, dashboard.error].some(error =>
+      error && 'status' in error && (error.status === 403 || error.status === 404));
+    if (denied || !data) {
+      return <div className="cc-profile"><BackLink />
+        <CcEmpty tone="danger" title={denied ? 'Student unavailable in this school or branch' : 'Student details could not load'}
+          action={!denied && <Button onClick={() => { dashboard.refetch(); programs.refetch(); }}>Try again</Button>} />
+      </div>;
+    }
+  }
+  if (!data || programs.isLoading) {
+    return <div className="cc-profile"><BackLink /><Skeleton active paragraph={{ rows: 6 }} /></div>;
   }
 
-  // Program tabs appear only for programs the student is actually in, so the
-  // tab bar reflects this student rather than the catalogue. `programsData`
-  // returns null per program when not enrolled.
-  const tabItems = [
-    {
-      key: 'overview',
-      label: (
-        <span className="cc-profile-tab-label">
-          <Layers size={15} /> Overview
-        </span>
-      ),
-      children: (
-        <OverviewTab
-          orgId={orgId}
-          userId={userId!}
-          profile={profile}
-          programs={programsData}
-          programsLoading={programsLoading}
-          dashboardLoading={dashboardLoading}
-          dashboardError={dashboardError}
-          onOpenTab={setActiveTab}
-        />
-      ),
-    },
+  const programDetail = view === 'admissions' ? <AdmissionsTab {...scope} />
+    : view === 'research' ? <ResearchPrepTab {...scope} />
+    : view === 'major-match' && summary?.majorMatch ? <MajorMatchTab userId={userId} />
+    : view === 'full-support' && summary?.fullSupport ? <FullSupportTab {...scope} /> : null;
+  const openTasks = tasks.currentData?.data.filter(t => t.status !== 'approved').length;
+  const taskCount = tasks.currentData?.total;
+  const assignmentsData = assignments.currentData?.data;
+  const activePrograms = assignmentsData?.programs ?? [];
+  const back = (tab: string, title: string) => <button type="button" className="cc-detail-link" onClick={() => navigate(tab)}>
+    <ArrowLeft size={15} /> {title}
+  </button>;
 
-    {
-      key: 'profile',
-      label: (
-        <span className="cc-profile-tab-label">
-          <UserRound size={15} /> Profile
-        </span>
-      ),
-      children: (
-        <Suspense fallback={<TabFallback />}>
-          <ProfileDetailTab userId={userId!} />
-        </Suspense>
-      ),
-    },
-
-    {
-      key: 'tasks', label: 'Tasks',
-      children: orgId && <>
-        <AssignTaskBar userId={userId!} studentName={studentName} orgId={orgId} />
-        <CounselorTasksPanel orgId={orgId} userId={userId!} />
-      </>,
-    },
-
-    ...(programsData?.fullSupport
-      ? [
-          {
-            key: 'full-support',
-            label: (
-              <span className="cc-profile-tab-label">
-                <LifeBuoy size={15} /> Full Support
-              </span>
-            ),
-            children: (
-              <div className="cc-profile-program-tab">
-
-                <Suspense fallback={<TabFallback />}>
-                  <FullSupportTab orgId={orgId!} userId={userId!} />
-                </Suspense>
-              </div>
-            ),
-          },
-        ]
-      : []),
-
-    ...(programsData?.admissions
-      ? [
-          {
-            key: 'admissions',
-            label: (
-              <span className="cc-profile-tab-label">
-                <GraduationCap size={15} /> Admissions
-              </span>
-            ),
-            children: (
-              <Suspense fallback={<TabFallback />}>
-                <AdmissionsTab orgId={orgId!} userId={userId!} />
-              </Suspense>
-            ),
-          },
-        ]
-      : []),
-
-    ...(programsData?.sat
-      ? [
-          {
-            key: 'sat',
-            label: (
-              <span className="cc-profile-tab-label">
-                <Target size={15} /> SAT Prep
-              </span>
-            ),
-            children: (
-              <Suspense fallback={<TabFallback />}>
-                <SatPrepTab orgId={orgId!} userId={userId!} />
-              </Suspense>
-            ),
-          },
-        ]
-      : []),
-
-    ...(programsData?.research
-      ? [
-          {
-            key: 'research',
-            label: (
-              <span className="cc-profile-tab-label">
-                <FlaskConical size={15} /> Research Prep
-              </span>
-            ),
-            children: (
-              <Suspense fallback={<TabFallback />}>
-                <ResearchPrepTab orgId={orgId!} userId={userId!} />
-              </Suspense>
-            ),
-          },
-        ]
-      : []),
-
-    ...(programsData?.majorMatch
-      ? [
-          {
-            key: 'major-match',
-            label: (
-              <span className="cc-profile-tab-label">
-                <Compass size={15} /> Major Match
-              </span>
-            ),
-            children: (
-              <div className="cc-profile-program-tab">
-                <MajorMatchTab userId={userId!} />
-              </div>
-            ),
-          },
-        ]
-      : []),
-
-    {
-      key: 'sessions',
-      label: (
-        <span className="cc-profile-tab-label">
-          <CalendarClock size={15} /> Sessions
-        </span>
-      ),
-      children: (
-        <div className="cc-profile-card cc-profile-sessions">
-          <Suspense fallback={<TabFallback />}>
-            <SessionsTab studentUserId={userId!} />
-          </Suspense>
-        </div>
-      ),
-    },
-  ];
+  function content() {
+    switch (active) {
+      case 'profile':
+        return view === 'tasks' ? <>
+          {back('profile', 'Back to profile')}
+          <Section title="Student tasks"><CounselorTasksPanel {...scope} /></Section>
+        </> : <ProfileDetailTab userId={userId} />;
+      case 'colleges':
+        return <CollegeList userId={userId} />;
+      case 'programs':
+        return programDetail ? <>
+          {back('programs', 'All programs')}
+          {programDetail}
+        </> : programs.isError ? <Button onClick={() => programs.refetch()}>Retry loading programs</Button> :
+          <OverviewTab {...scope} profile={profile} programs={summary}
+            programsLoading={programs.isLoading || assignments.isLoading} academicPrograms={activePrograms}
+            assignmentsError={assignments.isError} onOpenTab={navigate} />;
+      case 'mentor':
+        return <>
+          <Section title="Assigned mentors">
+            {assignments.isError ? <Button onClick={() => assignments.refetch()}>Retry loading mentors</Button>
+              : !assignmentsData ? <Skeleton active paragraph={{ rows: 1 }} />
+              : assignmentsData.mentors.length === 0 ? <EmptyState icon={<UserRound size={20} />}>No mentor assigned yet</EmptyState>
+              : assignmentsData.mentors.map(mentor => (
+                <div className="cc-detail-row" key={mentor.id}>
+                  <CcAvatar name={mentor.name} src={mentor.photoUrl} size={42} />
+                  <div className="cc-detail-copy">
+                    <strong>{mentor.name}</strong>
+                    {mentor.assignments.map((a) => <span key={a.program}>
+                      {prettify(a.program)}{a.roles.length ? ' · ' + a.roles.map(prettify).join(', ') : ''}
+                    </span>)}
+                  </div>
+                  <CcPill>{mentor.lessonsHeld} {mentor.lessonsHeld === 1 ? 'lesson' : 'lessons'}</CcPill>
+                </div>
+              ))}
+          </Section>
+          <div className="cc-profile-card"><CounselorMeetings {...meetingProps} /></div>
+          <Section title="Mentor sessions"><SessionsTab studentUserId={userId} /></Section>
+        </>;
+      case 'tests':
+        return <>
+          <div className="cc-detail-switch" role="group" aria-label="Test preparation">
+            {['sat', 'ielts'].map(exam => <button type="button" key={exam}
+              aria-pressed={(view === 'ielts' ? 'ielts' : 'sat') === exam}
+              onClick={() => navigate(exam)}>{exam.toUpperCase()}</button>)}
+          </div>
+          {view === 'ielts' ? <IeltsPrepTab {...scope} /> : <SatPrepTab {...scope} />}
+        </>;
+      case 'essays':
+        return <Essays userId={userId} />;
+      case 'documents':
+        return <Documents userId={userId} />;
+      case 'report':
+        return <StudentReport {...meetingProps} school={school} />;
+    }
+  }
 
   return (
-    <div className="cc-profile" key={orgId ?? 'no-org'}>
+    <div className="cc-profile">
       <BackLink />
-
-      {/* Deck-less: the meta row (email, class, status) is this page's deck. */}
       <CcPageHead
         eyebrow="Student"
-        orgName={org?.name}
-        title={
-          userLoading && studentName === 'Student' ? 'Loading…' : studentName
-        }
-        actions={<MessageButton userId={userId!} studentName={studentName} />}
-        meta={
-          <>
-            {studentEmail ? (
-              <span className="cc-profile-headmeta-item">
-                <Mail size={13} /> {studentEmail}
-              </span>
-            ) : null}
-            {graduationYear ? (
-              <span className="cc-profile-headmeta-item">
-                <GraduationCap size={13} /> Class of {graduationYear}
-                {curriculum ? ` · ${curriculum}` : ''}
-              </span>
-            ) : null}
-            {profileStatus ? (
-              <CcPill variant={PROFILE_STATUS_PILL[profileStatus] ?? 'neutral'}>
-                {prettify(profileStatus)}
-              </CcPill>
-            ) : null}
-          </>
-        }
+        orgName={school}
+        title={studentName}
+        actions={<>
+          <MessageButton userId={userId} />
+          <AssignTaskButton {...meetingProps} onAssigned={() => navigate('tasks')} />
+          <ScheduleSessionButton {...meetingProps} />
+        </>}
+        meta={<>
+          {studentEmail && studentName !== studentEmail && <span className="cc-profile-headmeta-item">
+            <Mail size={13} /> {studentEmail}
+          </span>}
+          {graduationYear && <span className="cc-profile-headmeta-item">
+            <GraduationCap size={13} /> Class of {graduationYear}{curriculum ? ` · ${curriculum}` : ''}
+          </span>}
+          {profileStatus && <CcPill variant={PROFILE_STATUS_PILL[profileStatus] ?? 'neutral'}>
+            {prettify(profileStatus)}
+          </CcPill>}
+        </>}
       />
-
-
-      <div className="cc-stat-grid">
-        <CcStat
-          icon={<Gauge size={15} />}
-          label={bestProgram ? 'Program progress' : 'Profile completion'}
-          value={
-            programsLoading && !programsData
-              ? '-'
-              : `${Math.round(overallProgress)}%`
-          }
-          meta={
-            bestProgram
-              ? `${bestProgram.name} · furthest along`
-              : prettify(profileStatus)
-          }
-          tone={completionTone(overallProgress)}
-        />
-        <UpcomingSessionsStat userId={userId!} />
+      <div className="cc-stat-grid cc-student-stats">
+        <CcStat icon={<GraduationCap size={15} />} label="College list" value={data.stats.totalApplications}
+          onClick={() => navigate('colleges')} />
+        <CcStat icon={<CheckCircle2 size={15} />} label="Open tasks" value={openTasks ?? '—'}
+          meta={taskCount != null ? `${taskCount} total` : undefined} cta="All tasks" onClick={() => navigate('tasks')} />
+        <CcStat icon={<FileText size={15} />} label="Essays" value={data.stats.totalEssays}
+          onClick={() => navigate('essays')} />
+        <CcStat icon={<Files size={15} />} label="Documents" value={data.stats.totalDocuments}
+          onClick={() => navigate('documents')} />
       </div>
-
-      <div className="cc-profile-tabs">
-        <Tabs
-          activeKey={activeTab}
-          onChange={setActiveTab}
-          items={tabItems}
-          type="line"
-        />
+      <nav className="cc-detail-nav" aria-label="Student details">
+        <select aria-label="Student section" value={view === 'tasks' ? 'tasks' : active}
+          onChange={event => navigate(event.target.value)}>
+          {sections.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          <option value="tasks">Student tasks</option>
+        </select>
+        {sections.map(([key, label]) => <button key={key} type="button"
+          aria-current={key === active ? 'page' : undefined}
+          onClick={() => navigate(key)}>{label}</button>)}
+      </nav>
+      <div className="cc-detail-body">
+        <Suspense fallback={<TabFallback />}>{content()}</Suspense>
       </div>
     </div>
   );
@@ -481,14 +347,6 @@ function BackLink() {
   );
 }
 
-function completionTone(pct: number): CcStatTone {
-  if (pct >= 80) return 'good';
-  if (pct >= 40) return 'info';
-  return 'warn';
-}
-
-// Furthest-along program the student is enrolled in (name + its progress).
-// Returns null when the student is not enrolled in any progress-bearing program.
 function bestProgramProgress(
   p?: StudentProgramsResponse,
 ): { progress: number; name: string } | null {
@@ -502,35 +360,6 @@ function bestProgramProgress(
   if (entries.length === 0) return null;
   return entries.reduce((a, b) => (b.progress > a.progress ? b : a));
 }
-
-// Small self-contained stat that derives the upcoming-session count from the
-// mentor-bookings journey endpoint (the dashboard summary doesn't include it).
-function UpcomingSessionsStat({ userId }: { userId: string }) {
-  const { data, isLoading } = useGetStudentJourneyMentorBookingsQuery(userId, {
-    skip: !userId,
-  });
-  const upcoming = useMemo(() => {
-    const sessions = data?.data ?? [];
-    const now = Date.now();
-    return sessions.filter(
-      (s: any) => new Date(s.date).getTime() > now && !s.cancelStatus,
-    ).length;
-  }, [data]);
-
-  return (
-    <CcStat
-      icon={<CalendarClock size={15} />}
-      label="Upcoming sessions"
-      value={isLoading && !data ? '-' : upcoming}
-      tone={upcoming > 0 ? 'good' : 'neutral'}
-    />
-  );
-}
-
-// ── Overview tab ────────────────────────────────────────────────────────────
-// Answers "what's going on with this student, and what do I do about it?" in
-// the top third: an attention banner, a chronological activity feed built from
-// sources that actually exist, and a snapshot strip of enrolled programs.
 
 const INACTIVE_DAYS_THRESHOLD = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -607,11 +436,11 @@ interface AttentionSignal {
 interface OverviewTabProps {
   orgId: string | null;
   userId: string;
-  profile: any;
+  profile?: StudentProfile | null;
   programs?: StudentProgramsResponse;
   programsLoading: boolean;
-  dashboardLoading: boolean;
-  dashboardError: boolean;
+  academicPrograms: MentorAssignments["programs"];
+  assignmentsError: boolean;
   onOpenTab: (key: string) => void;
 }
 
@@ -621,8 +450,8 @@ function OverviewTab({
   profile,
   programs,
   programsLoading,
-  dashboardLoading,
-  dashboardError,
+  academicPrograms,
+  assignmentsError,
   onOpenTab,
 }: OverviewTabProps) {
   const canScope = !!orgId && !!userId;
@@ -699,7 +528,7 @@ function OverviewTab({
         date,
         program: 'Mentor session',
         title: mentorName ? `Mentor session with ${mentorName}` : 'Mentor session',
-        meta: 'Attended',
+        meta: 'Past booking',
       });
     }
 
@@ -801,7 +630,7 @@ function OverviewTab({
   // Mirrors the org dashboard's needs-attention rules, derived for this one
   // student from the data already on the page.
   const overdueTasks = useMemo(() => {
-    const now = Date.now();
+    const today = dayjs().format('YYYY-MM-DD');
     return (tasksRes?.data ?? []).filter((t) => {
       // A submission is text OR files — the student app always writes text, but
       // counting files too keeps us from telling a counselor "nothing submitted"
@@ -809,8 +638,7 @@ function OverviewTab({
       const submitted = !!t.submissionText?.trim() || !!t.submissionFileUrls?.length;
       if (submitted) return false;
       if (!t.deadline) return false;
-      const d = new Date(t.deadline).getTime();
-      return !Number.isNaN(d) && d < now;
+      return t.status === 'assigned' && t.deadline < today;
     }).length;
   }, [tasksRes]);
 
@@ -842,7 +670,7 @@ function OverviewTab({
     const inactiveDays = lastActive
       ? Math.floor((Date.now() - lastActive.getTime()) / DAY_MS)
       : null;
-    const enrolled = programRows.length > 0;
+    const enrolled = programRows.length > 0 || academicPrograms.length > 0;
 
     // NEVER claim "Never signed in" here. This page has no sign-in signal at
     // all: it infers activity from `user_daily_activity` and
@@ -877,7 +705,7 @@ function OverviewTab({
       });
     }
     return out;
-  }, [lastActive, progress, programRows, overdueTasks]);
+  }, [lastActive, progress, programRows, academicPrograms, overdueTasks]);
 
   // ── Support: assigned mentor + next session ───────────────────────────────
   const nextSession = useMemo<FeedItem | null>(() => {
@@ -910,27 +738,27 @@ function OverviewTab({
     return upcoming[0] ?? null;
   }, [fullSupport, bookingsRes]);
 
-  const mentor = fullSupport?.mentor ?? null;
-
-  // ── States ────────────────────────────────────────────────────────────────
-  if (dashboardLoading && !profile && programsLoading && !programs) {
-    return (
-      <div className="cc-profile-overview">
-        <div className="cc-profile-overview-main">
-          <Skeleton active paragraph={{ rows: 6 }} />
-        </div>
-      </div>
-    );
-  }
-
-  if (dashboardError && !profile && !programs) {
-    return (
-      <InlineError
-        title="Couldn’t load the summary"
-        text="The student overview failed to load. Try switching tabs or refreshing."
-      />
-    );
-  }
+  const schoolPrograms = [
+    { code: 'admissions', name: 'Admissions', available: true },
+    { code: 'research', name: 'Research Prep', available: true },
+    { code: 'full_support', name: 'Full Support', available: false },
+    { code: 'early_admissions', name: 'Early Admissions', available: false },
+  ];
+  const displayRows = [
+    ...schoolPrograms.map(({ code, name, available }) => {
+      const active = programRows.find(row => row.name === name);
+      const involved = active || academicPrograms.some(p => p.code === code);
+      return {
+        name, progress: active?.progress ?? null, meta: active?.meta,
+        status: involved ? 'Involved' : assignmentsError ? 'Unknown' : available ? 'Available' : 'Not involved',
+        tab: active || available ? PROGRAM_TAB[name] : null,
+      };
+    }),
+    ...academicPrograms.filter(p => !schoolPrograms.some(item => item.code === p.code))
+      .map(p => ({ name: p.name || prettify(p.code), progress: null, meta: '', status: 'Involved', tab: null })),
+    ...programRows.filter(row => !schoolPrograms.some(item => item.name === row.name))
+      .map(row => ({ ...row, status: 'Involved', tab: PROGRAM_TAB[row.name] })),
+  ];
 
   const feedError = fsError || satError || researchError || bookingsError;
   const feedLoading =
@@ -946,7 +774,7 @@ function OverviewTab({
         <div className="cc-attention cc-attention--loading">
           <Skeleton active title={false} paragraph={{ rows: 2 }} />
         </div>
-      ) : tasksError && signals.length === 0 ? (
+      ) : (tasksError || assignmentsError || feedError) && signals.length === 0 ? (
         <div className="cc-attention cc-attention--unknown">
           <span className="cc-attention-ico">
             <AlertTriangle size={18} />
@@ -980,35 +808,14 @@ function OverviewTab({
             )}
           </div>
         </div>
-      ) : (
-        <div className="cc-attention cc-attention--clear">
-          <span className="cc-attention-ico">
-            <CheckCircle2 size={18} />
-          </span>
-          <div className="cc-attention-body">
-            <div className="cc-attention-eyebrow">All clear</div>
-            <h2 className="cc-attention-headline">Nothing needs your attention</h2>
-            <p className="cc-attention-detail">
-              No overdue tasks, and activity is recent
-              {lastActive ? `, last seen ${relativeDate(lastActive).toLowerCase()}` : ''}
-              .
-            </p>
-          </div>
-        </div>
-      )}
+      ) : null}
 
-      {/* 3. Program snapshot strip */}
-      <Section title="Programs">
-        {programsLoading && !programs ? (
-          <Skeleton active title={false} paragraph={{ rows: 3 }} />
-        ) : programRows.length === 0 ? (
-          <EmptyState>
-            This student isn’t enrolled in any program yet.
-          </EmptyState>
-        ) : (
-          <ul className="cc-snapshot">
-            {programRows.map((row) => {
-              const tab = PROGRAM_TAB[row.name] ?? null;
+      {/* Program snapshot */}
+      <Section title="Programs involved">
+        {assignmentsError && <p role="alert">Some academic enrollments could not be loaded.</p>}
+        {programsLoading ? <Skeleton active /> : <ul className="cc-snapshot">
+            {displayRows.map((row) => {
+              const tab = row.tab;
               const color = CC_PROGRAM_COLOR[row.name] ?? CC_OTHER;
               return (
                 <li key={row.name}>
@@ -1028,7 +835,7 @@ function OverviewTab({
                       {/* Colour is never the only signal — the program is always
                           named, for CVD readers and everyone else. */}
                       <span className="cc-snapshot-name">{row.name}</span>
-                      <span className="cc-snapshot-meta">{row.meta}</span>
+                      {row.meta && <span className="cc-snapshot-meta">{row.meta}</span>}
                     </span>
                     {row.progress != null ? (
                       <span className="cc-snapshot-progress">
@@ -1046,7 +853,9 @@ function OverviewTab({
                         </span>
                       </span>
                     ) : (
-                      <span className="cc-snapshot-progress" />
+                      <CcPill variant={row.status === 'Involved' ? 'success' : row.status === 'Available' ? 'info' : 'neutral'}>
+                        {row.status}
+                      </CcPill>
                     )}
                     {tab ? (
                       <ChevronRight size={15} className="cc-snapshot-chev" />
@@ -1057,8 +866,7 @@ function OverviewTab({
                 </li>
               );
             })}
-          </ul>
-        )}
+          </ul>}
       </Section>
 
       <div className="cc-profile-overview-cols">
@@ -1067,14 +875,13 @@ function OverviewTab({
           {feedLoading ? (
             <Skeleton active title={false} paragraph={{ rows: 4 }} />
           ) : feedError && feed.length === 0 ? (
-            <InlineError
+            <CcEmpty tone="danger"
               title="Couldn’t load activity"
               text="This student’s sessions and submissions failed to load."
             />
           ) : feed.length === 0 ? (
             <EmptyState>
-              No sessions or submissions recorded yet — there’s nothing this
-              student has done for us to show.
+              No recent sessions or submissions recorded.
             </EmptyState>
           ) : (
             <>
@@ -1122,21 +929,9 @@ function OverviewTab({
             <Skeleton active title={false} paragraph={{ rows: 3 }} />
           ) : (
             <div className="cc-support">
-              <div className="cc-support-block">
-                <div className="cc-support-eyebrow">Assigned mentor</div>
-                {mentor ? (
-                  <div className="cc-support-mentor">
-                    <CcAvatar name={mentor.name} src={mentor.avatarUrl} size={32} />
-                    <span className="cc-support-mentor-name">{mentor.name}</span>
-                  </div>
-                ) : (
-                  <div className="cc-support-none">
-                    {programs?.fullSupport
-                      ? 'No mentor assigned'
-                      : 'Not in Full Support'}
-                  </div>
-                )}
-              </div>
+              <button className="cc-detail-link" onClick={() => onOpenTab('mentor')}>
+                View mentors and sessions <ChevronRight size={15} />
+              </button>
 
               <div className="cc-support-block">
                 <div className="cc-support-eyebrow">Next session</div>
@@ -1186,13 +981,7 @@ function OverviewTab({
 // Reuses the app's existing counselor↔student chat: `find-or-create-counselor`
 // resolves (or lazily creates) the conversation server-side from the JWT +
 // studentId, then the shared ChatModal is opened to the general conversation.
-function MessageButton({
-  userId,
-  studentName,
-}: {
-  userId: string;
-  studentName: string;
-}) {
+function MessageButton({ userId }: { userId: string }) {
   const [findOrCreate, { isLoading }] =
     useFindOrCreateCounselorConversationMutation();
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -1218,20 +1007,14 @@ function MessageButton({
     }
   };
 
-  const label = studentName && studentName !== 'Student'
-    ? `Message ${studentName.split(' ')[0]}`
-    : 'Message';
-
   return (
     <>
       <Button
-        type="primary"
-        className="cc-profile-action-btn"
         loading={isLoading}
         onClick={handleClick}
         icon={<MessageCircle size={15} />}
       >
-        {label}
+        Message
       </Button>
       {conversationId && (
         <ChatModal
@@ -1246,22 +1029,16 @@ function MessageButton({
   );
 }
 
-// ── Tasks tab: read-only journey tasks + counselor "Assign task" action ──────
-/**
- * The "Assign task" action, mounted at the top of the Full Support tab.
- *
- * Tasks are Full Support tasks (`full_support_tasks`), and FullSupportTab
- * already renders the read-only list — so this contributes only the action, not
- * a second copy of the list.
- */
-function AssignTaskBar({
+function AssignTaskButton({
+  onAssigned,
   userId,
   studentName,
   orgId,
 }: {
   userId: string;
   studentName: string;
-  orgId: string | null;
+  orgId: string;
+  onAssigned: () => void;
 }) {
   const [assignTask, { isLoading }] = useAssignStudentTaskMutation();
   const [open, setOpen] = useState(false);
@@ -1286,9 +1063,10 @@ function AssignTaskBar({
         userId,
         title: values.title.trim(),
         description: values.description?.trim() || undefined,
-        dueDate: values.dueDate ? values.dueDate.toISOString() : undefined,
+        dueDate: values.dueDate ? values.dueDate.format('YYYY-MM-DD') + 'T00:00:00.000Z' : undefined,
       }).unwrap();
       message.success('Task assigned');
+      onAssigned();
       setOpen(false);
       form.resetFields();
 
@@ -1303,28 +1081,10 @@ function AssignTaskBar({
   };
 
   return (
-    <div className="cc-tasks-tab">
-      <div className="cc-tasks-toolbar">
-        <div className="cc-tasks-toolbar-text">
-          <span className="cc-tasks-toolbar-title">Student tasks</span>
-          <span className="cc-tasks-toolbar-sub">
-            Assign a follow-up for {firstName} — it appears in their task list
-            below.
-          </span>
-        </div>
-        <Button
-          type="primary"
-          className="cc-profile-action-btn"
-          icon={<Plus size={14} />}
-          disabled={!orgId}
-          onClick={() => setOpen(true)}
-        >
-          Assign task
-        </Button>
-      </div>
-
+    <>
+      <Button icon={<Plus size={15} />} onClick={() => setOpen(true)}>Assign a task</Button>
       <Modal
-        title="Assign a task"
+        title={`Assign a task to ${firstName}`}
         open={open}
         onOk={handleSubmit}
         onCancel={() => setOpen(false)}
@@ -1338,7 +1098,7 @@ function AssignTaskBar({
             name="title"
             label="Title"
             rules={[
-              { required: true, message: 'Give the task a title' },
+              { required: true, whitespace: true, message: 'Give the task a title' },
               { max: 160, message: 'Keep the title under 160 characters' },
             ]}
           >
@@ -1360,6 +1120,6 @@ function AssignTaskBar({
           </Form.Item>
         </Form>
       </Modal>
-    </div>
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import type { CreateIeltsSubmission, IeltsSubmission } from 'src/app/services/ieltsPracticeApi';
+import type { CreateIeltsAttempt, CreateIeltsSubmission, IeltsSubmission } from 'src/app/services/ieltsPracticeApi';
 export interface IeltsWorkspaceProps {
   path: string;
   navigate: (path: string) => void;
@@ -7,6 +7,7 @@ export interface IeltsWorkspaceProps {
   profile: { name: string; email: string };
   storagePrefix: string;
   onStorageError?: () => void;
+  onRecordAttempt?: (attempt: CreateIeltsAttempt) => void;
   /** GET ielts-content/catalog; undefined while loading/unavailable (shows everything). */
   catalog?: { types: Record<string, Record<string, Record<string, string[]>>> };
   speakingLibrary?: { data?: any; loading: boolean; error: boolean; retry: () => unknown };

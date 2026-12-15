@@ -1,8 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { Skeleton } from 'antd';
 import { AlertTriangle, UserRound } from 'lucide-react';
-import { useStudentProfile } from 'src/hooks/useStudentHub';
-import { CcPill, type CcPillVariant } from '../components/CcPill';
+import { useGetStudentJourneyDashboardQuery } from 'src/app/services/student-hub/studentJourneyReadonlyApi';
 import { CcEmpty } from '../components/CcEmpty';
 import './StudentProfileDetailTab.scss';
 
@@ -18,13 +17,6 @@ import './StudentProfileDetailTab.scss';
  * at all, so a sparse profile reads as a short page rather than a wall of
  * blanks.
  */
-
-const PROFILE_STATUS_PILL: Record<string, CcPillVariant> = {
-  complete: 'success',
-  reviewed: 'accent',
-  in_progress: 'info',
-  incomplete: 'warning',
-};
 
 function prettify(value?: string | null): string {
   if (!value) return '';
@@ -241,11 +233,8 @@ function ActivityList({ group }: { group: ActivityGroup }) {
 // ── Tab ──────────────────────────────────────────────────────────────────────
 
 export default function StudentProfileDetailTab({ userId }: { userId: string }) {
-  // Passing studentId flips the hook into read-only mode and fetches
-  // GET /student-profile/user/{userId}. The response is wrapped, and the hook
-  // already unwraps `.data` defensively.
-  const { profile, isLoading, error } = useStudentProfile({ studentId: userId });
-
+  const { currentData, isLoading, error } = useGetStudentJourneyDashboardQuery(userId);
+  const profile = currentData?.data.profile;
   const p: any = profile ?? null;
   const academic = p?.academicProfile ?? null;
   const personal = p?.personalProfile ?? null;
@@ -396,26 +385,26 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
   }
 
   const completion = Math.round(Number(p?.completionPercentage ?? 0));
-  const status = p?.profileStatus as string | undefined;
+  const missing = [
+    !hasIdentity && 'location',
+    !hasAcademic && 'academic history',
+    !hasTests && 'test scores',
+    !hasDirection && 'study goals',
+    !activityGroups.length && 'activities',
+  ].filter(Boolean);
 
   return (
     <div className="cc-pd">
-      {/* Completion leads: it is what gates the AI recommendations. */}
       <section className="cc-profile-card cc-pd-summary">
         <div className="cc-pd-summary-figure">
           <span className="cc-pd-summary-pct">{completion}%</span>
           <span className="cc-pd-summary-cap">Profile complete</span>
         </div>
         <div className="cc-pd-summary-body">
-          {status ? (
-            <CcPill variant={PROFILE_STATUS_PILL[status] ?? 'neutral'}>
-              {prettify(status)}
-            </CcPill>
-          ) : null}
           <p className="cc-pd-summary-text">
-            {completion >= 100
-              ? 'Everything the AI recommendations rely on has been filled in.'
-              : 'The AI recommendations read this profile, so gaps below are what hold them back.'}
+            {missing.length
+              ? `No entries yet for ${missing.join(', ')}.`
+              : 'Location, academic history, test scores, goals and activities are on file.'}
           </p>
         </div>
         <span className="cc-pd-summary-track" aria-hidden="true">

@@ -24,11 +24,11 @@ import { Skeleton } from 'antd';
 import { ccProgramColor, ccTint } from '../charts/ccEcharts';
 import './programs-shared.scss';
 
-/** The five pinned programs. Typed so a tab can't ask for a hue that
- *  `CC_PROGRAM_COLOR` doesn't pin (which would silently fall back to grey). */
+/** The five pinned programs plus IELTS, which uses the neutral fallback. */
 export type ProgramName =
   | 'Admissions'
   | 'SAT'
+  | 'IELTS'
   | 'Research Prep'
   | 'Full Support'
   | 'Community';

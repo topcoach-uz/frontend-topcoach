@@ -1,0 +1,49 @@
+.cc-student-report {
+  color: var(--cc-text);
+  overflow-wrap: anywhere;
+  .cc-report-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    > div:first-child { flex: 1 1 15rem; }
+    h2 { font-size: 1.5rem; }
+    p { margin: 4px 0 0; color: var(--cc-text-secondary); }
+    .cc-detail-switch { align-self: center; gap: 2px; }
+    .cc-detail-switch button { min-width: 0; padding-inline: 9px; }
+    .ant-btn { min-height: 40px; }
+  }
+  table {
+    margin-top: 24px;
+    border-collapse: collapse;
+    width: 100%;
+    font-size: .875rem;
+    table-layout: fixed;
+    text-align: left;
+    caption {
+      caption-side: top;
+      text-align: left;
+      color: var(--cc-accent);
+      font: 500 1.15rem/1.4 var(--cc-serif);
+      padding: 0 0 10px;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--cc-hairline);
+      text-align: left;
+      font-weight: 500;
+      &:last-child { text-align: right; }
+    }
+    thead th {
+      font-weight: 600;
+      background: var(--cc-bg-subtle);
+      color: var(--cc-text-secondary);
+    }
+    th:first-child:nth-last-child(2) { width: 65%; }
+    td { font-variant-numeric: tabular-nums; font-weight: 600; }
+  }
+  @media (max-width: 600px) {
+    table th, table td { padding-inline: 4px; }
+    .cc-report-toolbar .cc-detail-switch button { padding-inline: 6px; min-height: 42px; }
+  }
+}

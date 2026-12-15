@@ -44,6 +44,12 @@ Production TypeScript/Vite build and all 5 integration tests passed. Browser che
 
 Full browser-grounded flow analysis: `research/ielts/USER_FLOWS.md`. Its original-service observations remain useful; the integration addendum records TopCoach-specific adaptations.
 
+## School counselor progress
+
+Migration `1799630000000-AddIeltsAttempts` adds records for new Reading and Listening submissions. Confirming submission posts counts and test identifiers to `/api/ielts-practice/attempts`. The browser grades the section locally. The API derives the practice band from the counts. Retrying a failed request reuses its ID. Previous browser-only results stay on that device.
+
+The school and branch scoped endpoint `/api/org/:orgId/students/:userId/ielts-progress` combines those attempts with existing Writing and Speaking submissions. Counselors can see totals, practice estimates and the last five submissions per skill. Answers, transcripts, recordings, prompts and feedback text remain private.
+
 ## Server-backed Writing and Speaking
 
 Deploy the backend with migration `1796800000000-CreateIeltsPractice` before the frontend.

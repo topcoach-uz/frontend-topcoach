@@ -87,19 +87,4 @@ export function displayName(value?: string | null): string {
     .join(' ');
 }
 
-export function safeMeetingLink(value?: string | null): string | null {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' &&
-      !url.username &&
-      !url.password &&
-      (url.hostname === 'meet.google.com' ||
-        url.hostname === 'zoom.us' ||
-        url.hostname.endsWith('.zoom.us'))
-      ? url.href
-      : null;
-  } catch {
-    return null;
-  }
-}
+export { safeMeetingLink } from 'src/lib/orgMeetings';

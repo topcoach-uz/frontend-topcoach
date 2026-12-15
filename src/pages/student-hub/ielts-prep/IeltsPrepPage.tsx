@@ -6,7 +6,7 @@ import IeltsWorkspace from "./IeltsWorkspace";
 import IeltsLessonPreview from "src/pages/learning/lesson-preview/IeltsLessonPreview";
 import { ieltsStoragePrefix, toIeltsPath, toTopCoachPath } from "./routes";
 import { useGetIeltsListeningQuery, useGetIeltsReadingQuery, useGetIeltsWritingQuery, useGetIeltsSpeakingQuery, useGetIeltsCatalogQuery } from 'src/app/services/ieltsListeningApi';
-import { useLazyGetIeltsSubmissionsQuery, useCreateIeltsSubmissionMutation, useUploadIeltsRecordingMutation, useAssessIeltsSubmissionMutation, useDownloadIeltsRecordingMutation } from 'src/app/services/ieltsPracticeApi';
+import { useLazyGetIeltsSubmissionsQuery, useCreateIeltsSubmissionMutation, useUploadIeltsRecordingMutation, useAssessIeltsSubmissionMutation, useDownloadIeltsRecordingMutation, useRecordIeltsAttemptMutation } from 'src/app/services/ieltsPracticeApi';
 
 export default function IeltsPrepPage() {
   const location = useLocation();
@@ -19,6 +19,9 @@ export default function IeltsPrepPage() {
   const [upload] = useUploadIeltsRecordingMutation();
   const [assess] = useAssessIeltsSubmissionMutation();
   const [audio] = useDownloadIeltsRecordingMutation();
+  const [recordAttempt, attempt] = useRecordIeltsAttemptMutation();
+  const [attemptOwner, setAttemptOwner] = useState<string>();
+  const retryAttempt = attempt.isError && attemptOwner === profile?.id ? attempt.originalArgs : undefined;
 
   const pagePath = toIeltsPath(location.pathname);
   const listeningMatch = pagePath.match(/^\/ielts\/practice\/(academic|general-training)\/([^/]+)\/([1-8])\/(listening|score)(?:\/|$)/);
@@ -53,6 +56,14 @@ export default function IeltsPrepPage() {
           retain your current work.
         </div>
       )}
+      {retryAttempt && (
+        <div role="alert" style={{ padding: "8px 16px", background: "#fff1b8", color: "#333" }}>
+          Your practice score could not sync to your account.{" "}
+          <button type="button" onClick={() => recordAttempt(retryAttempt)}>
+            Try again
+          </button>
+        </div>
+      )}
       <IeltsWorkspace
         path={toIeltsPath(location.pathname) + location.search}
         navigate={(path) => navigate(toTopCoachPath(path))}
@@ -63,6 +74,10 @@ export default function IeltsPrepPage() {
         }}
         storagePrefix={ieltsStoragePrefix(String(profile.id))}
         onStorageError={onStorageError}
+        onRecordAttempt={(body) => {
+          setAttemptOwner(profile.id);
+          recordAttempt(body);
+        }}
         catalog={catalog}
         speakingLibrary={{ data: speaking.currentData, loading: speaking.isFetching, error: !!speaking.error, retry: speaking.refetch }}
         writingLibrary={{ data: writing.currentData, loading: writing.isFetching, error: !!writing.error, retry: writing.refetch }}

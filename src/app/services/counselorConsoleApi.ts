@@ -269,9 +269,32 @@ export interface GetStudentProgramsArgs {
 }
 
 // ── Per-program DETAIL drill-downs ──────────────────────────────────────────
-// Three read-only endpoints backing the per-program tabs on the student
+// Read-only endpoints backing the per-program tabs on the student
 // profile. All are org-scoped (OrgScopeGuard + @OrgRoles(OWNER, COUNSELOR))
 // and additionally re-verify the target student's membership server-side.
+
+export type IeltsSkill = 'listening' | 'reading' | 'writing' | 'speaking';
+export interface StudentIeltsDetail {
+  skills: {
+    skill: IeltsSkill;
+    attempts: number;
+    latestBand: number | null;
+    bestBand: number | null;
+    lastActivity: string | null;
+  }[];
+  recent: {
+    id: string;
+    skill: IeltsSkill;
+    createdAt: string;
+    state: 'saved' | 'assessed' | 'scored' | 'failed' | 'processing';
+    band: number | null;
+    correct: number | null;
+    answered: number | null;
+    testType: 'academic' | 'general-training' | null;
+    book: string | null;
+    test: number | null;
+  }[];
+}
 
 /** `GET /org/:orgId/students/:userId/sat-progress` */
 export interface StudentSatDetailArgs {
@@ -777,6 +800,14 @@ export const counselorConsoleApi = RtkApi.injectEndpoints({
     }),
 
     // ── Per-program detail drill-downs ────────────────────────────────────────
+    getStudentIeltsDetail: builder.query<StudentIeltsDetail, GetStudentProgramsArgs>({
+      query: ({ orgId, userId }) => ({
+        url: `/org/${encodeURIComponent(orgId)}/students/${encodeURIComponent(userId)}/ielts-progress`,
+      }),
+      providesTags: (_res, _err, { userId }) => [
+        { type: 'CounselorStudentPrograms' as const, id: userId },
+      ],
+    }),
     getStudentSatDetail: builder.query<StudentSatDetail, StudentSatDetailArgs>({
       query: ({ orgId, userId }) => ({
         url: `/org/${encodeURIComponent(orgId)}/students/${encodeURIComponent(userId)}/sat-progress`,
@@ -1037,6 +1068,7 @@ export const {
   useGetOrgStudentsQuery,
   useGetStudentProgramsQuery,
   useGetStudentSatDetailQuery,
+  useGetStudentIeltsDetailQuery,
   useGetStudentResearchDetailQuery,
   useGetStudentFullSupportDetailQuery,
   useRemoveStudentMutation,

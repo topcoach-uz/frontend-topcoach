@@ -17,12 +17,43 @@ import {
   nextTest,
   roundHalf,
   speakingStatus,
+  submittedAttempt,
 } from "./scores.js";
 import { booksFor, testCount } from "./model.js";
 
 const r = { type: "academic", book: "21", test: 1 };
 const answers = (n) => JSON.stringify(Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, "x"])));
 const entries = (obj) => Object.entries(obj);
+
+describe("submitted IELTS practice", () => {
+  const library = (count) => ({
+    practiceRelease: "current",
+    parts: Array.from({ length: count }, (_, i) => {
+      const questionNumbers = Array.from({ length: 40 }, (_, n) => n + 1)
+        .filter((n) => (n - 1) % count === i);
+      return { questionNumbers, answerKeys: Object.fromEntries(questionNumbers.map((n) => [n, "yes"])) };
+    }),
+  });
+  test.each([
+    ["listening", "academic", "21", 4],
+    ["reading", "academic", "21", 3],
+    ["reading", "general-training", "17", 6],
+  ])("sends only counts from the correct %s %s release", (skill, type, book, parts) => {
+    const read = (key) => {
+      expect(key).toBe(`workspace:${type}:${book}:1:${skill}:library:current`);
+      return { 1: "private answer", 2: "YES", 3: "" };
+    };
+    expect(submittedAttempt({ ...r, skill, type, book }, library(parts), read)).toEqual({
+      skill, testType: type, book, test: 1, correct: 1, answered: 2,
+    });
+  });
+  test("skips missing keys, unanswered tests and skills with separate assessment", () => {
+    const route = { ...r, skill: "reading" };
+    expect(submittedAttempt(route, undefined, () => ({ 1: "yes" }))).toBeNull();
+    expect(submittedAttempt(route, library(3), () => ({}))).toBeNull();
+    expect(submittedAttempt({ ...r, skill: "writing" }, library(3), () => ({ 1: "essay" }))).toBeNull();
+  });
+});
 
 describe("skillProgress", () => {
   test("counts answered questions across the most complete release", () => {

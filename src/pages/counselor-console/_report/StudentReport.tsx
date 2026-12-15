@@ -1,0 +1,90 @@
+import { useState } from 'react';
+import { Alert, Button, Skeleton, message } from 'antd';
+import { Download } from 'lucide-react';
+import { useGetStudentIeltsDetailQuery, useGetStudentProgramsQuery } from 'src/app/services/counselorConsoleApi';
+import {
+  useGetStudentLearningActivityQuery,
+  useGetStudentJourneyTasksQuery,
+  useGetStudentJourneyDashboardQuery,
+} from 'src/app/services/student-hub/studentJourneyReadonlyApi';
+import { languages, progressReport, type Language } from './progressReport';
+import './StudentReport.scss';
+
+interface Props {
+  orgId: string;
+  userId: string;
+  school: string;
+  studentName: string;
+}
+
+export default function StudentReport({ orgId, userId, school, studentName }: Props) {
+  const [lang, setLang] = useState<Language>('en');
+  const [saving, setSaving] = useState(false);
+  const refresh = { refetchOnMountOrArgChange: 30 };
+  const dashboard = useGetStudentJourneyDashboardQuery(userId, refresh);
+  const programs = useGetStudentProgramsQuery({ orgId, userId }, refresh);
+  const ielts = useGetStudentIeltsDetailQuery({ orgId, userId }, refresh);
+  const tasks = useGetStudentJourneyTasksQuery(userId, refresh);
+  const activity = useGetStudentLearningActivityQuery(userId, refresh);
+  const queries = [dashboard, programs, ielts, tasks, activity];
+  const failed = queries.filter(q => q.isError);
+  if (failed.length) {
+    return <Alert type="error" message="Some progress data could not load. Retry before downloading the report."
+      action={<Button onClick={() => failed.forEach(q => q.refetch())}>Try again</Button>} />;
+  }
+
+  const data = dashboard.currentData?.data;
+  if (queries.some(q => q.isFetching) || !data || !programs.currentData || !tasks.currentData ||
+    !activity.currentData || !ielts.currentData) return <Skeleton active paragraph={{ rows: 8 }} />;
+
+  const report = progressReport({
+    student: studentName, school, generatedAt: new Date(),
+    profile: data.profile?.completionPercentage ?? null,
+    colleges: data.stats.totalApplications,
+    submitted: data.stats.submittedApplications,
+    essays: data.stats.totalEssays,
+    finalized: data.stats.finalizedEssays,
+    documents: data.stats.totalDocuments,
+    programs: programs.currentData,
+    tasks: tasks.currentData.data,
+    activity: activity.currentData.data,
+    ielts: ielts.currentData.skills,
+  }, lang);
+
+  async function download() {
+    setSaving(true);
+    try {
+      const { downloadReport } = await import('./reportPdf');
+      await downloadReport(report);
+    } catch {
+      message.error('The PDF could not be created. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <section className="cc-profile-card cc-student-report" lang={lang}>
+    <div className="cc-report-toolbar">
+      <div>
+        <h2 className="cc-profile-card-title">{report.title}</h2>
+        <p>{report.student} · {report.date}</p>
+      </div>
+      <div className="cc-detail-switch" role="group" aria-label={report.languageLabel}>
+        {(Object.keys(languages) as Language[]).map(key =>
+          <button key={key} lang={key} type="button" disabled={saving} onClick={() => setLang(key)}
+            aria-pressed={lang === key}>{languages[key]}</button>)}
+      </div>
+      <Button className="cc-profile-action-btn" type="primary" icon={<Download size={16} />}
+        loading={saving} onClick={download}>{report.download}</Button>
+    </div>
+    {report.tables.map(table => (
+      <table key={table.title}>
+        <caption>{table.title}</caption>
+        <thead><tr>{table.columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
+        <tbody>{table.rows.map(([name, ...values], index) =>
+          <tr key={index}><th scope="row">{name}</th>{values.map((value, i) => <td key={i}>{value}</td>)}</tr>
+        )}</tbody>
+      </table>
+    ))}
+  </section>;
+}
