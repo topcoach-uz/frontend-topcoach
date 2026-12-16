@@ -234,6 +234,23 @@
   min-width: 0;
 }
 
+.cc-telegram-alerts {
+  margin-top: auto;
+  min-height: 44px;
+  flex-shrink: 0;
+
+  small {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--cc-accent);
+  }
+
+  .cc-telegram-connected {
+    color: var(--cc-success);
+  }
+}
+
 .counselor-console-nav-pending {
   font-size: 10.5px;
   line-height: 1;

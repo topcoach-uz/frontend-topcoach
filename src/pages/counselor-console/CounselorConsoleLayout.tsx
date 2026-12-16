@@ -31,6 +31,8 @@ import { useAppDispatch, useTypedSelector } from 'src/app/store';
 import { logout } from 'src/app/slices/authSlice';
 import { useGetMeQuery } from 'src/app/services/users';
 import { MEDIA_TAGS } from 'src/app/api/Api';
+import { resolveOrgStaffStatus } from 'src/lib/orgStaff';
+import CounselorTelegramAlerts from './components/CounselorTelegramAlerts';
 import { useCounselorConsole } from './CounselorConsoleContext';
 import { displayName as cleanDisplayName } from 'src/utils/displayName';
 import './counselor-console-tokens.scss';
@@ -459,6 +461,12 @@ export default function CounselorConsoleLayout() {
                 {group.items.map(renderNavItem)}
               </div>
             ))}
+            {resolveOrgStaffStatus(managementRole, orgs).isOrgStaff && (
+              <CounselorTelegramAlerts
+                showLabels={showLabels}
+                onOpen={() => setMobileMenuOpen(false)}
+              />
+            )}
           </nav>
 
           <button

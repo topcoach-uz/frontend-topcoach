@@ -13,6 +13,7 @@ import { loginCheck } from 'src/app/slices/authSlice';
 import { message } from 'antd';
 import { isOnboardingComplete, OnboardingStatus } from 'src/lib/onboarding';
 import { trackLogin } from 'src/lib/meta-pixel';
+import { counselorAlert } from 'src/lib/router/counselorAlert';
 import { signInForLesson, takeGoogleLesson } from 'src/lib/router/lessonSignIn';
 // import { PhoneNumberModal } from 'src/components/form/item/PhoneFormItem';
 
@@ -94,7 +95,8 @@ export default function GoogleAuthenticationPage() {
     if (orgs?.some(m => m.status === 'active' && m.organization.status === 'active' && (m.role === 'owner' || m.role === 'counselor')) && data?.managementRole !== 'SuperAdmin') {
       const target = localStorage.getItem('redirectAfterLogin');
       localStorage.removeItem('redirectAfterLogin');
-      navigate(target?.startsWith('/join/') ? target : '/counselor-console', { replace: true });
+      const resume = target && (target.startsWith('/join/') || counselorAlert(target));
+      navigate(resume ? target : '/counselor-console', { replace: true });
       return;
     }
     if (!onboardingComplete) {
