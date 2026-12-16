@@ -1,4 +1,10 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { useState } from 'react';
+import { createPath, Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom';
+import { Alert } from 'antd';
+import ChatModal from 'src/components/chat/ChatModal';
+import { useGetConversationQuery, useGetThreadsQuery } from 'src/app/services/chat/chatApi';
+import { resolveOrgStaffStatus } from 'src/lib/orgStaff';
+import { counselorAlert, signInForCounselorAlert } from 'src/lib/router/counselorAlert';
 import Loader from 'src/components/loader';
 import { useTypedSelector } from 'src/app/store';
 import { useGetMeQuery } from 'src/app/services/users';
@@ -13,6 +19,7 @@ import { CounselorConsoleProvider } from './CounselorConsoleContext';
  * cutover.
  */
 export default function CounselorConsoleGate() {
+  const path = createPath(useLocation());
   const isAuthenticated = useTypedSelector((state) => state.auth.isAuthenticated);
   const userProfile = useTypedSelector((state) => state.auth.profile);
 
@@ -31,7 +38,7 @@ export default function CounselorConsoleGate() {
   } = useGetMyOrgsQuery(undefined, { skip: !isAuthenticated });
 
   if (!isAuthenticated) {
-    return <Navigate to="/auth/signin" replace />;
+    return <Navigate to={signInForCounselorAlert(path) ?? '/auth/signin'} replace />;
   }
 
   // Wait for both the profile (for SuperAdmin detection) and the org
@@ -48,9 +55,59 @@ export default function CounselorConsoleGate() {
     return <Navigate to="/student-hub" replace />;
   }
 
+  const alert = counselorAlert(path);
+  const canOpenChat = alert?.conversationId && resolveOrgStaffStatus(
+    managementRole,
+    memberships.filter(m => m.organization.id === alert.orgId),
+  ).isOrgStaff;
+
   return (
     <CounselorConsoleProvider orgs={memberships}>
+      {canOpenChat && currentUser?.id && (
+        <CounselorAlertChat
+          key={`${alert.conversationId}:${alert.threadId}`}
+          id={alert.conversationId}
+          threadId={alert.threadId}
+          userId={currentUser.id}
+        />
+      )}
       <Outlet />
     </CounselorConsoleProvider>
+  );
+}
+
+// Resolve the existing conversation before mounting a messenger that marks
+// messages read. Following a link should never start a new conversation.
+function CounselorAlertChat({ id, threadId, userId }: {
+  id: string;
+  threadId: string | null;
+  userId: string;
+}) {
+  const [params, setParams] = useSearchParams();
+  const [selected, setSelected] = useState(id);
+  const [thread, setThread] = useState(threadId);
+  const { currentData: chat, isLoading, isError } = useGetConversationQuery(id);
+  const threads = useGetThreadsQuery(id, { skip: !threadId });
+  const close = () => {
+    const next = new URLSearchParams(params);
+    next.delete('conversationId');
+    next.delete('threadId');
+    setParams(next, { replace: true, preventScrollReset: true });
+  };
+
+  if (isLoading || threads.isLoading) return null;
+  const invalidThread = threadId && !threads.currentData?.threads.some(t => t.id === threadId);
+  if (isError || invalidThread || chat?.conversationType !== 'COUNSELOR_STUDENT' || chat.mentorId !== userId) {
+    return <Alert type="warning" message="This chat is unavailable." closable onClose={close} />;
+  }
+  return (
+    <ChatModal
+      open
+      conversationId={selected}
+      threadId={thread}
+      onConversationChange={setSelected}
+      onThreadChange={setThread}
+      onClose={close}
+    />
   );
 }

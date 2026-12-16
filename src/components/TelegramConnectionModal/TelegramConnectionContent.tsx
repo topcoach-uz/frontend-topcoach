@@ -1,71 +1,36 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Modal, Input, Button, message } from 'antd';
 import { CheckCircle2, Clock, AlertCircle, Key } from 'lucide-react';
 import { useVerifyTelegramCodeMutation, useUnlinkTelegramMutation, useGetTelegramStatusQuery } from 'src/app/services/users';
-import { RtkApi } from 'src/app/services/api';
 import './TelegramConnectionModal.scss';
 
 interface TelegramConnectionContentProps {
-  /**
-   * Called once the account has finished connecting (after the status
-   * query has been refetched and reflects `status === 'connected'`).
-   * The Modal wrapper uses this to auto-close; the onboarding wizard step
-   * uses it to auto-advance.
-   */
+  counselor?: boolean;
+  /** Close the dialog or advance onboarding after successful verification. */
   onConnected?: () => void;
 }
 
-/**
- * The actual Telegram-connect UI (status display, connected card w/
- * Disconnect/Re-link, and the share-contact + code-entry form) — extracted
- * out of TelegramConnectionModal so it can be reused inline inside the
- * onboarding wizard's Step 3, not just inside a Modal. Behavior is
- * unchanged from the original inline implementation; only the
- * close-on-success side effect moved to the optional `onConnected` callback.
- *
- * Styled per TelegramConnectionModal.scss — the editorial language the rest
- * of My Journey uses (cream/serif/burgundy) rather than AntD defaults, so it
- * reads as one product whether it's mounted inside the settings modal or
- * inline in the onboarding wizard.
- */
-const TelegramConnectionContent: React.FC<TelegramConnectionContentProps> = ({ onConnected }) => {
+/** Shared by onboarding and the student and counselor Telegram dialogs. */
+const TelegramConnectionContent: React.FC<TelegramConnectionContentProps> = ({ counselor, onConnected }) => {
   const [code, setCode] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [verifyTelegramCode, { isLoading }] = useVerifyTelegramCodeMutation();
   const [unlinkTelegram, { isLoading: isUnlinking }] = useUnlinkTelegramMutation();
-  const { data: telegramStatus, refetch } = useGetTelegramStatusQuery();
-  const typedTelegramStatus = telegramStatus as { status: 'pending' | 'connected' | 'failed' | null; phoneNumber?: string; attempts: number; lastAttempt?: string } | undefined;
+  const { data, refetch, isLoading: loadingStatus, isError } =
+    useGetTelegramStatusQuery(undefined, { refetchOnMountOrArgChange: true });
+  const connected = data?.status === 'connected';
 
   const handleSubmit = async () => {
-    if (!code.trim()) return;
+    if (code.length !== 6 || isLoading) return;
     setErrorMsg('');
 
     try {
-      const result = await verifyTelegramCode({
-        code: code.trim()
-      }).unwrap(); // Use unwrap() to properly handle errors
-
-      // Only show success if we actually got a successful result
-      if (result && result.success) {
+      const result = await verifyTelegramCode({ code }).unwrap();
+      if (result?.success) {
         message.success('Telegram connected successfully!');
-
-        // Show loading state while updating status
-        setIsUpdatingStatus(true);
-
-        // Manually invalidate cache and force refetch
-        RtkApi.util.invalidateTags(['TelegramStatus']);
-
-        // Wait for backend to update database, then refetch
-        setTimeout(async () => {
-          await refetch();
-          // Second refetch after a short delay
-          setTimeout(async () => {
-            await refetch();
-            setIsUpdatingStatus(false);
-            onConnected?.();
-          }, 500);
-        }, 1000);
+        setCode('');
+        // RTK Query refreshes TelegramStatus for all open views on either mutation.
+        onConnected?.();
       } else {
         // Handle case where result exists but success is false
         setErrorMsg(result?.message || 'Failed to verify code');
@@ -91,8 +56,7 @@ const TelegramConnectionContent: React.FC<TelegramConnectionContentProps> = ({ o
   const handleUnlink = () => {
     Modal.confirm({
       title: 'Disconnect Telegram?',
-      content:
-        "You'll stop receiving session confirmations, updates and cancellations on Telegram until you link an account again.",
+      content: "This stops all Telegram alerts for your TopCoach account until you reconnect.",
       okText: 'Disconnect',
       okButtonProps: { danger: true },
       cancelText: 'Cancel',
@@ -104,8 +68,6 @@ const TelegramConnectionContent: React.FC<TelegramConnectionContentProps> = ({ o
           message.success('Telegram disconnected');
           setCode('');
           setErrorMsg('');
-          RtkApi.util.invalidateTags(['TelegramStatus']);
-          await refetch();
         } catch (error: any) {
           const errorMessage =
             error?.data?.message || error?.error?.data?.message || error?.message || 'Failed to disconnect Telegram';
@@ -115,14 +77,18 @@ const TelegramConnectionContent: React.FC<TelegramConnectionContentProps> = ({ o
     });
   };
 
-  // Refetch data on mount to ensure we have the latest status.
-  useEffect(() => {
-    refetch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  if (loadingStatus) return <p role="status">Checking Telegram connection…</p>;
+  if (isError) {
+    return (
+      <div className="tc-tg-panel" role="alert">
+        <p className="tc-tg-panelLead">We couldn’t check your Telegram connection.</p>
+        <Button onClick={() => refetch()}>Try again</Button>
+      </div>
+    );
+  }
 
   const getStatusIcon = () => {
-    switch (typedTelegramStatus?.status) {
+    switch (data?.status) {
       case 'connected':
         return <CheckCircle2 size={18} />;
       case 'pending':
@@ -135,7 +101,7 @@ const TelegramConnectionContent: React.FC<TelegramConnectionContentProps> = ({ o
   };
 
   const getStatusText = () => {
-    switch (typedTelegramStatus?.status) {
+    switch (data?.status) {
       case 'connected':
         return 'Connected';
       case 'pending':
@@ -153,37 +119,36 @@ const TelegramConnectionContent: React.FC<TelegramConnectionContentProps> = ({ o
         <div>
           {/* Status reads as one calm line rather than a large centred
               icon block, matching the settings cards behind it. */}
-          <div
-            className={`tc-tg-status${
-              typedTelegramStatus?.status === 'connected' && !isUpdatingStatus
-                ? ' tc-tg-status--connected'
-                : ''
-            }`}
-          >
-            {isUpdatingStatus ? <Clock size={18} /> : getStatusIcon()}
+          <div className={`tc-tg-status${connected ? ' tc-tg-status--connected' : ''}`}>
+            {getStatusIcon()}
             <div>
-              <div className="tc-tg-statusText">
-                {isUpdatingStatus ? 'Updating…' : getStatusText()}
-              </div>
-              {typedTelegramStatus?.status === 'connected' &&
-                !isUpdatingStatus && (
-                  <div className="tc-tg-statusSub">
-                    You'll get session updates on Telegram.
-                  </div>
-                )}
+              <div className="tc-tg-statusText">{getStatusText()}</div>
+              {counselor && (
+                <div className="tc-tg-statusSub">
+                  Get private alerts for new student messages, task submissions and updates,
+                  extension requests, and session confirmations or declines. Open TopCoach for details.
+                </div>
+              )}
+              {!counselor && connected && (
+                <div className="tc-tg-statusSub">You'll get session updates on Telegram.</div>
+              )}
             </div>
           </div>
 
           {/* Connected State */}
-          {(typedTelegramStatus?.status === 'connected' || isUpdatingStatus) && (
+          {connected && (
             <div className="tc-tg-panel">
-              <p className="tc-tg-panelLead">You'll receive:</p>
-              <ul className="tc-tg-list">
-                <li>Session confirmations</li>
-                <li>Session updates and changes</li>
-                <li>Session cancellations</li>
-              </ul>
-              <hr className="tc-tg-divider" />
+              {!counselor && (
+                <>
+                  <p className="tc-tg-panelLead">You'll receive:</p>
+                  <ul className="tc-tg-list">
+                    <li>Session confirmations</li>
+                    <li>Session updates and changes</li>
+                    <li>Session cancellations</li>
+                  </ul>
+                  <hr className="tc-tg-divider" />
+                </>
+              )}
               <p className="tc-tg-note">
                 Linked to the wrong Telegram? Disconnect to link a different
                 account.
@@ -199,7 +164,7 @@ const TelegramConnectionContent: React.FC<TelegramConnectionContentProps> = ({ o
           )}
 
           {/* Connection Form */}
-          {typedTelegramStatus?.status !== 'connected' && !isUpdatingStatus && (
+          {!connected && (
             <div style={{ width: '100%' }}>
               <h3 className="tc-tg-stepTitle">1. Share your contact</h3>
               <p className="tc-tg-stepHint">
@@ -211,7 +176,7 @@ const TelegramConnectionContent: React.FC<TelegramConnectionContentProps> = ({ o
                 >
                   @topcoach_official_bot
                 </a>{' '}
-                and tap "Share my contact".
+                in Telegram, tap “Start”, then “Share my contact”.
               </p>
 
               <hr className="tc-tg-divider" />
@@ -223,16 +188,17 @@ const TelegramConnectionContent: React.FC<TelegramConnectionContentProps> = ({ o
 
               <Input
                 className="tc-tg-codeInput"
+                aria-label="Telegram connection code"
                 placeholder="A1B2C3"
                 value={code}
+                onPressEnter={handleSubmit}
                 onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 6))}
                 maxLength={6}
                 prefix={<Key size={16} />}
               />
 
               <div className="tc-tg-tips">
-                Use the code from the bot, not your phone number. Codes expire
-                after 10 minutes.
+                Your code expires after 10 minutes. Keep it private.
               </div>
 
               {errorMsg && (
@@ -247,8 +213,8 @@ const TelegramConnectionContent: React.FC<TelegramConnectionContentProps> = ({ o
                 size="large"
                 type="primary"
                 onClick={handleSubmit}
-                loading={isLoading || isUpdatingStatus}
-                disabled={!code.trim() || code.length !== 6}
+                loading={isLoading}
+                disabled={code.length !== 6}
               >
                 Verify and connect
               </Button>

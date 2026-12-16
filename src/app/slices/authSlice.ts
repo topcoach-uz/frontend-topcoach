@@ -9,6 +9,7 @@ import {
 import { api } from '../api';
 import { GetMeResDto, MEDIA_TAGS, MediaEnum, UpdateUserDto } from '../api/Api';
 import { authApi } from '../services/users';
+import { signInForCounselorAlert } from 'src/lib/router/counselorAlert';
 import { signInForLesson } from 'src/lib/router/lessonSignIn';
 
 export interface IAuthState {
@@ -84,8 +85,9 @@ const authSlice = createSlice({
       // Clear any stale post-login redirect so the next sign-in isn't bounced.
       localStorage.removeItem('redirectAfterLogin');
       const { pathname, search, hash } = window.location;
+      const path = pathname + search + hash;
       window.location.href = payload === 'expired'
-        ? signInForLesson(pathname + search + hash)
+        ? signInForCounselorAlert(path) ?? signInForLesson(path)
         : '/auth/signin';
     },
     login: (

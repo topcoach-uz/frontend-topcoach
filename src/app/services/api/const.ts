@@ -25,6 +25,7 @@ export const apiTagTypes = [
   'CounselorAnalytics',
   'CounselorUserSearch',
   'GetMe',
+  'TelegramStatus',
   'Onboarding',
   'MySessions',
   'GetMentorBalance',
