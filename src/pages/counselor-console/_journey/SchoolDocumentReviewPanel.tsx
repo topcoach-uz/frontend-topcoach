@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Alert, Button, Input, Modal, Radio, message } from 'antd';
 import type { StudentDocument } from 'src/app/services/student-hub/types';
+import { schoolLabel, usesSchoolAliases } from 'src/lib/schoolDisplay';
 import { useReviewSchoolDocumentMutation, type SchoolDocumentReview } from 'src/app/services/schoolDocumentReviewsApi';
 
 type Props = {
@@ -42,7 +43,7 @@ export function SchoolDocumentReviewPanel({ file, reviewHistory, userId, orgId, 
       <div>{download}</div>
       {reviewHistory.map(r => <div className="cc-document-decision" key={r.id}>
         <strong>Version {r.version} · {r.status === 'approved' ? 'Approved' : 'Revision requested'}</strong>
-        <span>{r.counselorName} · {new Date(r.createdAt).toLocaleDateString()}</span>
+        <span>{usesSchoolAliases(r.studentUserId) ? schoolLabel(r.counselorName) : r.counselorName} · {new Date(r.createdAt).toLocaleDateString()}</span>
         {r.feedback && <p>{r.feedback}</p>}
       </div>)}
       {failure && <Alert type="error" message={failure} />}

@@ -5,6 +5,7 @@ import type {
 } from "src/app/services/student-hub/types";
 import type { PipelineDto, TaskDto } from "src/app/services/fullSupportApi";
 import { parseApplicantDate } from "./applicantDate";
+import { schoolLabelFor } from "./schoolTaskLabels";
 
 export type ApplicationMilestone = {
   id: string;
@@ -64,7 +65,7 @@ export function buildApplicationMilestones(
         id: `mentor-task-${task.id}`,
         date: task.deadline,
         title: task.task,
-        detail: `Assigned task · ${task.mentorName || "Advisor"}`,
+        detail: `Assigned task · ${schoolLabelFor(task.studentUserId)(task.mentorName || "Advisor")}`,
         path: `/student-hub/tasks?mentorTask=${encodeURIComponent(task.id)}`,
       })),
     ...pipeline

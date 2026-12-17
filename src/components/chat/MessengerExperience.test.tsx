@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { MessageStatus, MessageType } from 'src/app/services/chat/types';
+import MessageBubble from './MessageBubble';
 import MessengerExperience from './MessengerExperience';
 
 const student = { id: 'student', profile: { name: 'Demo student' } };
@@ -16,6 +18,7 @@ const mentor = {
 };
 const mentorQuery = vi.fn();
 let schoolOnly = false;
+let threadTitle = 'Check-in';
 vi.mock('src/hooks/useSchoolSupport', () => ({ useSchoolSupportOnly: (enabled: boolean) => enabled && schoolOnly }));
 let viewer = student;
 let inbox = [school, mentor];
@@ -30,7 +33,7 @@ vi.mock('src/lib/socket', () => ({ useSocket: () => ({}) }));
 vi.mock('src/utils', () => ({ getLatestCreatedImg: () => null }));
 vi.mock('src/app/services/chat/chatApi', () => ({
   useGetConversationQuery: (id: string) => ({ currentData: inbox.find(c => c.id === id) }),
-  useGetThreadsQuery: () => ({ currentData: { threads: [{ id: 'a', title: 'Check-in' }] } }),
+  useGetThreadsQuery: () => ({ currentData: { threads: [{ id: 'a', title: threadTitle }] } }),
   useGetUnreadCountQuery: () => ({}),
   useGetConversationsQuery: () => ({ data: { conversations: inbox } }),
 }));
@@ -42,6 +45,7 @@ vi.mock('./ChatInput', () => ({ default: () => null }));
 
 beforeEach(() => {
   schoolOnly = false;
+  threadTitle = 'Check-in';
   viewer = student;
   inbox = [school, mentor];
   mentorQuery.mockReset().mockReturnValue({});
@@ -50,6 +54,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 function open(id: string, general = true) {
@@ -121,4 +126,83 @@ it('retains the mentor profile link for legacy mentorship chats', () => {
   expect(header.getByText('Mentor')).toBeTruthy();
   expect(header.getByRole('button', { name: /Bek/ }).hasAttribute('disabled')).toBe(false);
   expect(mentorQuery).toHaveBeenCalledWith({ mentorId: mentor.mentorId }, { skip: false });
+});
+
+it('uses the configured school labels in the student inbox, conversation and thread picker', () => {
+  vi.stubEnv('VITE_SCHOOL_ALIAS_STUDENT_ID', student.id);
+  const counselor = { ...staff, profile: { name: 'Demo Counselor' } };
+  inbox = [{ ...school, mentor: counselor }];
+  threadTitle = 'TopCoach Demo School';
+  open(school.id, false);
+  expect(within(screen.getByRole('complementary')).getByText('Counselor')).toBeTruthy();
+  expect(within(screen.getByRole('main')).getByText('Counselor')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle session threads' }));
+  expect(screen.getByText('Counselor (School counselor) - TopCoach School')).toBeTruthy();
+  expect(counselor.profile.name).toBe('Demo Counselor');
+});
+
+it('shows the school alias to the counselor without renaming the student', () => {
+  vi.stubEnv('VITE_SCHOOL_ALIAS_STUDENT_ID', student.id);
+  viewer = staff;
+  inbox = [school];
+  threadTitle = 'TopCoach Demo School';
+  open(school.id, false);
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle session threads' }));
+  expect(screen.getByText('Demo student (Student) - TopCoach School')).toBeTruthy();
+});
+
+it('keeps names unchanged for other students and other chat types', () => {
+  vi.stubEnv('VITE_SCHOOL_ALIAS_STUDENT_ID', 'another-student');
+  const counselor = { ...staff, profile: { name: 'Demo Counselor' } };
+  inbox = [{ ...school, mentor: counselor }];
+  open(school.id);
+  expect(within(screen.getByRole('main')).getByText('Demo Counselor')).toBeTruthy();
+  cleanup();
+  vi.stubEnv('VITE_SCHOOL_ALIAS_STUDENT_ID', student.id);
+  inbox = [{ ...school, conversationType: 'PEER', mentor: counselor }];
+  open(school.id);
+  expect(within(screen.getByRole('main')).getByText('Demo Counselor')).toBeTruthy();
+});
+
+it('uses the counselor alias for a message sender and preserves the original message', () => {
+  vi.stubEnv('VITE_SCHOOL_ALIAS_STUDENT_ID', student.id);
+  const date = '2026-12-17T12:00:00Z';
+  render(
+    <MessageBubble
+      conversation={{
+        id: school.id, conversationType: 'COUNSELOR_STUDENT', mentorId: staff.id, studentId: student.id,
+        unreadCountStudent: 0, unreadCountMentor: 0, createdAt: date, updatedAt: date,
+      }}
+      message={{
+        id: 'msg', conversationId: school.id, senderId: staff.id, messageType: MessageType.TEXT,
+        status: MessageStatus.SENT, message: 'Welcome to TopCoach Demo School', editHistory: [],
+        sender: { id: staff.id, email: 'staff@example.com', profile: { name: 'Demo Counselor' } },
+        metadata: {}, sentAt: date, createdAt: date, updatedAt: date,
+      }}
+    />,
+  );
+  expect(screen.getByText('Counselor')).toBeTruthy();
+  expect(screen.getByText('Welcome to TopCoach Demo School')).toBeTruthy();
+});
+
+it('distinguishes school staff without a profile from the existing counselor', () => {
+  vi.stubEnv('VITE_SCHOOL_ALIAS_STUDENT_ID', student.id);
+  const missing = { ...school, id: 'second', mentorId: 'staff2', mentor: { id: 'staff2', profile: null, email: 'private@example.org' } };
+  inbox = [{ ...school, mentor: { ...staff, profile: { name: 'Demo Counselor' } } }, missing as unknown as typeof school];
+  open(missing.id);
+  const list = within(screen.getByRole('complementary'));
+  expect(list.getByText('Counselor')).toBeTruthy();
+  expect(list.getByText('School staff')).toBeTruthy();
+  expect(within(screen.getByRole('main')).getByText('School staff')).toBeTruthy();
+  expect(screen.queryByText('Unknown User')).toBeNull();
+  expect(screen.queryByText('private@example.org')).toBeNull();
+  expect(missing.mentor.profile).toBeNull();
+});
+
+it('uses the public username before the school staff fallback', () => {
+  vi.stubEnv('VITE_SCHOOL_ALIAS_STUDENT_ID', student.id);
+  const contact = { ...staff, profile: { name: ' ', username: '@schoolcontact' } };
+  inbox = [{ ...school, mentor: contact }];
+  open(school.id);
+  expect(within(screen.getByRole('main')).getByText('@schoolcontact')).toBeTruthy();
 });

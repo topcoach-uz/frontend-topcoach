@@ -8,6 +8,7 @@ import { useStudentProfile } from '../../../hooks/useStudentHub';
 import { AcademicProfile as AcademicProfileType } from '../../../app/services/student-hub/types';
 import './AcademicProfile.scss';
 import DegreeChoice from './DegreeChoice';
+import { usesSchoolAliases } from 'src/lib/schoolDisplay';
 
 const { Option } = Select;
 
@@ -62,6 +63,7 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
   const targetDegree = profile?.academicProfile?.targetDegree ?? 'bachelor';
   const gpa = profile?.academicProfile?.gpa;
   const sampleGpa = gpa && typeof gpa === 'object' && 'demo' in gpa && gpa.demo === true;
+  const sampleLabel = usesSchoolAliases(profile?.userId ?? studentId) ? 'Sample' : 'Demo';
   const educationStatus = Form.useWatch('educationStatus', form);
   const previousInstitution = Form.useWatch('previousInstitution', form);
   const previousDegree = Form.useWatch('previousDegree', form);
@@ -362,7 +364,7 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
   return (
     <div className="academic-profile">
       {sampleGpa && (
-        <Alert type="info" showIcon message="Demo profile" description="The GPA and example activities are fictional. Use them for the school walkthrough only." />
+        <Alert type="info" showIcon message={`${sampleLabel} profile`} description="The GPA and example activities are fictional. Use them for the school walkthrough only." />
       )}
       <Form
         form={form}
@@ -856,7 +858,7 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
             <Col xs={24} lg={12}>
               <Form.Item
                 name="gpaUnweighted"
-                label={sampleGpa ? 'Unweighted GPA (demo)' : t('studentHub.profile.unweightedGpaOptional', 'Unweighted GPA (optional)')}
+                label={sampleGpa ? `Unweighted GPA (${sampleLabel.toLowerCase()})` : t('studentHub.profile.unweightedGpaOptional', 'Unweighted GPA (optional)')}
               >
                 <InputNumber
                   min={0}

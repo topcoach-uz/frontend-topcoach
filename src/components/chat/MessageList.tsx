@@ -38,7 +38,7 @@ const MessageList: React.FC<MessageListProps> = ({
   const messagesPollInterval = useSmartPolling(5000);
 
   const {
-    data: messagesData,
+    currentData: messagesData,
     isLoading,
     isFetching,
   } = useGetConversationMessagesQuery(
@@ -54,8 +54,8 @@ const MessageList: React.FC<MessageListProps> = ({
     }
   );
 
-  // Fetch conversation data to pass to MessageBubble
-  const { data: conversation } = useGetConversationQuery(conversationId, {
+  // Keep sender labels scoped to the current chat when switching conversations.
+  const { currentData: conversation, isFetching: fetchingConversation } = useGetConversationQuery(conversationId, {
     skip: !conversationId,
   });
 
@@ -177,7 +177,7 @@ const MessageList: React.FC<MessageListProps> = ({
     }
   };
 
-  if (isLoading && messages.length === 0) {
+  if ((!conversation && fetchingConversation) || (!messagesData && isFetching) || (isLoading && messages.length === 0)) {
     return (
       <div className={styles.loadingContainer}>
         <Spin size="large" />

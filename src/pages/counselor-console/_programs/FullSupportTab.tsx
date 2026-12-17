@@ -23,6 +23,7 @@ import {
 import { useGetStudentFullSupportDetailQuery } from 'src/app/services/counselorConsoleApi';
 import { useGetCounselorMeetingsQuery } from 'src/app/services/orgMeetingsApi';
 import { confirmedSlot, slotLabel, splitMeetings } from 'src/lib/orgMeetings';
+import { studentSchoolLabel } from '../studentSchoolLabel';
 import type {
   FullSupportSession,
   StudentFullSupportDetail,
@@ -187,17 +188,18 @@ export default function FullSupportTab({
   const next = upcoming.find(m => confirmedSlot(m));
   const slot = next && confirmedSlot(next);
   const counselor = next ?? pending[0] ?? history.find(m => m.status === 'scheduled');
+  const displayLabel = studentSchoolLabel(userId);
   return (
     <ProgramTab program="Full Support" className="cc-fs">
       {counselor ? (
         <ProgramCard eyebrow="School support" title="Counselor"
           meta={<Link className="cc-detail-link" to={'?org=' + encodeURIComponent(orgId) + '&tab=sessions'}>View sessions</Link>}>
           <div className="cc-fs-mentor">
-            <CcAvatar name={counselor.counselorName} size={44} />
+            <CcAvatar name={displayLabel(counselor.counselorName)} size={44} />
             <div>
-              <div className="cc-fs-mentor__name">{counselor.counselorName}</div>
+              <div className="cc-fs-mentor__name">{displayLabel(counselor.counselorName)}</div>
               <div className="cc-fs-mentor__role">
-                {slot ? 'Next session · ' + slotLabel(slot) : pending.length ? 'Awaiting student reply' : counselor.organizationName}
+                {slot ? 'Next session · ' + slotLabel(slot) : pending.length ? 'Awaiting student reply' : displayLabel(counselor.organizationName)}
               </div>
             </div>
           </div>

@@ -33,6 +33,7 @@ import PaymentMethods from './_components/PaymentMethods';
 import BillingHistory from './_components/BillingHistory';
 import { formatLongDate } from './_components/format';
 import styles from './subscription.module.scss';
+import { useStudentSchoolLabel } from '../../useStudentSchoolLabel';
 
 const VALID_STATES: SubscriptionState[] = [
   'active',
@@ -60,6 +61,7 @@ const isSubscriptionState = (
  * rollout plan.
  */
 export default function SubscriptionTab() {
+  const schoolName = useStudentSchoolLabel();
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const stateParam = searchParams.get('state');
@@ -291,7 +293,7 @@ export default function SubscriptionTab() {
           description={t(
             'settings.subscription.organizationAccess.description',
             'Your membership with {{organization}} gives you full Community access. You do not need to buy a plan while that membership is active.',
-            { organization: communityOrganization },
+            { organization: schoolName(communityOrganization) },
           )}
         />
       )}

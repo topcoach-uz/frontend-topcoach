@@ -1,3 +1,4 @@
+import { usesSchoolAliases } from 'src/lib/schoolDisplay';
 import { BookOpenText, TriangleAlert } from 'lucide-react';
 import {
   type GetStudentProgramsArgs,
@@ -68,7 +69,9 @@ export default function IeltsPrepTab({ orgId, userId, showDemoLabel }: GetStuden
       <ProgramCard
         eyebrow="IELTS"
         title="Practice by skill"
-        sub={showDemoLabel ? 'Fictional sample results for this demo student.' : 'Bands are practice estimates. Writing is scored per task. Speaking receives feedback only.'}
+        sub={showDemoLabel
+          ? usesSchoolAliases(userId) ? 'Fictional sample results.' : 'Fictional sample results for this demo student.'
+          : 'Bands are practice estimates. Writing is scored per task. Speaking receives feedback only.'}
         flush
       >
         <div className="cc-ptab-scroll">

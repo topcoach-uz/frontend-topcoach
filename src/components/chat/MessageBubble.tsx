@@ -1,12 +1,13 @@
 import React from 'react';
 import { Avatar, Typography, Tooltip } from 'antd';
 import { Check, User } from 'lucide-react';
-import { ChatMessage, MessageType, MessageStatus } from 'src/app/services/chat/types';
+import { ChatMessage, Conversation, MessageType, MessageStatus } from 'src/app/services/chat/types';
 import { useTypedSelector } from 'src/app/store';
 import dayjs from 'dayjs';
 import { getLatestCreatedImg } from 'src/utils';
 import ImagePreview from './ImagePreview';
 import FilePreview from './FilePreview';
+import { schoolStaffName } from './conversationRole';
 import { countEmojiOnly } from './emojiUtils';
 import styles from './MessageBubble.module.scss';
 
@@ -14,11 +15,7 @@ const { Text } = Typography;
 
 interface MessageBubbleProps {
   message: ChatMessage;
-  conversation?: {
-    mentorId: string;
-    mentor?: { profile?: { avatar?: string; name?: string; media?: Array<{ url?: string; createdAt?: string }> } };
-    student?: { profile?: { avatar?: string; name?: string } };
-  };
+  conversation?: Conversation;
 }
 
 const MessageBubble: React.FC<MessageBubbleProps> = ({ message, conversation }) => {
@@ -38,9 +35,9 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, conversation }) 
   const senderAvatar = isSenderMentor 
     ? (conversation?.mentor?.profile?.media ? getLatestCreatedImg(conversation.mentor.profile.media as any) : null) || conversation?.mentor?.profile?.avatar
     : conversation?.student?.profile?.avatar;
-  const senderName = isSenderMentor
-    ? conversation?.mentor?.profile?.name
-    : conversation?.student?.profile?.name;
+  const senderProfile = isSenderMentor ? conversation?.mentor?.profile : conversation?.student?.profile;
+  const name = senderProfile?.name || message.sender?.profile?.name || message.sender?.email || 'User';
+  const senderName = isSenderMentor ? schoolStaffName(conversation, message.sender?.profile?.name) ?? name : name;
 
   const formatTime = (dateString: string) => {
     return dayjs(dateString).format('HH:mm');
@@ -144,13 +141,13 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, conversation }) 
           style={{ backgroundColor: '#8b0000' }}
           icon={!senderAvatar && !message.sender?.profile?.avatar ? <User size={16} /> : undefined}
         >
-          {!senderAvatar && !message.sender?.profile?.avatar && message.sender?.profile?.name?.[0]?.toUpperCase()}
+          {!senderAvatar && !message.sender?.profile?.avatar && senderName[0]?.toUpperCase()}
         </Avatar>
       )}
       <div className={styles.messageContent}>
         {!isOwnMessage && (
           <div className={styles.senderName}>
-            {senderName || message.sender?.profile?.name || message.sender?.email || 'User'}
+            {senderName}
           </div>
         )}
         {isOwnMessage && (

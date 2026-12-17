@@ -50,7 +50,7 @@ export function SchoolEssayTasks() {
   return <section className="task-card" aria-label="School essay revisions">
     <header className="task-card__head"><h2>Essay revisions <span className="task-count">{open.length}</span></h2></header>
     {open.map(row => {
-      const labels = schoolTaskLabels(row.schoolName, row.counselorName);
+      const labels = schoolTaskLabels(row.studentUserId, row.schoolName, row.counselorName);
       return <Link key={row.id} className="school-essay-task"
         to={"/student-hub/essays/" + row.essayId + "?feedback=counselor&reviewId=" + row.id}>
         <span><strong>{labels.text(row.snapshotTitle || "") || "Essay"}</strong>

@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import StudentProfileDetailTab from './StudentProfileDetailTab';
 
 const query = vi.hoisted(() => vi.fn());
@@ -20,6 +20,15 @@ function render(profile: object | null, facts: typeof admissions | null = admiss
 }
 
 describe('Counselor profile data', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it('keeps fictional GPA and activities identifiable on the selected student profile', () => {
+    vi.stubEnv('VITE_SCHOOL_ALIAS_STUDENT_ID', 'student');
+    const html = render({ completionPercentage: 100, academicProfile: { gpa: { unweighted: 3.7, demo: true } } });
+    expect(html).toContain('Unweighted GPA (sample)');
+    expect(html).toContain('The GPA and example activities are fictional.');
+    expect(html).not.toMatch(/demo/i);
+  });
+
   it('fills gaps with completed admissions facts and reads the older GPA shape', () => {
     const html = render({
       completionPercentage: 92,

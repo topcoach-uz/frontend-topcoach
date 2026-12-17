@@ -40,12 +40,21 @@ beforeEach(() => {
   vi.spyOn(message, 'success').mockImplementation(vi.fn());
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   cleanup();
   vi.clearAllMocks();
   vi.restoreAllMocks();
 });
 
 describe('School document review', () => {
+  it('keeps the original review feedback while presenting the selected counselor alias', () => {
+    vi.stubEnv('VITE_SCHOOL_ALIAS_STUDENT_ID', 'student');
+    mount([{ ...review, counselorName: 'Demo Counselor' }]);
+    expect(screen.getByText(/^Counselor ·/)).toBeTruthy();
+    expect(screen.queryByText(/Demo Counselor/)).toBeNull();
+    expect(screen.getByText('Add contact information.')).toBeTruthy();
+  });
+
   it('requires a specific revision note and explicitly shares it for this version only', async () => {
     mount();
     expect(submit().hasAttribute('disabled')).toBe(true);

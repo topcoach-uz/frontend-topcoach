@@ -28,6 +28,7 @@ const report = (userId: string) =>
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
   download.mockReset();
   tasks.length = 0;
@@ -57,6 +58,40 @@ describe('Student report preview and PDF', () => {
     expect(tasks[0].task).toBe('DEMO · Compare programs');
     view.rerender(<StudentReport {...props} />);
     expect(screen.getByText('DEMO · Compare programs')).toBeTruthy();
+  });
+
+  it('uses the selected school label and identifies fictional data in every PDF language', async () => {
+    vi.stubEnv('VITE_SCHOOL_ALIAS_STUDENT_ID', 'selected');
+    const form = (userId: string) =>
+      <StudentReport userId={userId} orgId="school" studentName="Student" school="TopCoach Demo School" demoLabels="visible" />;
+    const view = render(form('selected'));
+    for (const [language, button, sample] of [
+      ['English', 'Download PDF', 'Fictional sample data'],
+      ['Русский', 'Скачать PDF', 'Вымышленные данные'],
+      ['O‘zbekcha', 'PDF yuklab olish', 'Namunaviy ma’lumotlar'],
+    ]) {
+      fireEvent.click(screen.getByText(language));
+      expect(view.container.textContent).toContain(sample);
+      expect(view.container.textContent).not.toMatch(/demo|демо/i);
+      fireEvent.click(screen.getByText(button));
+      await waitFor(() => expect(download).toHaveBeenCalledOnce());
+      const pdf = download.mock.calls[0][0];
+      expect(pdf.school).toBe('TopCoach School');
+      expect(pdf.student).toContain(sample);
+      expect(JSON.stringify(pdf)).not.toMatch(/demo|демо/i);
+      download.mockClear();
+    }
+    view.rerender(<StudentReport userId="selected" orgId="school" studentName="Student"
+      school="TopCoach Demo School" demoLabels="hidden" />);
+    expect(view.container.textContent).not.toMatch(/demo|демо|Namunaviy/i);
+    fireEvent.click(screen.getByText('PDF yuklab olish'));
+    await waitFor(() => expect(download).toHaveBeenCalledOnce());
+    expect(download.mock.calls[0][0]).toMatchObject({ school: 'TopCoach School', student: 'Student' });
+    download.mockClear();
+    view.rerender(form('other'));
+    fireEvent.click(screen.getByText('Download PDF'));
+    await waitFor(() => expect(download).toHaveBeenCalledOnce());
+    expect(download.mock.calls[0][0].school).toBe('TopCoach Demo School');
   });
 
   it('counts only scoped future meetings and active invitations, without exporting appointment details', async () => {

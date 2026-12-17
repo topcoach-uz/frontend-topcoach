@@ -9,7 +9,7 @@ import {
   ConversationKind,
   isConversationArray,
 } from 'src/app/services/chat/types';
-import { otherParticipantRole } from './conversationRole';
+import { otherParticipant, otherParticipantRole } from './conversationRole';
 import { useTypedSelector, useAppDispatch } from 'src/app/store';
 import { useSocket } from 'src/lib/socket';
 import { getLatestCreatedImg } from 'src/utils';
@@ -111,14 +111,6 @@ const ConversationList: React.FC<ConversationListProps> = ({
     return merged;
   }, [conversationsData]);
 
-  const getOtherUser = (conversation: Conversation) => {
-    if (!currentUser?.id) return null;
-    if (conversation.mentorId === currentUser.id) {
-      return conversation.student;
-    }
-    return conversation.mentor;
-  };
-
   const kinds = new Set(conversations.map((c) => c.conversationType ?? 'MENTOR_STUDENT'));
   const hasSchool = kinds.has('COUNSELOR_STUDENT');
   // An old staff conversation can survive a role change. Only conversations
@@ -154,7 +146,7 @@ const ConversationList: React.FC<ConversationListProps> = ({
     const q = searchQuery.trim().toLowerCase();
     if (!q) return roleFiltered;
     return roleFiltered.filter((c) => {
-      const other = getOtherUser(c);
+      const other = otherParticipant(c, currentUser?.id);
       const name = (other?.profile?.name || '').toLowerCase();
       const email = (other?.email || '').toLowerCase();
       const handle = (other?.profile?.username || '').toLowerCase();
@@ -163,7 +155,7 @@ const ConversationList: React.FC<ConversationListProps> = ({
   }, [roleFiltered, searchQuery, currentUser?.id]);
 
   const getOtherUserAvatar = (conversation: Conversation) => {
-    const otherUser = getOtherUser(conversation);
+    const otherUser = otherParticipant(conversation, currentUser?.id);
     if (!otherUser) return null;
     if (otherUser.profile?.media?.length) {
       const mediaImage = getLatestCreatedImg(otherUser.profile.media as any);
@@ -262,7 +254,7 @@ const ConversationList: React.FC<ConversationListProps> = ({
       className={`${styles.conversationList} ${variant === 'messenger' ? styles.conversationListMessenger : ''}`}
       dataSource={filteredConversations}
       renderItem={(conversation) => {
-        const otherUser = getOtherUser(conversation);
+        const otherUser = otherParticipant(conversation, currentUser?.id);
         const unreadCount = getUnreadCount(conversation);
         const lastMessageTime = getLastMessagePreview(conversation);
         const isSelected = selectedConversationId === conversation.id;

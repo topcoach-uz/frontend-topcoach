@@ -18,8 +18,10 @@ import {
 } from 'src/lib/orgMeetings';
 import './studentSessionCards.scss';
 import { LoaderBlock } from 'src/components/loader';
+import { schoolLabelFor } from './schoolTaskLabels';
 
 function StudentMeeting({ meeting }: { meeting: OrgMeeting }) {
+  const label = schoolLabelFor(meeting.studentUserId);
   const { message } = App.useApp();
   const [slotId, selectSlot] = useState('');
   const [reply, { isLoading, isSuccess }] = useRespondToCounselorMeetingMutation();
@@ -61,7 +63,7 @@ function StudentMeeting({ meeting }: { meeting: OrgMeeting }) {
           {pending ? 'Invitation' : meetingLabels[status]}
         </span>
       </div>
-      <p>{meeting.counselorName} · {meeting.organizationName}</p>
+      <p>{label(meeting.counselorName)} · {label(meeting.organizationName)}</p>
       <p>{meeting.durationMin} min · {meeting.mode === 'online' ? 'Online' : `Offline · ${meeting.location}`}</p>
       {slot && <time dateTime={slot.startsAt}>{slotLabel(slot)}</time>}
       {meeting.agenda && <div className="st-scard-note">{meeting.agenda}</div>}

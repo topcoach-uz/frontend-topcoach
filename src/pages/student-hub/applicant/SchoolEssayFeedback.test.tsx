@@ -47,12 +47,14 @@ beforeEach(() => {
   mocks.send.mockReturnValue({ unwrap: async () => ({ ...row, status: "returned" }) });
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   cleanup();
   vi.restoreAllMocks();
 });
 
 describe("School counselor feedback in the student workspace", () => {
   it("displays clean revision labels without changing the saved title, due date or review link", () => {
+    vi.stubEnv("VITE_SCHOOL_ALIAS_STUDENT_ID", "student");
     const review = { ...row, schoolName: "TopCoach Demo School", counselorName: "Demo Counselor",
       snapshotTitle: "DEMO · The map that left out the stairs", dueDate: "2026-12-22" };
     setup([review]);
@@ -63,6 +65,15 @@ describe("School counselor feedback in the student workspace", () => {
     expect(screen.getByText("Counselor · TopCoach School · Due 22 Dec 2026")).toBeTruthy();
     expect(link.getAttribute("href")).toBe("/student-hub/essays/essay?feedback=counselor&reviewId=review");
     expect(review.snapshotTitle).toBe("DEMO · The map that left out the stairs");
+  });
+  it("shows short names throughout counselor feedback, preserving the original review", () => {
+    vi.stubEnv("VITE_SCHOOL_ALIAS_STUDENT_ID", "student");
+    const review = { ...row, schoolName: "TopCoach Demo School", counselorName: "Demo Counselor" };
+    setup([review]);
+    render(<Panel />);
+    expect(screen.getByText("Counselor · TopCoach School")).toBeTruthy();
+    expect(review.counselorName).toBe("Demo Counselor");
+    expect(review.schoolName).toBe("TopCoach Demo School");
   });
   it("shows only this student's active revision tasks with direct review links", () => {
     setup([row, { ...row, id: "old", status: "returned" }, { ...row, studentUserId: "someone", id: "private" }]);

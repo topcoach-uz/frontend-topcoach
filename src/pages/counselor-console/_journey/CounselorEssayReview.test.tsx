@@ -39,12 +39,24 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addListener: vi.fn(), removeListener: vi.fn() }));
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   cleanup();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
 describe('Counselor essay decisions', () => {
+  it('scopes school and reviewer labels without changing the reviewed essay', () => {
+    vi.stubEnv('VITE_SCHOOL_ALIAS_STUDENT_ID', 'student');
+    const review = { ...round, counselorName: 'Demo Counselor', schoolName: 'TopCoach Demo School' };
+    const view = render(<CounselorEssayReview {...base} reviews={[review]} />);
+    expect(view.container.textContent).toContain('School counselor · TopCoach School');
+    expect(view.container.textContent).not.toMatch(/demo/i);
+    expect(view.container.textContent).toContain(review.feedback);
+    view.rerender(<CounselorEssayReview {...base} userId="other" reviews={[{ ...review, studentUserId: 'other' }]} />);
+    expect(view.container.textContent).toContain('Demo Counselor · School counselor · TopCoach Demo School');
+  });
+
   it('sends the exact saved draft, selected paragraph, prior review and due date only after confirmation', async () => {
     render(<CounselorEssayReview {...base} reviews={[round]} college="Example College" />);
     expect(screen.getByText('Example College')).toBeTruthy();

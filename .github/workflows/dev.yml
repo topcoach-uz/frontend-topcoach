@@ -100,6 +100,7 @@ jobs:
           # Same-origin API: caddy on the dev server proxies /api → dev backend
           VITE_API_HOST: ""
           VITE_ADMIN_PANEL_URL: https://admin.dev.topcoachuni.com/panel
+          VITE_SCHOOL_ALIAS_STUDENT_ID: "3e0cdc37-6da7-4281-b44b-4bc135f82bdc"
           # Use the short labels on the selected counselor walkthrough profiles and their reports.
           VITE_COUNSELOR_HIDE_DEMO_LABELS_FOR_USER_IDS: "4c57deb4-6d40-42b5-a5fd-c9f032612048,3e0cdc37-6da7-4281-b44b-4bc135f82bdc"
           NODE_OPTIONS: --max-old-space-size=4096

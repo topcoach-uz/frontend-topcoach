@@ -1,6 +1,7 @@
 import { useGetMySchoolDocumentReviewsQuery } from "src/app/services/schoolDocumentReviewsApi";
 import { useSchoolSupportOnly } from "src/hooks/useSchoolSupport";
 import { useTypedSelector } from "src/app/store";
+import { schoolLabelFor } from "./schoolTaskLabels";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Form, Input, Modal, Popconfirm, Upload, message } from "antd";
 import type { UploadFile } from "antd";
@@ -54,6 +55,7 @@ export default function ApplicantDocumentReviewPage() {
   const { documentId = "" } = useParams();
   const [params] = useSearchParams();
   const userId = useTypedSelector(state => state.auth.profile?.id);
+  const label = schoolLabelFor(userId);
   const schoolOnly = useSchoolSupportOnly(!!userId);
   const school = useGetMySchoolDocumentReviewsQuery(undefined, { skip: !userId, refetchOnMountOrArgChange: true });
   const decisions = (school.isError ? [] : school.currentData ?? []).filter(row =>
@@ -257,7 +259,7 @@ export default function ApplicantDocumentReviewPage() {
             <h2>School counselor feedback</h2>
             {decisions.map(row => <div key={row.id} className="applicant-document-review__feedback">
               <strong>Version {row.version} · {row.status === 'approved' ? 'Approved by counselor' : 'Revision requested'}{!row.isCurrent && ' · Earlier version'}</strong>
-              <small>{row.counselorName} · {row.schoolName} · {displayDate(row.createdAt)}</small>
+              <small>{label(row.counselorName)} · {label(row.schoolName)} · {displayDate(row.createdAt)}</small>
               {row.feedback && <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{row.feedback}</p>}
               {row.status === 'revision_requested' && row.isCurrent && <Button onClick={() => setModalOpen(true)}>Upload revised file</Button>}
             </div>)}

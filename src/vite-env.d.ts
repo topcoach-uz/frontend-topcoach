@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
+  readonly VITE_SCHOOL_ALIAS_STUDENT_ID?: string;
   /** Comma-separated student IDs for which the counselor views omit demo labels. */
   readonly VITE_COUNSELOR_HIDE_DEMO_LABELS_FOR_USER_IDS?: string;
 

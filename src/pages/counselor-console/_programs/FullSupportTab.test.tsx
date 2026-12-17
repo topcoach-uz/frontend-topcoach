@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import FullSupportTab from './FullSupportTab';
 
 const query = vi.hoisted(() => vi.fn());
@@ -30,6 +30,20 @@ const detail = {
 };
 
 describe('Full Support details', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it('displays the school counselor with an alias only for the selected student', () => {
+    query.mockReturnValue({ currentData: detail });
+    tasks.mockReturnValue({});
+    const example = { ...visit, counselorName: 'Demo Counselor', organizationName: 'TopCoach Demo School' };
+    meetings.mockReturnValueOnce({ currentData: [example] }).mockReturnValueOnce({ currentData: [example] });
+    vi.stubEnv('VITE_SCHOOL_ALIAS_STUDENT_ID', 'other');
+    expect(render()).toContain('Demo Counselor');
+    vi.stubEnv('VITE_SCHOOL_ALIAS_STUDENT_ID', 'student');
+    const html = render();
+    expect(html).toContain('View sessions');
+    expect(html).not.toMatch(/demo/i);
+  });
+
   it('shows a scoped counselor and school session without empty mentor panels', () => {
     query.mockReturnValue({ currentData: { ...detail, sessions: [], hours: { logged: 0, completed: 0 } } });
     tasks.mockReturnValue({ currentData: { data: [{ id: 't', task: 'Draft the outline' }] } });

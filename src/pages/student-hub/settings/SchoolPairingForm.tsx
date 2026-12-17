@@ -8,8 +8,10 @@ import {
   type SchoolPairingPreview,
 } from "src/app/services/schoolPairingApi";
 import "./SchoolPairingForm.scss";
+import { useStudentSchoolLabel } from "../useStudentSchoolLabel";
 
 export default function SchoolPairingForm() {
+  const schoolName = useStudentSchoolLabel();
   const { t } = useTranslation();
   const [form] = Form.useForm<{ code: string }>();
   const [preview, { isLoading: checking }] =
@@ -49,7 +51,7 @@ export default function SchoolPairingForm() {
           "schoolPairing.connected",
           "Connected to {{school}} until {{date}}.",
           {
-            school: pending.schoolName,
+            school: schoolName(pending.schoolName),
             date: new Date(result.expiresAt).toLocaleString(),
           },
         ),
@@ -149,7 +151,7 @@ export default function SchoolPairingForm() {
         {pending && (
           <>
             <p>
-              <strong>{pending.schoolName}</strong> · {pending.branchName}
+              <strong>{schoolName(pending.schoolName)}</strong> · {pending.branchName}
             </p>
             <p>
               {t(

@@ -32,6 +32,7 @@ import { useGetMyCounselorMeetingsQuery } from 'src/app/services/orgMeetingsApi'
 import { confirmedSlot, meetingTimeZone, slotLabel, splitMeetings } from 'src/lib/orgMeetings';
 import { useGetMySessionsQuery } from 'src/app/services/sessions';
 import { useTypedSelector } from 'src/app/store';
+import { schoolLabelFor } from './schoolTaskLabels';
 import {
   mentorName,
   needsRating,
@@ -66,6 +67,7 @@ export default function ApplicantOverviewPage() {
     };
   }, [t]);
   const authUserId = useTypedSelector((state) => state.auth.profile?.id);
+  const schoolName = schoolLabelFor(authUserId);
   const counselor = useCounselorOnly();
   const mySessions = useGetMySessionsQuery(undefined, {
     skip: !authUserId,
@@ -369,7 +371,7 @@ export default function ApplicantOverviewPage() {
           message={invitation.title}
           description={
             <>
-              {invitation.counselorName} invited you to a school counseling session.{' '}
+              {schoolName(invitation.counselorName)} invited you to a school counseling session.{' '}
               <Link className="ov-link" to={`${applicantLinks.sessions}?meeting=${encodeURIComponent(invitation.id)}`}>
                 Choose a time <ArrowRight size={14} aria-hidden />
               </Link>
@@ -653,7 +655,7 @@ export default function ApplicantOverviewPage() {
             {nextSlot && (
               <div className="ov-session">
                 <time dateTime={nextSlot.startsAt}>{slotLabel(nextSlot)} · {meetingTimeZone}</time>
-                <p>{nextMeeting.title} · {nextMeeting.counselorName}</p>
+                <p>{nextMeeting.title} · {schoolName(nextMeeting.counselorName)}</p>
                 <Link className="ov-link" to={`${applicantLinks.sessions}?meeting=${encodeURIComponent(nextMeeting.id)}`}>
                   View counselor session <ArrowRight size={14} aria-hidden />
                 </Link>

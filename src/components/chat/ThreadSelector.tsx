@@ -5,7 +5,7 @@ import { ConversationThread } from 'src/app/services/chat/types';
 import { useTypedSelector } from 'src/app/store';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
-import { otherParticipantRole } from './conversationRole';
+import { conversationLabel, otherParticipant, otherParticipantRole } from './conversationRole';
 import { LoaderBlock } from 'src/components/loader';
 import styles from './ThreadSelector.module.scss';
 
@@ -30,15 +30,7 @@ const ThreadSelector: React.FC<ThreadSelectorProps> = ({
 
   const threads = threadsData?.threads || [];
 
-  const getOtherUser = () => {
-    if (!conversation || !currentUser?.id) return null;
-    if (conversation.mentorId === currentUser.id) {
-      return conversation.student;
-    }
-    return conversation.mentor;
-  };
-
-  const otherUser = getOtherUser();
+  const otherUser = otherParticipant(conversation, currentUser?.id);
   const otherUserName = otherUser?.profile?.name || otherUser?.email || 'User';
   const otherUserRole = otherParticipantRole(conversation, currentUser?.id);
 
@@ -88,7 +80,7 @@ const ThreadSelector: React.FC<ThreadSelectorProps> = ({
             >
               <div className={styles.threadContent}>
                 <Text className={styles.threadTitle}>
-                  {otherUserName} ({otherUserRole}) - {thread.title || 'Untitled Thread'}
+                  {otherUserName} ({otherUserRole}) - {conversationLabel(conversation, thread.title || 'Untitled Thread')}
                 </Text>
                 {thread.lastMessageAt && (
                   <Text type="secondary" className={styles.threadTime}>

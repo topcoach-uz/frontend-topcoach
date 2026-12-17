@@ -223,7 +223,7 @@ export function AssignedTaskList({
   const [extensionReason, setExtensionReason] = useState("");
   const [requesting, setRequesting] = useState(false);
 
-  const labelsFor = (task: TaskDto) => schoolTaskLabels(schoolName ?? "", task.mentorName ?? "");
+  const labelsFor = (task: TaskDto) => schoolTaskLabels(task.studentUserId, schoolName ?? "", task.mentorName ?? "");
   const matchesSearch = (task: TaskDto) =>
     `${task.task} ${task.description ?? ""} ${task.mentorName ?? ""}`
       .toLowerCase()

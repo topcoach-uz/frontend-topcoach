@@ -12,7 +12,7 @@ import ConversationList from './ConversationList';
 import MessageList from './MessageList';
 import ChatInput from './ChatInput';
 import ThreadSelector from './ThreadSelector';
-import { otherParticipantRole } from './conversationRole';
+import { otherParticipant, otherParticipantRole } from './conversationRole';
 import styles from './MessengerExperience.module.scss';
 
 export interface MessengerExperienceProps {
@@ -54,15 +54,7 @@ const MessengerExperience: React.FC<MessengerExperienceProps> = ({
   });
   const threadsCount = threadsData?.threads?.length || 0;
 
-  const getOtherUser = () => {
-    if (!conversation || !currentUser?.id) return null;
-    if (conversation.mentorId === currentUser.id) {
-      return conversation.student;
-    }
-    return conversation.mentor;
-  };
-
-  const otherUser = getOtherUser();
+  const otherUser = otherParticipant(conversation, currentUser?.id);
   const userName = otherUser?.profile?.name || otherUser?.email || 'User';
   const role = otherParticipantRole(conversation, currentUser?.id);
   const isMentorChat = !!conversation && (conversation.conversationType ?? 'MENTOR_STUDENT') === 'MENTOR_STUDENT';

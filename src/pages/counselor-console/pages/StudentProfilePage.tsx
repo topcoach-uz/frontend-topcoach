@@ -69,6 +69,7 @@ import {
 import { isProgramView, studentProgramRows } from '../_programs/programRows';
 import { AcademicDetails, CommunityDetails } from '../_programs/EnrollmentDetails';
 import { LoaderBlock } from 'src/components/loader';
+import { schoolLabel, usesSchoolAliases } from 'src/lib/schoolDisplay';
 import { walkthroughSchoolName } from 'src/lib/walkthroughLabels';
 import './StudentProfilePage.scss';
 
@@ -103,7 +104,7 @@ const ProfileDetailTab = lazy(
 
 // ── status → pill variant maps ──────────────────────────────────────────────
 const hiddenDemoLabelUserIds = new Set(
-  import.meta.env.VITE_COUNSELOR_HIDE_DEMO_LABELS_FOR_USER_IDS?.toLowerCase().split(',').map(id => id.trim()),
+  import.meta.env.VITE_COUNSELOR_HIDE_DEMO_LABELS_FOR_USER_IDS?.toLowerCase().split(',').map((id: string) => id.trim()),
 );
 
 const PROFILE_STATUS_PILL: Record<string, CcPillVariant> = {
@@ -258,8 +259,9 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
   const demo = (profile?.settings?.demo === true && profile?.preferences?.demo === true) ||
     profile?.settings?.demoWalkthrough?.sample === true;
   const demoLabels = !demo ? undefined : hiddenDemoLabelUserIds.has(userId.toLowerCase()) ? 'hidden' : 'visible';
-  const displaySchool = demoLabels === 'hidden' && ['report', 'ielts', 'program-ielts'].includes(view)
-    ? walkthroughSchoolName(school) : school;
+  const aliases = usesSchoolAliases(userId);
+  const hideSchoolLabel = demoLabels === 'hidden' && ['report', 'ielts', 'program-ielts'].includes(view);
+  const displaySchool = aliases ? schoolLabel(school) : hideSchoolLabel ? walkthroughSchoolName(school) : school;
   const rows = useMemo(() => studentProgramRows(summary, assignments.currentData?.data.programs ?? [],
     assignments.isError, ielts.currentData), [summary, assignments.currentData, assignments.isError, ielts.currentData]);
 
@@ -405,7 +407,9 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
           {graduationYear && <span className="cc-profile-headmeta-item">
             <GraduationCap size={13} /> Class of {graduationYear}{curriculum ? ` · ${curriculum}` : ''}
           </span>}
-          {demoLabels === 'visible' && <CcPill variant="warning">Demo student · Fictional sample data</CcPill>}
+          {demoLabels === 'visible' && <CcPill variant="warning">
+            {aliases ? 'Fictional sample data' : 'Demo student · Fictional sample data'}
+          </CcPill>}
           {profileStatus && <CcPill variant={PROFILE_STATUS_PILL[profileStatus] ?? 'neutral'}>
             {prettify(profileStatus)}
           </CcPill>}
@@ -745,7 +749,7 @@ function OverviewTab({
       upcoming.push({
         id: 'school-' + meeting.id,
         date: new Date(slot.startsAt),
-        program: meeting.counselorName,
+        program: usesSchoolAliases(meeting.studentUserId) ? schoolLabel(meeting.counselorName) : meeting.counselorName,
         title: meeting.title,
       });
     }

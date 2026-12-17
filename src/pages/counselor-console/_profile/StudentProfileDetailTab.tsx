@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
+import { usesSchoolAliases } from 'src/lib/schoolDisplay';
 import { AlertTriangle, UserRound } from 'lucide-react';
 import { useGetStudentJourneyDashboardQuery } from 'src/app/services/student-hub/studentJourneyReadonlyApi';
 import { GOAL_OPTIONS, INTEREST_OPTIONS, TARGET_UNIVERSITY_OPTIONS, type Option } from 'src/pages/placement-test/profile/_vocab';
@@ -275,6 +276,7 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
   const education = knownText(academic?.educationStatus) ?? admissions?.educationStatus;
   const intake = [prettify(academic?.intakeTerm), academic?.intakeYear].filter(Boolean).join(' ');
   const gpa = academic?.gpa;
+  const sampleLabel = usesSchoolAliases(userId) ? 'Sample' : 'Demo';
   const hasGradedGpa = [gpa?.unweighted, gpa?.weighted, gpa?.cumulative]
     .some(value => validNumber(value) != null);
   // Earlier academic records kept a single GPA without specifying weighting.
@@ -453,7 +455,7 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
           <span className="cc-pd-summary-cap">Profile complete</span>
         </div>
         <div className="cc-pd-summary-body">
-          {gpa?.demo === true && <p className="cc-pd-summary-text"><strong>Demo profile</strong> · The GPA and example activities are fictional.</p>}
+          {gpa?.demo === true && <p className="cc-pd-summary-text"><strong>{sampleLabel} profile</strong> · The GPA and example activities are fictional.</p>}
           <p className="cc-pd-summary-text">
             {missing.length
               ? `No entries yet for ${missing.join(', ')}.`
@@ -495,7 +497,7 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
         <Field label="Target degree" value={degree === 'bachelor' ? 'Bachelor’s degree' : degree === 'master' ? 'Master’s degree' : prettify(degree)} />
         <Field label="Intended intake" value={intake} />
         <NumField label="GPA" value={legacyGpa} suffix={gpa?.scale ? ` / ${gpa.scale}` : undefined} />
-        <NumField label={gpa?.demo === true ? 'Unweighted GPA (demo)' : 'Unweighted GPA'} value={academic?.gpa?.unweighted} />
+        <NumField label={gpa?.demo === true ? `Unweighted GPA (${sampleLabel.toLowerCase()})` : 'Unweighted GPA'} value={academic?.gpa?.unweighted} />
         <NumField label="Weighted GPA" value={academic?.gpa?.weighted} />
         <NumField label="Cumulative GPA" value={academic?.gpa?.cumulative} />
         {hasGradedGpa && <NumField label="GPA scale" value={gpa?.scale} />}

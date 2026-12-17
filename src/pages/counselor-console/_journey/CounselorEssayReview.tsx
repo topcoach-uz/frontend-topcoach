@@ -3,6 +3,7 @@ import { Alert, Button } from 'antd';
 import dayjs from 'dayjs';
 import { CheckCircle2, MessageSquareText } from 'lucide-react';
 import type { StudentEssay } from 'src/app/services/student-hub/types';
+import { studentSchoolLabel } from '../studentSchoolLabel';
 import {
   essayParagraphs,
   useSendSchoolEssayReviewMutation,
@@ -57,6 +58,8 @@ function excerpt(text: string) {
 }
 
 function History({ review }: { review: SchoolEssayReview }) {
+  const displayLabel = studentSchoolLabel(review.studentUserId);
+  const reviewer = displayLabel(review.counselorName);
   const before = essayParagraphs(review.snapshotContent);
   const after = review.returnedContent && essayParagraphs(review.returnedContent);
   // Compare the actual returned snapshot to the reviewed text, never to a later autosave.
@@ -66,7 +69,7 @@ function History({ review }: { review: SchoolEssayReview }) {
       <time dateTime={review.createdAt}>{date(review.createdAt)}</time>
     </div>
     <div className="cc-er-meta">
-      {review.counselorName} · School counselor · {review.schoolName}
+      {reviewer === review.counselorName ? reviewer + ' · ' : ''}School counselor · {displayLabel(review.schoolName)}
       {review.dueDate && ' · Due ' + date(review.dueDate)}
     </div>
     {review.paragraphIndex != null && before[review.paragraphIndex] &&

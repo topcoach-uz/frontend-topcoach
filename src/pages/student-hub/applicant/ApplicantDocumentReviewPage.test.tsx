@@ -40,7 +40,21 @@ beforeEach(() => {
   mock.feedback.mockReturnValue({ currentData: [{ id: "a", studentUserId: "student", documentId: "doc", version: 1,
     isCurrent: true, status: "revision_requested", counselorName: "Ava", schoolName: "School", feedback: "Add a caption." }] });
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
+
+it("keeps the original document feedback while displaying short names only for the selected student", () => {
+  const review = { id: "a", studentUserId: "student", documentId: "doc", version: 1, isCurrent: true,
+    status: "revision_requested", counselorName: "Demo Counselor", schoolName: "TopCoach Demo School", feedback: "Keep this note." };
+  mock.feedback.mockReturnValue({ currentData: [review] });
+  vi.stubEnv("VITE_SCHOOL_ALIAS_STUDENT_ID", "student");
+  show();
+  expect(screen.getByText("Counselor · TopCoach School · Today")).toBeTruthy();
+  expect(screen.getByText("Keep this note.")).toBeTruthy();
+  cleanup();
+  vi.stubEnv("VITE_SCHOOL_ALIAS_STUDENT_ID", "other");
+  show();
+  expect(screen.getByText("Demo Counselor · TopCoach Demo School · Today")).toBeTruthy();
+});
 
 it("shows only counselor feedback and the revision action for a school-only student", () => {
   show();

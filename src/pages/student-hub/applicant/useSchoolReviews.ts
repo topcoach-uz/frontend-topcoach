@@ -5,6 +5,7 @@ import {
   type SchoolEssaySummary,
 } from "src/app/services/schoolEssayReviewsApi";
 import { useTypedSelector } from "src/app/store";
+import { schoolLabel, usesSchoolAliases } from "src/lib/schoolDisplay";
 
 const refresh = { refetchOnMountOrArgChange: true, pollingInterval: 60_000 };
 
@@ -29,9 +30,12 @@ export function useSchoolReviewList() {
 export function useSchoolReviews(essayId: string) {
   const userId = useTypedSelector(state => state.auth.profile?.id);
   const query = useGetMySchoolEssayReviewsQuery(essayId, { ...refresh, skip: !userId || !essayId });
+  const rows = query.isError ? undefined :
+    query.currentData?.filter(row => row.studentUserId === userId && row.essayId === essayId);
   return {
-    currentData: query.isError ? undefined :
-      query.currentData?.filter(row => row.studentUserId === userId && row.essayId === essayId),
+    currentData: usesSchoolAliases(userId) ? rows?.map(row => ({
+      ...row, schoolName: schoolLabel(row.schoolName), counselorName: schoolLabel(row.counselorName),
+    })) : rows,
     isError: query.isError,
     refetch: query.refetch,
   };

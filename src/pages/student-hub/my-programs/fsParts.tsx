@@ -32,6 +32,7 @@ import { SessionRecording } from 'src/components/session-recording/SessionRecord
 import { useDrawn } from 'src/components/sat-prep/satx/primitives';
 import { lessonLabel, mentorTaskLink, plannedMinutes } from '../full-support/fullSupportOverviewModel';
 import { roleNames, safeWebUrl, taskStatus } from './programModel';
+import { useStudentSchoolLabel } from '../useStudentSchoolLabel';
 import {
   dateTile,
   dayMonth,
@@ -205,7 +206,8 @@ export function TaskRow({ task, extra, compact }: { task: ProgramTask; extra?: s
   const [Icon, tone] = taskIcon[task.status];
   const when = shortDate(task.deadline);
   // The API labels unassigned template tasks “Mentor” even without an author.
-  const author = !task.mentorUserId && task.mentorName === 'Mentor' ? null : task.mentorName;
+  const schoolName = useStudentSchoolLabel();
+  const author = !task.mentorUserId && task.mentorName === 'Mentor' ? null : schoolName(task.mentorName);
   return (
     <li className="fs-row fs-task">
       <Tile icon={Icon} tone={tone} />

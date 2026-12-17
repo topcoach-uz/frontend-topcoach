@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Alert, Button, message } from 'antd';
+import { schoolLabel, usesSchoolAliases } from 'src/lib/schoolDisplay';
 import { withoutDemoPrefix } from 'src/lib/walkthroughLabels';
 import { Download } from 'lucide-react';
 import { useGetStudentIeltsDetailQuery, useGetStudentProgramsQuery } from 'src/app/services/counselorConsoleApi';
@@ -57,9 +58,12 @@ function ReportForm({ orgId, userId, school, studentName, demoLabels }: Props) {
     const slot = confirmedSlot(m);
     return slot && Date.parse(slot.startsAt) > generatedAt.getTime();
   });
-  const sample = { en: 'Fictional sample data', ru: 'Демонстрационные данные', uz: 'Namunaviy ma’lumotlar' };
+  const aliases = usesSchoolAliases(userId);
+  const sample = { en: 'Fictional sample data', ru: aliases ? 'Вымышленные данные' : 'Демонстрационные данные', uz: 'Namunaviy ma’lumotlar' };
   const report = progressReport({
-    student: demoLabels === 'visible' ? studentName + ' · ' + sample[lang] : studentName, school, generatedAt,
+    student: demoLabels === 'visible' ? studentName + ' · ' + sample[lang] : studentName,
+    school: aliases ? schoolLabel(school) : school,
+    generatedAt,
     schoolMeetings: scoped.length ? { confirmed: confirmed.length, pending: pending.length } : undefined,
     scholarships: data.stats.totalScholarships,
     notes,

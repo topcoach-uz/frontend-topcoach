@@ -6,6 +6,7 @@ import { Building2, Eye } from 'lucide-react';
 import { LoaderBlock } from 'src/components/loader';
 import { useGetMyOrgMembershipQuery } from '../../../app/services/student-hub/orgMembershipApi';
 import './OrgMembershipSidebar.scss';
+import { useStudentSchoolLabel } from '../useStudentSchoolLabel';
 
 interface OrgMembershipSidebarProps {
   /** When true, do not fetch or render (read-only / staff preview). */
@@ -40,6 +41,7 @@ const OrgMembershipSidebar: React.FC<OrgMembershipSidebarProps> = ({
   details = false,
 }) => {
   const { t } = useTranslation();
+  const schoolName = useStudentSchoolLabel();
   const [now, setNow] = useState(Date.now);
   const {
     data: memberships,
@@ -87,9 +89,9 @@ const OrgMembershipSidebar: React.FC<OrgMembershipSidebarProps> = ({
   if (!details) return (
     <div className="org-school-footer">
       {rows.map(({ organization: org }) => (
-        <Link key={org.id} className="org-school-link" to={SCHOOL_SETTINGS_PATH} title={org.name}>
+        <Link key={org.id} className="org-school-link" to={SCHOOL_SETTINGS_PATH} title={schoolName(org.name)}>
           <Building2 size={16} aria-hidden="true" />
-          <span>{org.name}</span>
+          <span>{schoolName(org.name)}</span>
         </Link>
       ))}
     </div>
@@ -109,7 +111,7 @@ const OrgMembershipSidebar: React.FC<OrgMembershipSidebarProps> = ({
                   alt={t(
                     'studentHub.orgMembership.logoAlt',
                     '{{orgName}} logo',
-                    { orgName: org.name },
+                    { orgName: schoolName(org.name) },
                   )}
                 />
               ) : (
@@ -117,12 +119,12 @@ const OrgMembershipSidebar: React.FC<OrgMembershipSidebarProps> = ({
                   className="org-side-logo org-side-logo--fallback"
                   aria-hidden="true"
                 >
-                  {initials(org.name) || <Building2 size={16} />}
+                  {initials(schoolName(org.name)) || <Building2 size={16} />}
                 </div>
               )}
               <div className="org-side-headtext">
-                <p className="org-side-name" title={org.name}>
-                  {org.name}
+                <p className="org-side-name" title={schoolName(org.name)}>
+                  {schoolName(org.name)}
                 </p>
                 {pairingExpiresAt && <p className="org-side-meta">
                   {t('schoolPairing.expires', 'Automatically unpairs on {{date}}.', { date: new Date(pairingExpiresAt).toLocaleString() })}

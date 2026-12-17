@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import IeltsPrepTab from './IeltsPrepTab';
 
 const query = vi.hoisted(() => vi.fn());
@@ -20,6 +20,16 @@ const activity = {
 };
 
 describe('Counselor IELTS detail', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it('preserves the practice disclosure and original labels for other students', () => {
+    vi.stubEnv('VITE_SCHOOL_ALIAS_STUDENT_ID', 'selected');
+    query.mockReturnValue({ currentData: activity });
+    const sample = (userId: string) => renderToStaticMarkup(<IeltsPrepTab userId={userId} orgId="school" showDemoLabel />);
+    expect(sample('selected')).toContain('Fictional sample results.');
+    expect(sample('selected')).not.toMatch(/demo/i);
+    expect(sample('other')).toContain('demo student');
+  });
+
   it('shows real practice counts and keeps speaking feedback separate from band estimates', () => {
     query.mockReturnValue({ currentData: activity });
     const html = render();

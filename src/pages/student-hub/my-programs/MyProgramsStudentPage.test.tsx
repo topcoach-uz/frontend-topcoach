@@ -65,12 +65,15 @@ beforeEach(() => {
   }];
   createMentorChat.mockReset();
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
 describe('Student program contact', () => {
   it('shortens the TopCoach school card without losing the scheduled session or private thread', () => {
+    vi.stubEnv('VITE_SCHOOL_ALIAS_STUDENT_ID', 'student');
     school = { currentData: [{ ...seat, organization: { ...seat.organization, name: 'TopCoach Demo School' } }], isLoading: false };
-    visit();
+    sharedTasks = [{ id: 'mine', task: 'Feedback', deadline: '2099-11-10', status: 'submitted', mentorUserId: 'staff', mentorName: contact.name }];
+    const { container } = visit();
+    expect(container.textContent).not.toMatch(/demo/i);
     const card = screen.getByRole('region', { name: 'Your school counselor' });
     expect(card.textContent).not.toMatch(/demo/i);
     expect(card.querySelector('h3')?.textContent).toBe('Counselor');
@@ -78,6 +81,10 @@ describe('Student program contact', () => {
     expect(screen.getByRole('link', { name: 'View sessions' }).getAttribute('href')).toBe('/student-hub/sessions?meeting=visit');
     fireEvent.click(screen.getByRole('button', { name: 'Message counselor' }));
     expect(screen.getByRole('dialog').textContent).toBe('school-chat');
+    fireEvent.click(screen.getByRole('link', { name: 'Lessons' }));
+    expect(container.textContent).not.toMatch(/demo/i);
+    fireEvent.click(screen.getByRole('link', { name: 'All programs' }));
+    expect(container.textContent).not.toMatch(/demo/i);
   });
 
   it('displays a school contact and opens the existing counselor thread across program tabs', () => {

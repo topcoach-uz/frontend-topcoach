@@ -37,7 +37,6 @@ import {
 import MentorAssignedTasks from "./MentorAssignedTasks";
 import { SchoolEssayTasks } from "./SchoolEssayFeedback";
 import { useCounselorOnly, SchoolCounselorCard } from "./SchoolCounselor";
-import { schoolTaskLabels } from "./schoolTaskLabels";
 import YourMentors from "./YourMentors";
 import "./taskWorkspace.scss";
 import { useSegmentLens } from "src/hooks/useSegmentLens";
@@ -71,11 +70,7 @@ export default function ApplicantTasksPage() {
   const application = params.get("application") ?? "all";
   const sort = params.get("sort") ?? "due";
   const tasks = tasksQuery.data?.data ?? [];
-  const labels = schoolTaskLabels(counselor?.school ?? "", counselor?.name ?? "");
-  // Only the displayed options change. The form and mutations use the saved IDs.
-  const applications = (applicationsQuery.data?.data ?? []).map(item =>
-    item.universityName ? { ...item, universityName: labels.text(item.universityName) } : item,
-  );
+  const applications = applicationsQuery.data?.data ?? [];
   const applicationLookup = new Map(
     applications.map((item) => [item.id, item]),
   );
@@ -373,7 +368,7 @@ export default function ApplicantTasksPage() {
               ) : (
                 <ul className="task-list">
                   {visible.map((task) => {
-                    const title = labels.text(task.title) || task.title;
+                    const title = task.title;
                     const done = task.status === "completed";
                     const overdue =
                       !done &&
@@ -411,7 +406,7 @@ export default function ApplicantTasksPage() {
                             )}
                             {task.description &&
                               task.description.trim() !== task.title.trim() && (
-                                <> · {labels.text(task.description)}</>
+                                <> · {task.description}</>
                               )}
                           </small>
                         </div>
