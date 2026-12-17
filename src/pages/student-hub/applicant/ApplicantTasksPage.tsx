@@ -37,6 +37,7 @@ import {
 import MentorAssignedTasks from "./MentorAssignedTasks";
 import { SchoolEssayTasks } from "./SchoolEssayFeedback";
 import { useCounselorOnly, SchoolCounselorCard } from "./SchoolCounselor";
+import { schoolTaskLabels } from "./schoolTaskLabels";
 import YourMentors from "./YourMentors";
 import "./taskWorkspace.scss";
 import { useSegmentLens } from "src/hooks/useSegmentLens";
@@ -70,7 +71,11 @@ export default function ApplicantTasksPage() {
   const application = params.get("application") ?? "all";
   const sort = params.get("sort") ?? "due";
   const tasks = tasksQuery.data?.data ?? [];
-  const applications = applicationsQuery.data?.data ?? [];
+  const labels = schoolTaskLabels(counselor?.school ?? "", counselor?.name ?? "");
+  // Only the displayed options change. The form and mutations use the saved IDs.
+  const applications = (applicationsQuery.data?.data ?? []).map(item =>
+    item.universityName ? { ...item, universityName: labels.text(item.universityName) } : item,
+  );
   const applicationLookup = new Map(
     applications.map((item) => [item.id, item]),
   );
@@ -368,6 +373,7 @@ export default function ApplicantTasksPage() {
               ) : (
                 <ul className="task-list">
                   {visible.map((task) => {
+                    const title = labels.text(task.title) || task.title;
                     const done = task.status === "completed";
                     const overdue =
                       !done &&
@@ -387,10 +393,10 @@ export default function ApplicantTasksPage() {
                           onChange={(event) =>
                             toggle(task, event.target.checked)
                           }
-                          aria-label={`Mark ${task.title} complete`}
+                          aria-label={`Mark ${title} complete`}
                         />
                         <div className="task-row__main">
-                          <strong>{task.title}</strong>
+                          <strong>{title}</strong>
                           <small>
                             {related ? (
                               <RelatedApplicationLabel application={related} />
@@ -405,7 +411,7 @@ export default function ApplicantTasksPage() {
                             )}
                             {task.description &&
                               task.description.trim() !== task.title.trim() && (
-                                <> · {task.description}</>
+                                <> · {labels.text(task.description)}</>
                               )}
                           </small>
                         </div>
@@ -424,7 +430,7 @@ export default function ApplicantTasksPage() {
                         <Button
                           type="text"
                           className="task-row__more"
-                          aria-label={`Edit ${task.title}`}
+                          aria-label={`Edit ${title}`}
                           icon={<MoreHorizontal size={18} />}
                           onClick={() => open(task)}
                         />
