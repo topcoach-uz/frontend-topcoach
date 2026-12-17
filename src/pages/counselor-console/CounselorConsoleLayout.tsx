@@ -10,6 +10,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Dropdown, Input, Spin, type MenuProps } from 'antd';
 import {
   LayoutDashboard,
+  Inbox,
   Users,
   BarChart3,
   FileBarChart2,
@@ -42,6 +43,7 @@ import './CounselorConsoleLayout.scss';
 type NavKey =
   | 'dashboard'
   | 'students'
+  | 'reviews'
   | 'analytics'
   | 'reports'
   | 'announcements'
@@ -164,6 +166,12 @@ export default function CounselorConsoleLayout() {
         icon: <Users size={18} strokeWidth={1.75} />,
         path: '/counselor-console/students',
       },
+      {
+        key: 'reviews',
+        label: 'Review inbox',
+        icon: <Inbox size={18} strokeWidth={1.75} />,
+        path: '/counselor-console/reviews',
+      },
     ];
 
     const insightsItems: NavItem[] = [
@@ -233,6 +241,7 @@ export default function CounselorConsoleLayout() {
 
   const activeKey = useMemo((): NavKey | null => {
     const p = location.pathname;
+    if (p.startsWith('/counselor-console/reviews')) return 'reviews';
     if (p.startsWith('/counselor-console/students')) return 'students';
     if (p.startsWith('/counselor-console/analytics')) return 'analytics';
     if (p.startsWith('/counselor-console/reports')) return 'reports';

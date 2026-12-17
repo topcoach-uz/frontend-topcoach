@@ -15,7 +15,10 @@ function reportDate(date: Date, language: Language) {
   return date.toLocaleDateString(language, { dateStyle: 'long' });
 }
 
+export type ReportNotes = Partial<Record<'observations' | 'recommendations' | 'nextSteps', string>>;
+
 export interface ReportInput {
+  notes?: ReportNotes;
   student: string;
   school: string;
   generatedAt: Date;
@@ -37,8 +40,8 @@ export interface ReportTable {
   rows: string[][];
 }
 
-// The preview and the downloaded report must describe the same work. Only
-// include parent-facing figures and task titles, never notes or submissions.
+// Only explicitly entered report notes belong in a family-facing PDF.
+// Never pull private feedback, activity notes or submissions from student data.
 export function progressReport(data: ReportInput, language: Language) {
   const t = (en: string, ru: string, uz: string) => ({ en, ru, uz })[language];
   const number = (value: number) => value.toLocaleString(language);
@@ -120,6 +123,22 @@ export function progressReport(data: ReportInput, language: Language) {
   });
   return {
     language, tables, student: data.student, school: data.school,
+    notes: {
+      title: t('Counselor comments', 'Комментарии консультанта', 'Maslahatchi izohlari'),
+      optional: t('Optional', 'Необязательно', 'Ixtiyoriy'),
+      hint: t(
+        'These comments appear in this PDF only. They’re cleared after download or when you leave the report. Your text stays in the language you write it in.',
+        'Комментарии попадут только в этот PDF и будут удалены после скачивания или выхода из отчёта. Текст не переводится автоматически.',
+        'Izohlar faqat shu PDF faylga kiritiladi. Faylni yuklab olganingizda yoki hisobotdan chiqqaningizda ular o‘chiriladi. Matn avtomatik tarjima qilinmaydi.',
+      ),
+      fields: ([
+        { key: 'observations', label: t('Observations', 'Наблюдения', 'Kuzatuvlar') },
+        { key: 'recommendations', label: t('Recommendations', 'Рекомендации', 'Tavsiyalar') },
+        { key: 'nextSteps', label: t('Next steps', 'Следующие шаги', 'Keyingi qadamlar') },
+      ] as const).map(({ key, label }) => ({
+        key, label, text: data.notes?.[key]?.trim() ?? '',
+      })),
+    },
     title: t('Student progress report', 'Отчёт об успеваемости', 'O‘quvchining natijalari'),
     date: reportDate(data.generatedAt, language),
     download: t('Download PDF', 'Скачать PDF', 'PDF yuklab olish'),

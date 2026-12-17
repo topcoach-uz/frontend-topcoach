@@ -94,6 +94,7 @@ export interface StudentJourneyTask {
   task: string;
   studentUserId: string;
   mentorUserId: string;
+  counselorOrgId?: string | null;
   status: 'assigned' | 'submitted' | 'approved' | 'revision_requested';
   description?: string;
   deadline: string;

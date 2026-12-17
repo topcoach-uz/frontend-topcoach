@@ -5,6 +5,7 @@ import {
   DatePicker,
   Form,
   Input,
+  InputNumber,
   Modal,
   Skeleton,
   Spin,
@@ -40,6 +41,9 @@ import { CcEmpty } from '../components/CcEmpty';
 import { CC_PROGRAM_COLOR, CC_OTHER } from '../charts/ccEcharts';
 import { ScheduleSessionButton, CounselorMeetings } from '../_journey/CounselorMeetings';
 import { CollegeList, Documents, Essays } from '../_journey/StudentMaterials';
+import {
+  coachingInstructions, coachingTask, scoreTargets, validTarget, type CoachingTask,
+} from '../_journey/coachingTask';
 import type { StudentProfile } from 'src/app/services/student-hub/types';
 import { useFindOrCreateCounselorConversationMutation } from 'src/app/services/chat/chatApi';
 import ChatModal from 'src/components/chat/ChatModal';
@@ -190,6 +194,9 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
   const navigate = (tab: string) => {
     const next = new URLSearchParams(params);
     next.delete('section');
+    next.delete('essayId');
+    next.delete('taskId');
+    next.delete('documentId');
     next.set('tab', tab);
     setParams(next, { preventScrollReset: true });
   };
@@ -202,8 +209,9 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
   const ielts = useGetStudentIeltsDetailQuery(scope, { skip: active !== 'programs', refetchOnMountOrArgChange: 60 });
   const data = dashboard.currentData?.data;
   const pageReady = Boolean(data) && !programs.isLoading;
+  const essayId = params.get('essayId');
   useEffect(() => {
-    if (!pageReady || active !== 'programs') return;
+    if (!pageReady || (active !== 'programs' && active !== 'essays')) return;
     // Position the section before lazy program content changes the document height.
     // The site's smooth scrolling can otherwise be interrupted by the loading state.
     const frame = requestAnimationFrame(() => {
@@ -213,7 +221,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [active, view, pageReady]);
+  }, [active, view, pageReady, essayId]);
   const profile = data?.profile;
   const summary = programs.currentData;
   const studentName = data?.student?.name || profile?.profile?.name || data?.student?.email || 'Student';
@@ -254,15 +262,22 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
     <ArrowLeft size={15} /> {title}
   </button>;
 
+  function followUp(context: CoachingTask) {
+    return <AssignTaskButton {...meetingProps} context={context} onAssigned={() => navigate('tasks')} />;
+  }
+
   function content() {
     switch (active) {
       case 'profile':
         return view === 'tasks' ? <>
           {back('profile', 'Back to profile')}
-          <Section title="Student tasks"><CounselorTasksPanel {...scope} /></Section>
+          <Section title="Student tasks"><CounselorTasksPanel {...scope} taskId={params.get('taskId')} /></Section>
         </> : <ProfileDetailTab userId={userId} />;
       case 'colleges':
-        return <CollegeList userId={userId} />;
+        return <CollegeList userId={userId} action={(row, school) => followUp({
+          type: 'college', school: school === 'University name unavailable' ? 'this university' : school,
+          major: row.program?.programName || row.major, deadline: row.deadline,
+        })} />;
       case 'programs':
         if (programs.isError) return <Button onClick={() => programs.refetch()}>Retry loading programs</Button>;
         if (assignments.isLoading || ielts.isLoading) return <Skeleton active />;
@@ -277,6 +292,9 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
                 <CcPill variant={selected.status === 'Involved' ? 'success' : selected.status === 'Available' ? 'info' : 'neutral'}>
                   {selected.status}
                 </CcPill>
+                {selected.status === 'Involved' && (view === 'program-sat' || view === 'program-ielts'
+                  ? followUp({ type: 'test', exam: view === 'program-sat' ? 'SAT' : 'IELTS' })
+                  : followUp({ type: 'program', name: selected.name }))}
               </div>
               {selected.academicCode && <AcademicDetails {...scope} program={selected.academicCode}
                 summaryOnly={view === 'full-support' && !!summary?.fullSupport} />}
@@ -304,6 +322,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
                     </span>)}
                   </div>
                   <CcPill>{mentor.lessonsHeld} {mentor.lessonsHeld === 1 ? 'lesson' : 'lessons'}</CcPill>
+                  {followUp({ type: 'mentor', name: mentor.name })}
                 </div>
               ))}
           </Section>
@@ -312,17 +331,23 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
         </>;
       case 'tests':
         return <>
-          <div className="cc-detail-switch" role="group" aria-label="Test preparation">
-            {['sat', 'ielts'].map(exam => <button type="button" key={exam}
-              aria-pressed={(view === 'ielts' ? 'ielts' : 'sat') === exam}
-              onClick={() => navigate(exam)}>{exam.toUpperCase()}</button>)}
+          <div className="cc-program-heading">
+            <div className="cc-detail-switch" role="group" aria-label="Test preparation">
+              {['sat', 'ielts'].map(exam => <button type="button" key={exam}
+                aria-pressed={(view === 'ielts' ? 'ielts' : 'sat') === exam}
+                onClick={() => navigate(exam)}>{exam.toUpperCase()}</button>)}
+            </div>
+            {followUp({ type: 'test', exam: view === 'ielts' ? 'IELTS' : 'SAT' })}
           </div>
           {view === 'ielts' ? <IeltsPrepTab {...scope} demo={demo} /> : <SatPrepTab {...scope} />}
         </>;
       case 'essays':
-        return <Essays userId={userId} />;
+        return <Essays {...meetingProps} />;
       case 'documents':
-        return <Documents userId={userId} />;
+        return <>
+          <div className="cc-program-heading">{followUp({ type: 'document' })}</div>
+          <Documents {...meetingProps} />
+        </>;
       case 'report':
         return <StudentReport {...meetingProps} school={school} demo={demo} />;
     }
@@ -330,7 +355,9 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
 
   return (
     <div className="cc-profile">
-      <BackLink />
+      {params.get('from') === 'reviews' ? <Link className="cc-profile-back" to={'/counselor-console/reviews?org=' + encodeURIComponent(orgId)}>
+        <ArrowLeft size={15} /> Review inbox
+      </Link> : <BackLink />}
       <CcPageHead
         eyebrow="Student"
         orgName={school}
@@ -967,20 +994,39 @@ function MessageButton({ userId }: { userId: string }) {
   );
 }
 
-function AssignTaskButton({
-  onAssigned,
-  userId,
-  studentName,
-  orgId,
-}: {
+type AssignTaskProps = {
   userId: string;
   studentName: string;
   orgId: string;
   onAssigned: () => void;
-}) {
-  const [assignTask, { isLoading }] = useAssignStudentTaskMutation();
+  context?: CoachingTask;
+};
+
+function AssignTaskButton(props: AssignTaskProps) {
   const [open, setOpen] = useState(false);
-  const [form] = Form.useForm();
+  const { context } = props;
+  return <>
+    <Button icon={<Plus size={15} />} onClick={() => setOpen(true)}>
+      {context ? coachingTask(context).label : 'Assign a task'}
+    </Button>
+    {open && <TaskDialog {...props} close={() => setOpen(false)} />}
+  </>;
+}
+
+function TaskDialog({
+  onAssigned, userId, studentName, orgId, context, close,
+}: AssignTaskProps & { close: () => void }) {
+  const [assignTask, { isLoading }] = useAssignStudentTaskMutation();
+  const [form] = Form.useForm<{
+    title: string;
+    description?: string;
+    target?: number;
+    documentName?: string;
+    dueDate?: dayjs.Dayjs;
+  }>();
+  const preset = context && coachingTask(context);
+  const exam = context?.type === 'test' ? context.exam : null;
+  const target = exam && scoreTargets[exam];
 
   const firstName =
     studentName && studentName !== 'Student'
@@ -988,7 +1034,7 @@ function AssignTaskButton({
       : 'this student';
 
   const handleSubmit = async () => {
-    if (!orgId) return;
+    if (!orgId || isLoading) return;
     let values;
     try {
       values = await form.validateFields();
@@ -1000,14 +1046,12 @@ function AssignTaskButton({
         orgId,
         userId,
         title: values.title.trim(),
-        description: values.description?.trim() || undefined,
+        description: coachingInstructions(context, values),
         dueDate: values.dueDate ? values.dueDate.format('YYYY-MM-DD') + 'T00:00:00.000Z' : undefined,
       }).unwrap();
       message.success('Task assigned');
+      close();
       onAssigned();
-      setOpen(false);
-      form.resetFields();
-
     } catch (error) {
       const status = (error as { status?: unknown } | null)?.status;
       message.error(
@@ -1019,19 +1063,17 @@ function AssignTaskButton({
   };
 
   return (
-    <>
-      <Button icon={<Plus size={15} />} onClick={() => setOpen(true)}>Assign a task</Button>
       <Modal
         title={`Assign a task to ${firstName}`}
-        open={open}
+        open
         onOk={handleSubmit}
-        onCancel={() => setOpen(false)}
+        onCancel={() => { if (!isLoading) close(); }}
         okText="Assign task"
         confirmLoading={isLoading}
         okButtonProps={{ className: 'cc-profile-action-btn' }}
-        destroyOnClose
+        cancelButtonProps={{ disabled: isLoading }}
       >
-        <Form form={form} layout="vertical" requiredMark={false} preserve={false}>
+        <Form form={form} layout="vertical" requiredMark={false} disabled={isLoading} initialValues={preset}>
           <Form.Item
             name="title"
             label="Title"
@@ -1042,6 +1084,19 @@ function AssignTaskButton({
           >
             <Input placeholder="e.g. Finalize Common App personal statement" />
           </Form.Item>
+          {exam && target && <Form.Item name="target" label={target.label}
+            extra="The target is included in this task. The student’s profile stays unchanged."
+            rules={[
+              { required: true, message: 'Enter a target for the student' },
+              { validator: (_, value) => value == null || validTarget(exam, value) ? Promise.resolve()
+                : Promise.reject(new Error(`Use ${target.min} to ${target.max} in steps of ${target.step}`)) },
+            ]}>
+            <InputNumber step={target.step} placeholder={target.example} style={{ width: '100%' }} />
+          </Form.Item>}
+          {context?.type === 'document' && <Form.Item name="documentName" label="Document to request"
+            rules={[{ required: true, whitespace: true, message: 'Enter the document name' }]}>
+            <Input maxLength={160} placeholder="e.g. Latest school transcript" />
+          </Form.Item>}
           <Form.Item name="description" label="Description">
             <Input.TextArea
               rows={3}
@@ -1049,7 +1104,8 @@ function AssignTaskButton({
               placeholder="Optional details or context for the student…"
             />
           </Form.Item>
-          <Form.Item name="dueDate" label="Due date">
+          <Form.Item name="dueDate" label="Due date"
+            rules={context ? [{ required: true, message: 'Choose a due date' }] : []}>
             <DatePicker
               style={{ width: '100%' }}
               format="MMM D, YYYY"
@@ -1058,6 +1114,5 @@ function AssignTaskButton({
           </Form.Item>
         </Form>
       </Modal>
-    </>
   );
 }

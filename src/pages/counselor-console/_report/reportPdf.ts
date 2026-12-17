@@ -61,6 +61,28 @@ export async function downloadReport(report: ProgressReport) {
       didDrawPage: ({ cursor }) => { y = (cursor?.y ?? margin) + 20; },
     });
   }
+  const comments = report.notes.fields.filter(field => field.text);
+  if (comments.length) {
+    const reserve = (space: number) => {
+      if (y + space <= height - margin) return;
+      doc.addPage();
+      y = margin;
+    };
+    reserve(80);
+    line(report.notes.title, 13, accent);
+    for (const field of comments) {
+      reserve(50);
+      line(field.label, 11, accent);
+      doc.setFontSize(11).setTextColor(ink);
+      const prose = field.text.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n');
+      for (const row of doc.splitTextToSize(prose, width - 2 * margin)) {
+        reserve(16);
+        doc.text(row || ' ', margin, y, { baseline: 'top' });
+        y += 16;
+      }
+      y += 9;
+    }
+  }
   const count = (doc.internal as typeof doc.internal & { getNumberOfPages(): number }).getNumberOfPages();
   for (let page = 1; page <= count; page++) {
     doc.setPage(page);

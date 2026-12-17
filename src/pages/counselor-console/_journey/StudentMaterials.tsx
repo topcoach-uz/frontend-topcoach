@@ -1,13 +1,18 @@
 import { useState, type ReactNode } from 'react';
-import { Button, Modal, Skeleton, message } from 'antd';
-import { ChevronRight, Download, FileText, GraduationCap } from 'lucide-react';
+import { Alert, Button, Skeleton, message } from 'antd';
+import { useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ChevronRight, Download, FileText, GraduationCap } from 'lucide-react';
 import {
   useGetStudentJourneyCollegeApplicationsQuery,
   useGetStudentJourneyDocumentsQuery,
   useGetStudentJourneyEssaysQuery,
   type CollegeApplication,
 } from 'src/app/services/student-hub/studentJourneyReadonlyApi';
-import type { StudentDocument, StudentEssay } from 'src/app/services/student-hub/types';
+import type { StudentDocument } from 'src/app/services/student-hub/types';
+import { SchoolDocumentReviewPanel } from './SchoolDocumentReviewPanel';
+import { useGetSchoolDocumentReviewsQuery } from 'src/app/services/schoolDocumentReviewsApi';
+import { useGetSchoolEssayReviewsQuery } from 'src/app/services/schoolEssayReviewsApi';
+import { CounselorEssayReview, EssayReviewStatus } from './CounselorEssayReview';
 import { baseUrl } from 'src/app/services/api/const';
 import { isCssProfile } from 'src/lib/studentDocumentCategory';
 import { ACCESS_TOKEN } from 'src/constants/storage';
@@ -37,7 +42,10 @@ function MaterialCard({ title, children, query }: {
   </section>;
 }
 
-export function CollegeList({ userId }: { userId: string }) {
+export function CollegeList({ userId, action }: {
+  userId: string;
+  action?: (row: CollegeApplication, school: string) => ReactNode;
+}) {
   const colleges = useGetStudentJourneyCollegeApplicationsQuery(userId);
   const applications = colleges.currentData?.data ?? [];
   return <MaterialCard title="College list" query={colleges}>
@@ -52,6 +60,7 @@ export function CollegeList({ userId }: { userId: string }) {
         </div>
         {row.deadline && <time dateTime={row.deadline}>Due {date(row.deadline)}</time>}
         <CcPill variant={row.status === 'accepted' ? 'success' : 'neutral'}>{label(row.status)}</CcPill>
+        {action?.(row, schoolName(row))}
       </div>
     ))}
   </MaterialCard>;
@@ -94,7 +103,7 @@ function documentLabel(file: StudentDocument) {
   return label(file.documentType);
 }
 
-function FileRows({ userId, files }: { userId: string; files: StudentDocument[] }) {
+function FileRows({ userId, files, action }: { userId: string; files: StudentDocument[]; action?: (file: StudentDocument) => ReactNode }) {
   return <>{files.map(file => (
     <div className="cc-detail-row" key={file.id}>
       <FileText size={18} />
@@ -102,26 +111,99 @@ function FileRows({ userId, files }: { userId: string; files: StudentDocument[] 
         <strong>{file.fileName}</strong>
         <span>{documentLabel(file)} · {date(file.createdAt)}</span>
       </div>
-      <DownloadFile userId={userId} id={file.id} kind="documents" name={file.fileName} />
+      <div className="cc-document-actions">
+        <DownloadFile userId={userId} id={file.id} kind="documents" name={file.fileName} />
+        {file.documentType !== 'recommendation' && action?.(file)}
+      </div>
     </div>
   ))}</>;
 }
 
-export function Documents({ userId }: { userId: string }) {
-  const docs = useGetStudentJourneyDocumentsQuery(userId);
+export function Documents({ userId, orgId, studentName }: { userId: string; orgId: string; studentName: string }) {
+  const [params, setParams] = useSearchParams();
+  const docs = useGetStudentJourneyDocumentsQuery(userId, { refetchOnMountOrArgChange: true });
+  const reviews = useGetSchoolDocumentReviewsQuery({ orgId, userId });
   const files = docs.currentData?.data ?? [];
+  const selected = files.find(f => f.id === params.get('documentId') && f.documentType !== 'recommendation');
+  function select(id?: string) {
+    const next = new URLSearchParams(params);
+    if (id) next.set('documentId', id);
+    else next.delete('documentId');
+    setParams(next, { replace: true, preventScrollReset: true });
+  }
   return <MaterialCard title="Uploaded documents" query={docs}>
+    {reviews.isError && <Alert type="error" message="Couldn’t load school reviews"
+      action={<Button onClick={() => reviews.refetch()}>Retry</Button>} />}
     {files.length === 0 ? <CcEmpty title="No documents uploaded" icon={<FileText size={20} />}
       text="The student’s CV, certificates, CSS Profile and other files will appear here." />
-      : <FileRows userId={userId} files={files} />}
+      : <FileRows userId={userId} files={files} action={file => {
+        const current = reviews.currentData?.find(r => r.documentId === file.id && r.isCurrent);
+        return <Button onClick={() => select(file.id)} disabled={!reviews.currentData || reviews.isError || docs.isFetching}>
+          {current ? current.status === 'approved' ? 'Approved' : 'Revision requested' : 'Review'}
+        </Button>;
+      }} />}
+    {selected && reviews.currentData && !reviews.isError && !docs.isFetching &&
+      <SchoolDocumentReviewPanel key={selected.id + selected.updatedAt}
+        file={selected} orgId={orgId} userId={userId} studentName={studentName}
+        onClose={() => select()} reload={() => { docs.refetch(); reviews.refetch(); }}
+        reviewHistory={reviews.currentData.filter(r => r.documentId === selected.id)}
+        download={<DownloadFile userId={userId} id={selected.id} kind="documents" name={selected.fileName} />} />}
   </MaterialCard>;
 }
 
-export function Essays({ userId }: { userId: string }) {
-  const essays = useGetStudentJourneyEssaysQuery(userId);
-  const docs = useGetStudentJourneyDocumentsQuery(userId);
-  const [selected, setSelected] = useState<StudentEssay | null>(null);
+export function Essays({ userId, orgId, studentName }: {
+  userId: string;
+  orgId: string;
+  studentName: string;
+}) {
+  const [params, setParams] = useSearchParams();
+  const selectedId = params.get('essayId');
+  const options = { refetchOnMountOrArgChange: true, pollingInterval: selectedId ? 30_000 : 0 };
+  const essays = useGetStudentJourneyEssaysQuery(userId, options);
+  const reviews = useGetSchoolEssayReviewsQuery({ orgId, userId }, options);
+  const docs = useGetStudentJourneyDocumentsQuery(userId, { skip: !!selectedId });
+  const history = reviews.isError ? [] : reviews.currentData ?? [];
   const all = essays.currentData?.data.essays ?? [];
+  const selected = all.find(essay => essay.id === selectedId);
+  const collegeId = selected?.collegeApplicationId;
+  const colleges = useGetStudentJourneyCollegeApplicationsQuery(userId, { skip: !collegeId });
+  const college = colleges.currentData?.data.find(row => row.id === collegeId);
+
+  function openEssay(id?: string) {
+    const next = new URLSearchParams(params);
+    next.set('tab', 'essays');
+    if (id) next.set('essayId', id);
+    else next.delete('essayId');
+    setParams(next, { preventScrollReset: true });
+  }
+
+  function refresh() {
+    void essays.refetch();
+    void reviews.refetch();
+  }
+
+  const warning = reviews.isError && <Alert type="warning"
+    message="Couldn’t load school review history. Feedback is temporarily unavailable."
+    action={<Button size="small" onClick={refresh}>Try again</Button>} />;
+
+  if (selectedId) return <>
+    <button type="button" className="cc-detail-link" onClick={() => openEssay()}>
+      <ArrowLeft size={15} /> All essays
+    </button>
+    {warning}
+    {essays.isError ? <CcEmpty tone="danger" title="Couldn’t load this essay"
+      action={<Button onClick={refresh}>Try again</Button>} />
+      : !essays.currentData ? <Skeleton active />
+      : !selected ? <CcEmpty title="This essay is unavailable" />
+      : <CounselorEssayReview key={selected.id} orgId={orgId} userId={userId} studentName={studentName}
+          essay={selected} reviews={history.filter(review => review.essayId === selected.id)}
+          reviewAvailable={!!reviews.currentData && !reviews.isError}
+          refreshing={reviews.isFetching || essays.isFetching} refresh={refresh}
+          college={college && [schoolName(college), college.major || college.program?.programName].filter(Boolean).join(' · ')}
+          deadline={college?.deadline}
+          download={selected.fileName && <DownloadFile userId={userId} kind="essays" name={selected.fileName} id={selected.id} />} />}
+  </>;
+
   const letters = docs.currentData?.data.filter(d => d.documentType === 'recommendation') ?? [];
   const groups = [
     { name: 'Personal statement', rows: all.filter(e => e.essayType === 'personal_statement') },
@@ -129,19 +211,21 @@ export function Essays({ userId }: { userId: string }) {
     { name: 'Other essays', rows: all.filter(e => e.essayType === 'scholarship' || e.essayType === 'other') },
   ];
   return <>
+    {warning}
     <MaterialCard title="Essays" query={essays}>
       {groups.filter(g => g.name !== 'Other essays' || g.rows.length).map(({ name, rows }) => (
         <details className="cc-essay-group" key={name} open={rows.length > 0}>
           <summary>{name} <CcPill>{rows.length}</CcPill></summary>
           {!rows.length && <p>No drafts in this category.</p>}
           {rows.map(essay => (
-            <button key={essay.id} type="button" className="cc-detail-row" onClick={() => setSelected(essay)}>
+            <button key={essay.id} type="button" className="cc-detail-row" onClick={() => openEssay(essay.id)}>
               <FileText size={18} />
               <span className="cc-detail-copy">
                 <strong>{essay.title || name}</strong>
-                <span>{essay.wordCount} words · Updated {date(essay.updatedAt)}</span>
+                <span>{label(essay.status)} · {essay.wordCount} words · Updated {date(essay.updatedAt)}</span>
               </span>
-              <CcPill variant={['final','submitted'].includes(essay.status) ? 'success' : 'neutral'}>{label(essay.status)}</CcPill>
+              {reviews.currentData && !reviews.isError && <EssayReviewStatus essay={essay}
+                latest={history.find(review => review.essayId === essay.id)} />}
               <ChevronRight size={16} />
             </button>
           ))}
@@ -152,13 +236,5 @@ export function Essays({ userId }: { userId: string }) {
       {letters.length ? <FileRows userId={userId} files={letters} /> :
         <CcEmpty title="No letters uploaded" icon={<FileText size={20} />} />}
     </MaterialCard>
-    <Modal open={!!selected} title={selected?.title || 'Essay'} width={720} onCancel={() => setSelected(null)}
-      footer={null} className="cc-essay-modal">
-      {selected && <>
-        {selected.prompt && <blockquote>{selected.prompt}</blockquote>}
-        <p>{selected.content || (!selected.fileName && 'No draft text yet.')}</p>
-        {selected.fileName && <DownloadFile userId={userId} kind="essays" name={selected.fileName} id={selected.id} />}
-      </>}
-    </Modal>
   </>;
 }

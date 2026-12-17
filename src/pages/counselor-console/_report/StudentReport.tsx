@@ -7,7 +7,7 @@ import {
   useGetStudentJourneyTasksQuery,
   useGetStudentJourneyDashboardQuery,
 } from 'src/app/services/student-hub/studentJourneyReadonlyApi';
-import { languages, progressReport, type Language } from './progressReport';
+import { languages, progressReport, type Language, type ReportNotes } from './progressReport';
 import './StudentReport.scss';
 
 interface Props {
@@ -18,7 +18,12 @@ interface Props {
   demo?: boolean;
 }
 
-export default function StudentReport({ orgId, userId, school, studentName, demo }: Props) {
+export default function StudentReport(props: Props) {
+  return <ReportForm key={props.orgId + '/' + props.userId} {...props} />;
+}
+
+function ReportForm({ orgId, userId, school, studentName, demo }: Props) {
+  const [notes, setNotes] = useState<ReportNotes>({});
   const [lang, setLang] = useState<Language>('en');
   const [saving, setSaving] = useState(false);
   const refresh = { refetchOnMountOrArgChange: 30 };
@@ -41,6 +46,7 @@ export default function StudentReport({ orgId, userId, school, studentName, demo
   const sample = { en: 'Fictional sample data', ru: 'Демонстрационные данные', uz: 'Namunaviy ma’lumotlar' };
   const report = progressReport({
     student: demo ? studentName + ' · ' + sample[lang] : studentName, school, generatedAt: new Date(),
+    notes,
     profile: data.profile?.completionPercentage ?? null,
     colleges: data.stats.totalApplications,
     submitted: data.stats.submittedApplications,
@@ -53,11 +59,14 @@ export default function StudentReport({ orgId, userId, school, studentName, demo
     ielts: ielts.currentData.skills,
   }, lang);
 
+  const written = report.notes.fields.filter(field => field.text).length;
+
   async function download() {
     setSaving(true);
     try {
       const { downloadReport } = await import('./reportPdf');
       await downloadReport(report);
+      setNotes({});
     } catch {
       message.error('The PDF could not be created. Please try again.');
     } finally {
@@ -79,6 +88,23 @@ export default function StudentReport({ orgId, userId, school, studentName, demo
       <Button className="cc-profile-action-btn" type="primary" icon={<Download size={16} />}
         loading={saving} onClick={download}>{report.download}</Button>
     </div>
+    <details className="cc-report-notes">
+      <summary>{report.notes.title} · {written ? written + ' / 3' : report.notes.optional}</summary>
+      <p id="cc-report-guidance">{report.notes.hint}</p>
+      <div>
+        {report.notes.fields.map(({ key, label }) => (
+          <label key={key}>
+            {label}
+            <textarea value={notes[key] ?? ''} rows={3} maxLength={800}
+              disabled={saving} autoComplete="off" aria-describedby="cc-report-guidance"
+              onChange={event => {
+                const text = event.currentTarget.value;
+                setNotes(previous => ({ ...previous, [key]: text }));
+              }} />
+          </label>
+        ))}
+      </div>
+    </details>
     {report.tables.map(table => (
       <table key={table.title}>
         <caption>{table.title}</caption>

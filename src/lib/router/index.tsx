@@ -202,6 +202,7 @@ const CommunityPostPermalinkLazy = lazy(
 const CounselorConsoleLayoutLazy = lazy(() => import("src/pages/counselor-console/CounselorConsoleLayout"));
 const CounselorConsoleDashboardLazy = lazy(() => import("src/pages/counselor-console/pages/DashboardPage"));
 const CounselorConsoleAnalyticsLazy = lazy(() => import("src/pages/counselor-console/pages/AnalyticsPage"));
+const CounselorConsoleReviewsLazy = lazy(() => import("src/pages/counselor-console/pages/ReviewInboxPage"));
 const CounselorConsoleStudentsLazy = lazy(() => import("src/pages/counselor-console/pages/StudentsPage"));
 const CounselorConsoleStudentProfileLazy = lazy(() => import("src/pages/counselor-console/pages/StudentProfilePage"));
 const CounselorConsoleReportsLazy = lazy(() => import("src/pages/counselor-console/pages/ReportsPage"));
@@ -393,6 +394,7 @@ function RouterProvider() {
                   <Route element={<CounselorConsoleLayoutLazy />}>
                     <Route index element={<CounselorConsoleDashboardLazy />} />
                     <Route path="analytics" element={<CounselorConsoleAnalyticsLazy />} />
+                    <Route path="reviews" element={<CounselorConsoleReviewsLazy />} />
                     <Route path="students" element={<CounselorConsoleStudentsLazy />} />
                     <Route path="students/:userId" element={<CounselorConsoleStudentProfileLazy />} />
                     {/* /invitations was folded into the Students page as a tab —

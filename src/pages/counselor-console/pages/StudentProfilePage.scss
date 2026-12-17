@@ -710,3 +710,26 @@
     color: var(--cc-text-secondary);
   }
 }
+
+.cc-document-review {
+  display: grid;
+  gap: 14px;
+  overflow-wrap: anywhere;
+  .cc-document-decision {
+    display: grid;
+    gap: 4px;
+    border-top: 1px solid currentColor;
+    padding-top: 12px;
+    p { white-space: pre-wrap; }
+  }
+  .ant-radio-group { display: flex; flex-wrap: wrap; gap: 10px; }
+}
+.cc-document-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+@media (max-width: 680px) {
+  .cc-profile .cc-document-actions { flex-basis: 100%; justify-content: flex-start; }
+}

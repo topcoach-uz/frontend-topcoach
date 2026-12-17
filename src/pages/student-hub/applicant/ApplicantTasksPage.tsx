@@ -34,6 +34,7 @@ import {
   displayDate,
 } from "./ApplicantPage";
 import MentorAssignedTasks from "./MentorAssignedTasks";
+import { SchoolEssayTasks } from "./SchoolEssayFeedback";
 import YourMentors from "./YourMentors";
 import "./taskWorkspace.scss";
 import { useSegmentLens } from "src/hooks/useSegmentLens";
@@ -219,7 +220,7 @@ export default function ApplicantTasksPage() {
   return (
     <ApplicantPage
       title="Your tasks"
-      subtitle="Personal reminders and work assigned by your mentors, together."
+      subtitle="Personal reminders and work from your mentors and school counselors."
       actions={
         <Button type="primary" icon={<Plus size={16} />} onClick={() => open()}>
           Add task
@@ -264,6 +265,7 @@ export default function ApplicantTasksPage() {
             </button>
           ))}
         </div>
+        {source !== "personal" && <SchoolEssayTasks />}
         {source !== "personal" && <YourMentors />}
         {source !== "personal" && (
           <MentorAssignedTasks selectedTaskId={params.get("mentorTask")} />

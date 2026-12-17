@@ -62,6 +62,8 @@ import { PinnedAngleStrip } from "./PinnedAngleStrip";
 import { clearPinnedAngle, loadPinnedAngle, pinnedAngleFrom, savePinnedAngle, type PinnedAngle } from "./essayAngles";
 import type { EssayIdeaAngle, EssayIdeasResponse } from "src/app/services/student-hub/essayManagementApi";
 import { countWords, ideasForEssay, essayWordLimit, formatSavedTime, limitLevel, limitMessage, saveState } from "./essayWriting";
+import { SchoolEssayFeedback, CounselorReviewBadge } from "./SchoolEssayFeedback";
+import { useSchoolReviewList, useSchoolReviews } from "./useSchoolReviews";
 import { useSegmentThumb, SegmentThumb } from 'src/components/student-hub/ui/SegmentThumb';
 
 const essayTypes: Array<{ value: StudentEssay["essayType"]; label: string }> = [
@@ -108,6 +110,7 @@ export default function ApplicantEssaysPage() {
   const writingTypes = isMasters ? masterEssayTypes : essayTypes;
   const defaultTitle = isMasters ? "Statement of purpose" : "Personal statement";
   const query = useGetStudentEssaysQuery({ page: 1, limit: 100 });
+  const school = useSchoolReviewList();
   const applications = useGetCollegeApplicationsQuery({ page: 1, limit: 100 });
   const [params, setParams] = useSearchParams();
   const location = useLocation();
@@ -214,10 +217,11 @@ export default function ApplicantEssaysPage() {
               const level = limitLevel(words, limit);
               const progress = limit ? Math.min(100, Math.round((words / limit) * 100)) : null;
               const application = (applications.data?.data ?? []).find((app) => app.id === essay.collegeApplicationId);
+              const feedback = school.byEssay.get(essay.id);
               const stage = ESSAY_STAGE_LABELS[essay.status] ?? "Draft";
               return (
                 <div className="applicant-writing-card-wrap" key={essay.id}>
-                  <Link className="applicant-writing-card" to={`/student-hub/essays/${essay.id}`}>
+                  <Link className="applicant-writing-card" to={`/student-hub/essays/${essay.id}${feedback?.length ? "?feedback=counselor" : ""}`}>
                     <div className="applicant-writing-card__top">
                       {/* Skip the type label when the title already says it ("Personal statement" twice). */}
                       {typeLabel.trim().toLowerCase() !== (essay.title || "").trim().toLowerCase() ? (
@@ -238,6 +242,7 @@ export default function ApplicantEssaysPage() {
                         For <RelatedApplicationLabel application={application} />
                       </span>
                     )}
+                    {feedback?.length ? <CounselorReviewBadge reviews={feedback} /> : null}
                     {getMentorFeedbackText(essay.mentorFeedback) && (
                       <span className="applicant-feedback-badge">
                         <MessageSquareText size={14} /> Mentor feedback available
@@ -368,6 +373,12 @@ export default function ApplicantEssaysPage() {
 
 export function ApplicantEssayEditorPage() {
   const { essayId = "" } = useParams();
+  // Keep the local draft, snapshots and open confirmation tied to this essay.
+  return <EssayEditor key={essayId} essayId={essayId} />;
+}
+
+function EssayEditor({ essayId }: { essayId: string }) {
+  const school = useSchoolReviews(essayId);
   // Last AI angles result per essay, kept for the session so closing the panel/drawer does not lose it.
   const [anglesByEssay, setAnglesByEssay] = useState<Record<string, EssayIdeasResponse>>({});
   const [reviewByEssay, setReviewByEssay] = useState<Record<string, StoredReview>>({});
@@ -396,17 +407,17 @@ export function ApplicantEssayEditorPage() {
   const [params, setParams] = useSearchParams();
   const [reviewTab, setReviewTab] = useState<"preview" | "feedback" | "versions">("preview");
   const reviewThumb = useSegmentThumb<HTMLDivElement>(reviewTab);
-  const [sidePanel, setSidePanel] = useState<"ideas" | "review" | null>(null);
+  const [sidePanel, setSidePanel] = useState<"ideas" | "review" | "school" | null>(null);
   // Keeps the last panel mounted while it slides out.
   const [panelExited, setPanelExited] = useState(true);
-  const lastPanelRef = useRef<"ideas" | "review" | null>(null);
+  const lastPanelRef = useRef<typeof sidePanel>(null);
   if (sidePanel) lastPanelRef.current = sidePanel;
   if (sidePanel && panelExited) setPanelExited(false);
   const shownPanel = sidePanel ?? (panelExited ? null : lastPanelRef.current);
   useEffect(() => { if (params.get('helper') === 'ai') setSidePanel('review'); }, [params.get('helper')]);
   const isMobile = useIsMobile();
   const [previewVersion, setPreviewVersion] = useState<{ label: string; content: string; date?: string } | null>(null);
-  const essay = query.data?.data;
+  const essay = query.currentData?.data;
   const titleHint = essayTitleHint(essay?.prompt);
   const profileId = useTypedSelector((state) => state.auth.profile?.id);
   const localDraftKey = essayId
@@ -525,8 +536,9 @@ export function ApplicantEssayEditorPage() {
       /* Server save remains available when local storage is blocked. */
     }
   }, [localDraftKey, dirty, content, title, status]);
-  const save = async (manual = false) => {
-    if (!essay || !dirty || savingRef.current) return;
+  const save = async (manual = false): Promise<boolean> => {
+    if (!essay || savingRef.current || updateState.isLoading) return false;
+    if (!dirty) return true;
     const submitted = JSON.stringify({ content, title, status });
     savingRef.current = true;
     try {
@@ -542,9 +554,11 @@ export function ApplicantEssayEditorPage() {
       setLastSavedAt(new Date());
       setSaveFailed(false);
       if (manual) message.success("Draft saved.");
+      return snapshotRef.current === submitted;
     } catch {
       setSaveFailed(true);
       if (manual) message.error("Could not save your draft. Your text remains in the editor.");
+      return false;
     } finally {
       savingRef.current = false;
     }
@@ -581,6 +595,18 @@ export function ApplicantEssayEditorPage() {
   useEffect(() => {
     if (params.get("feedback") === "mentor" && latestFeedback) setSidePanel("review");
   }, [params.get("feedback"), latestFeedback]);
+  const schoolLink = params.get("feedback") === "counselor";
+  const selectedReview = params.get("reviewId");
+  const statementPreview = isMasters && params.get("view") === "review";
+  useEffect(() => {
+    if (!schoolLink) return;
+    if (statementPreview) {
+      setReviewTab("feedback");
+      setSidePanel(null);
+    } else {
+      setSidePanel("school");
+    }
+  }, [schoolLink, selectedReview, statementPreview]);
   const pinned = essay ? (essay.id in pinnedByEssay ? pinnedByEssay[essay.id] : loadPinnedAngle(essay.id) ?? null) : null;
   const togglePin = (angle: EssayIdeaAngle) => {
     if (!essay) return;
@@ -623,8 +649,19 @@ export function ApplicantEssayEditorPage() {
     }, isMobile ? 280 : 0);
     return true;
   };
+  const schoolFeedback = essay && <SchoolEssayFeedback
+    reviews={school} essayId={essay.id} selectedReview={selectedReview}
+    content={content} save={save} saving={updateState.isLoading}
+    onFind={findInDraft} locked={status === "submitted" || status === "archived"}
+    openEditor={statementPreview ? () => {
+      const next = new URLSearchParams(params);
+      next.delete("view");
+      next.set("feedback", "counselor");
+      setParams(next);
+    } : undefined}
+  />;
   const sidePanelBody = shownPanel && essay ? (<>
-              {shownPanel === "ideas" ? <>
+              {shownPanel === "school" ? schoolFeedback : shownPanel === "ideas" ? <>
                 {essay.prompt?.trim() && <blockquote className="applicant-writing-desk__prompt-quote"><strong>Your prompt</strong>{essay.prompt.trim()}</blockquote>}
                 <EssayAnglesPanel
                   essayId={essay.id}
@@ -714,7 +751,7 @@ export function ApplicantEssayEditorPage() {
                 {feedback && reviewedRequests.length === 0 && <><h3>Mentor feedback</h3><p style={{ whiteSpace: "pre-wrap" }}>{feedback}</p></>}
               </>}
   </>) : null;
-  const sidePanelTitle = sidePanel === "ideas" ? "Story angles" : "Review your draft";
+  const sidePanelTitle = shownPanel === "ideas" ? "Story angles" : shownPanel === "school" ? "School feedback" : "Review your draft";
   return (
     <ApplicantPage
       title={isMasters && params.get("view") === "review" ? "Statement review" : undefined}
@@ -752,7 +789,7 @@ export function ApplicantEssayEditorPage() {
                 <button key={view} type="button" role="tab" aria-selected={reviewTab === view}
                   className={reviewTab === view ? "is-active" : ""} onClick={() => setReviewTab(view)}>
                   {view[0].toUpperCase() + view.slice(1)}
-                  {view === "feedback" && latestFeedback && " · Available"}
+                  {view === "feedback" && (latestFeedback || school.currentData?.length) ? " · Available" : null}
                 </button>
               ))}
             </div>
@@ -761,8 +798,8 @@ export function ApplicantEssayEditorPage() {
               <p>{essay.content || "This statement has no saved content yet. Open the editor to start writing."}</p>
             </div>}
             {reviewTab === "feedback" && <div className="applicant-panel applicant-statement-review__preview">
-              <h2>Reviewer feedback</h2>
-              {latestFeedback ? <p style={{ whiteSpace: "pre-wrap" }}>{latestFeedback}</p> : <p>No reviewer feedback has been shared yet.</p>}
+              {schoolFeedback}
+              {latestFeedback && <><h2>Mentor feedback</h2><p style={{ whiteSpace: "pre-wrap" }}>{latestFeedback}</p></>}
             </div>}
             {reviewTab === "versions" && <div className="applicant-panel applicant-statement-review__preview">
               <h2>Saved versions</h2>
@@ -832,6 +869,16 @@ export function ApplicantEssayEditorPage() {
               </div>
             </div>
             {submitBlockedReason && <p className="applicant-writing-desk__hint" id="essay-submit-hint">{submitBlockedReason}</p>}
+            {(school.currentData?.length || schoolLink || school.isError) ? (
+              <button type="button" className="school-feedback-launch"
+                aria-pressed={sidePanel === "school"}
+                onClick={() => setSidePanel(sidePanel === "school" ? null : "school")}>
+                {school.currentData?.length && !school.isError
+                  ? <CounselorReviewBadge reviews={school.currentData} />
+                  : <span>School feedback</span>}
+                <span>{sidePanel === "school" ? "Close" : "View feedback"}</span>
+              </button>
+            ) : null}
             <div className={`applicant-editor-layout has-side-column${sidePanel && !isMobile ? " is-side-open" : ""}`}>
             <div className="applicant-panel applicant-editor">
               {essay.prompt?.trim() && <EssayPromptBox prompt={essay.prompt.trim()} />}
@@ -889,7 +936,7 @@ export function ApplicantEssayEditorPage() {
               onAnimationEnd={(event) => { if (event.target === event.currentTarget && !sidePanel) setPanelExited(true); }}
             >
               <div className="applicant-page__heading">
-                <h2>{shownPanel === "ideas" ? "Story angles" : "Review your draft"}</h2>
+                <h2>{sidePanelTitle}</h2>
                 <Button type="text" onClick={() => setSidePanel(null)} aria-label="Close side panel">Close</Button>
               </div>
               {sidePanelBody}

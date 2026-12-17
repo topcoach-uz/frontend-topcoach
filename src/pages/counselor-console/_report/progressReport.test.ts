@@ -38,6 +38,20 @@ describe('Counselor progress report', () => {
     expect(report.tables[2].rows).toEqual([['Reading', '1', '0.0'], ['Speaking', '2', '—']]);
   });
 
+  it.each([
+    ['en', 'Observations', 'Recommendations', 'Next steps'],
+    ['ru', 'Наблюдения', 'Рекомендации', 'Следующие шаги'],
+    ['uz', 'Kuzatuvlar', 'Tavsiyalar', 'Keyingi qadamlar'],
+  ] as const)('includes only explicit notes and translates their labels in %s', (language, ...labels) => {
+    const report = progressReport({
+      ...data,
+      notes: { observations: '  Strong progress!  ', recommendations: '   ', nextSteps: 'Bring a CV.\nReview it together.' },
+    }, language);
+    expect(report.notes.fields.map(entry => entry.label)).toEqual(labels);
+    expect(report.notes.fields.map(entry => entry.text)).toEqual(['Strong progress!', '', 'Bring a CV.\nReview it together.']);
+    expect(progressReport(data, language).notes.fields.every(field => !field.text)).toBe(true);
+  });
+
   it('omits private fields, feedback and empty tables', () => {
     const tasks = [{ task: 'Read', status: 'approved' as const, feedback: 'private feedback', submissionText: 'private essay' }];
     const report = progressReport({ ...data, profile: null, tasks, ielts: [], programs: { ...data.programs, sat: null } }, 'en');

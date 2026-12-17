@@ -1,3 +1,5 @@
+import { useGetMySchoolDocumentReviewsQuery } from "src/app/services/schoolDocumentReviewsApi";
+import { useTypedSelector } from "src/app/store";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "src/components/student-hub/ui/EmptyState";
@@ -73,6 +75,10 @@ export default function ApplicantDocumentsPage() {
   const labels = isMasters ? masterDocumentLabels : documentLabels;
   const fileLabel = (file: StudentDocument) =>
     isCssProfile(file) ? labels.css_profile : labels[file.documentType] ?? file.documentType;
+  const userId = useTypedSelector(state => state.auth.profile?.id);
+  const school = useGetMySchoolDocumentReviewsQuery(undefined, { skip: !userId, refetchOnMountOrArgChange: true });
+  const reviewed = new Set((school.isError ? [] : school.currentData ?? []).filter(row =>
+    row.studentUserId === userId && row.isCurrent).map(row => row.documentId));
   const query = useGetDocumentsQuery({ page: 1, limit: 100 });
   const [params, setParams] = useSearchParams();
   const [form] = Form.useForm<{ documentType: DocumentType | "css_profile"; applicationId?: string; category?: "uploaded" | "draft" }>();
@@ -305,6 +311,7 @@ export default function ApplicantDocumentsPage() {
                     · {formatSize(document.fileSize)} · Added{" "}
                     {displayDate(document.createdAt)}
                   </small>
+                  {reviewed.has(document.id) && <small>School feedback available</small>}
                 </div>
                 <span className={`applicant-status${document.isVerified ? " is-verified" : ""}`}>
                   {document.reviewStatus === "approved" || document.reviewStatus === "needs_revision"
@@ -313,9 +320,9 @@ export default function ApplicantDocumentsPage() {
                       ? "In review"
                       : document.isVerified ? "Verified" : document.metadata?.status === "draft" ? "Draft" : "Uploaded"}
                 </span>
-                <span className="applicant-document__access">{document.legacyPublic ? "Legacy file" : document.reviewerAccess ? "Assigned mentor" : document.privateStorage ? "Only you" : "Access to verify"}</span>
-                <Button onClick={() => navigate(`/student-hub/documents/${encodeURIComponent(document.id)}`)}>
-                  {document.documentType === DocumentType.ESSAY ? "Review" : "View"}
+                <span className="applicant-document__access">{document.legacyPublic ? "Legacy file" : document.reviewerAccess ? "Assigned mentor" : document.privateStorage ? document.metadata?.status === "draft" ? "Private draft" : "Stored securely" : "Access to verify"}</span>
+                <Button onClick={() => navigate(`/student-hub/documents/${encodeURIComponent(document.id)}${reviewed.has(document.id) ? "?feedback=counselor" : ""}`)}>
+                  {reviewed.has(document.id) ? "Feedback" : document.documentType === DocumentType.ESSAY ? "Review" : "View"}
                 </Button>
                 <Button
                   icon={<Download size={16} />}
@@ -410,8 +417,8 @@ export default function ApplicantDocumentsPage() {
             <Select options={[{ value: "uploaded", label: "Uploaded file" }, { value: "draft", label: "Private draft" }]} />
           </Form.Item>
           <p className="applicant-document-upload-note">
-            This library helps you prepare applications. Uploading a document
-            does not send it to a university.
+            If you belong to a school, authorized school staff can see uploaded files.
+            Choose Private draft to keep the file out of the school workspace. Uploads are never sent to a university automatically.
           </p>
           <div className="applicant-actions applicant-actions--end">
             <Button onClick={close}>Cancel</Button>
