@@ -30,6 +30,17 @@ describe('counselor program links', () => {
     expect(rows[4]).toMatchObject({ tab: 'academic-coding', name: 'Coding' });
   });
 
+  it('omits empty program session totals without losing milestones or booked lessons', () => {
+    const support = {
+      enrolled: true, sessions: { total: 0, completed: 0 }, milestones: { done: 2, total: 5, progress: 40 },
+      tasks: { total: 3, pending: 2 }, applications: [],
+    };
+    const row = () => studentProgramRows({ ...empty, fullSupport: support }, [], false).find(x => x.tab === 'full-support');
+    expect(row()).toMatchObject({ meta: '2/5 milestones', progress: 40 });
+    support.sessions.total = 1;
+    expect(row()?.meta).toBe('2/5 milestones · 0/1 sessions held');
+  });
+
   it('opens SAT and IELTS results in Programs and preserves separate Test preps links', () => {
     const summary = { ...empty, community: { active: true }, sat: {
       enrolled: true, bestScore: 700, lessonsProgress: 0, questionsAttempted: 108, accuracy: 81,

@@ -58,7 +58,7 @@ export function AcademicDetails({ summaryOnly, ...scope }: Props) {
     m.role === 'legacy' ? m.name : m.name + ' (' + label(m.role) + ')').join(', ')]);
 
   const groups = [
-    { title: 'Mentor progress', items: data.progress.map(p => ({
+    { summary: true, title: data.mentors.length ? 'Mentor progress' : 'Program progress', items: data.progress.map(p => ({
       id: p.key, name: label(p.key), status: Math.round(p.percent) + '%',
     })) },
     { title: 'Sessions', items: data.lessons.map(s => ({
@@ -76,7 +76,7 @@ export function AcademicDetails({ summaryOnly, ...scope }: Props) {
   return <section className="cc-profile-card">
     <div className="cc-profile-card-head"><h3 className="cc-profile-card-title">Enrollment</h3></div>
     <Facts items={facts} />
-    {groups.map(({ title, items }) => (!summaryOnly || title === 'Mentor progress') && items.length > 0 &&
+    {groups.map(({ title, items, summary }) => (!summaryOnly || summary) && items.length > 0 &&
       <details key={title} className="cc-program-history" open={items.length <= 4}>
         <summary>{title} ({items.length})</summary>
         {items.map(item => <div key={item.id}>

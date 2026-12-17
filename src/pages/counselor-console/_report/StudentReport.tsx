@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Alert, Button, Skeleton, message } from 'antd';
 import { Download } from 'lucide-react';
 import { useGetStudentIeltsDetailQuery, useGetStudentProgramsQuery } from 'src/app/services/counselorConsoleApi';
+import { useGetCounselorMeetingsQuery } from 'src/app/services/orgMeetingsApi';
+import { confirmedSlot, splitMeetings } from 'src/lib/orgMeetings';
 import {
   useGetStudentLearningActivityQuery,
   useGetStudentJourneyTasksQuery,
@@ -32,8 +34,9 @@ function ReportForm({ orgId, userId, school, studentName, demo }: Props) {
   const ielts = useGetStudentIeltsDetailQuery({ orgId, userId }, refresh);
   const tasks = useGetStudentJourneyTasksQuery(userId, refresh);
   const activity = useGetStudentLearningActivityQuery(userId, refresh);
+  const meetings = useGetCounselorMeetingsQuery({ orgId, userId }, refresh);
   const queries = [dashboard, programs, ielts, tasks, activity];
-  const failed = queries.filter(q => q.isError);
+  const failed = [...queries, meetings].filter(q => q.isError);
   if (failed.length) {
     return <Alert type="error" message="Some progress data could not load. Retry before downloading the report."
       action={<Button onClick={() => failed.forEach(q => q.refetch())}>Try again</Button>} />;
@@ -41,11 +44,22 @@ function ReportForm({ orgId, userId, school, studentName, demo }: Props) {
 
   const data = dashboard.currentData?.data;
   if (queries.some(q => q.isFetching) || !data || !programs.currentData || !tasks.currentData ||
-    !activity.currentData || !ielts.currentData) return <Skeleton active paragraph={{ rows: 8 }} />;
+    !activity.currentData || !ielts.currentData || !meetings.currentData) return <Skeleton active paragraph={{ rows: 8 }} />;
 
+  // Only counts belong in the family report. A confirmed slot is not attendance.
+  const generatedAt = new Date();
+  const scoped = meetings.currentData.filter(m =>
+    m.orgId === orgId && m.studentUserId === userId && m.counselorUserId);
+  const { pending, upcoming } = splitMeetings(scoped, generatedAt.getTime());
+  const confirmed = upcoming.filter(m => {
+    const slot = confirmedSlot(m);
+    return slot && Date.parse(slot.startsAt) > generatedAt.getTime();
+  });
   const sample = { en: 'Fictional sample data', ru: 'Демонстрационные данные', uz: 'Namunaviy ma’lumotlar' };
   const report = progressReport({
-    student: demo ? studentName + ' · ' + sample[lang] : studentName, school, generatedAt: new Date(),
+    student: demo ? studentName + ' · ' + sample[lang] : studentName, school, generatedAt,
+    schoolMeetings: scoped.length ? { confirmed: confirmed.length, pending: pending.length } : undefined,
+    scholarships: data.stats.totalScholarships,
     notes,
     profile: data.profile?.completionPercentage ?? null,
     colleges: data.stats.totalApplications,

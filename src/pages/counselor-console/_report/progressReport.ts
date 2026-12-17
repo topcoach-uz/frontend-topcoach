@@ -28,6 +28,8 @@ export interface ReportInput {
   essays: number;
   finalized: number;
   documents: number;
+  scholarships?: number;
+  schoolMeetings?: { confirmed: number; pending: number };
   programs: StudentProgramsResponse;
   activity: LearningActivity;
   tasks: Pick<StudentJourneyTask, 'task' | 'status'>[];
@@ -56,10 +58,19 @@ export function progressReport(data: ReportInput, language: Language) {
       [t('Course lessons completed', 'Завершено уроков курса', 'Tugallangan kurs darslari'), number(a.lessons)],
       [t('Research video lessons completed', 'Пройдено видеоуроков по исследованиям', 'Tugallangan tadqiqot videodarslari'), number(a.researchVideos)],
       [t('Live classes attended', 'Посещено занятий в прямом эфире', 'Qatnashilgan jonli darslar'), number(a.liveClasses)],
-      [t('Mentor appointments attended', 'Посещено встреч с наставником', 'Mentor bilan o‘tilgan uchrashuvlar'), number(a.mentoring)],
+      ...(data.schoolMeetings ? [
+        [t('Confirmed upcoming counselor sessions', 'Подтверждённые предстоящие встречи с консультантом', 'Maslahatchi bilan tasdiqlangan kelgusi uchrashuvlar'), number(data.schoolMeetings.confirmed)],
+        [t('Counselor invitations awaiting reply', 'Приглашения консультанта, ожидающие ответа', 'Javob kutilayotgan maslahatchi takliflari'), number(data.schoolMeetings.pending)],
+      ] : []),
+      ...(!data.schoolMeetings || a.mentoring > 0 ? [
+        [t('Mentor appointments attended', 'Посещено встреч с наставником', 'Mentor bilan o‘tilgan uchrashuvlar'), number(a.mentoring)],
+      ] : []),
       [t('Individual program lessons held', 'Проведено индивидуальных занятий', 'O‘tkazilgan individual darslar'), number(a.support)],
       [t('Tasks approved / assigned', 'Принято заданий / всего', 'Tasdiqlangan vazifalar / jami'), ratio(tasks.filter(row => row.status === 'approved').length, tasks.length)],
       [t('Applications sent / saved', 'Отправлено заявок / сохранено', 'Yuborilgan arizalar / saqlangan'), ratio(data.submitted, data.colleges)],
+      ...(data.scholarships != null ? [
+        [t('Scholarship applications', 'Заявки на стипендии', 'Stipendiya uchun arizalar'), number(data.scholarships)],
+      ] : []),
       [t('Essays finalized or submitted / total', 'Готовые и отправленные эссе / всего', 'Tayyor yoki topshirilgan insholar / jami'), ratio(data.finalized, data.essays)],
       [t('Documents uploaded', 'Загружено документов', 'Yuklangan hujjatlar'), number(data.documents)],
     ],

@@ -49,6 +49,14 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.map(knownText).filter((item): item is string => !!item) : [];
 }
 
+const regionNames = typeof Intl.DisplayNames === 'function'
+  ? new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' })
+  : undefined;
+
+function countryName(value: string) {
+  return /^[a-z]{2}$/i.test(value) ? regionNames?.of(value.toUpperCase()) ?? value : value;
+}
+
 function admissionsLabels(value: unknown, options: Option[]) {
   return stringList(value).map(item => options.find(o => o.id === item)?.label ?? item);
 }
@@ -342,6 +350,8 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
   const satTotal = validNumber(sat?.total, 400, 1600) ?? validNumber(admissions?.satScore, 400, 1600);
   const act = academic?.testScores?.act;
   const english = academic?.englishProficiency;
+  const practiceName = knownText(english?.other?.name);
+  const practiceScore = validNumber(english?.other?.score);
   const ielts = academic?.testScores?.ielts?.overall ?? english?.ielts?.overall ?? validNumber(english?.ielts);
   const toefl = academic?.testScores?.toefl?.total ?? english?.toefl?.total ?? validNumber(english?.toefl);
   const det = academic?.testScores?.duolingo;
@@ -373,7 +383,7 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
     act?.composite ||
     ielts != null ||
     toefl != null ||
-    duolingo != null
+    duolingo != null || (practiceName && practiceScore != null)
   );
 
   const hasDirection = !!(
@@ -512,6 +522,7 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
         <NumField label="IELTS overall" value={ielts} />
         <NumField label="TOEFL total" value={toefl} />
         <NumField label="Duolingo" value={duolingo} />
+        {practiceName && <NumField label={practiceName} value={practiceScore} />}
       </Block>
 
       <Block title="Direction" hasContent={hasDirection}>
@@ -546,7 +557,7 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
         <BoolField label="Interested in studying abroad" value={studyAbroad} />
         <Chips
           label="Target countries"
-          items={personal?.studyAbroadGoals?.targetCountries}
+          items={stringList(personal?.studyAbroadGoals?.targetCountries).map(countryName)}
         />
         <Field
           label="Duration preference"

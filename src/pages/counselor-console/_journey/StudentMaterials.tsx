@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { Alert, Button, Skeleton, message } from 'antd';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Download, FileText, GraduationCap } from 'lucide-react';
+import { ArrowLeft, Award, ChevronRight, Download, FileText, GraduationCap } from 'lucide-react';
 import {
   useGetStudentJourneyCollegeApplicationsQuery,
   useGetStudentJourneyDocumentsQuery,
   useGetStudentJourneyEssaysQuery,
+  useGetStudentJourneyScholarshipApplicationsQuery,
   type CollegeApplication,
 } from 'src/app/services/student-hub/studentJourneyReadonlyApi';
 import type { StudentDocument } from 'src/app/services/student-hub/types';
@@ -42,28 +43,68 @@ function MaterialCard({ title, children, query }: {
   </section>;
 }
 
+function awardValue(amount?: string | number | null, currency?: string) {
+  const code = currency?.trim().toUpperCase();
+  if (!code || !/^[A-Z]{3}$/.test(code) || amount == null || String(amount).trim() === '') return null;
+  const value = Number(amount);
+  if (!Number.isFinite(value) || value < 0) return null;
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency', currency: code, minimumFractionDigits: 0, maximumFractionDigits: 2,
+  }).format(value);
+}
+
+function Deadline({ value }: { value?: string | null }) {
+  if (!value || !Number.isFinite(Date.parse(value))) return null;
+  return <time dateTime={value}>Due {date(value)}</time>;
+}
+
+function ScholarshipList({ userId }: { userId: string }) {
+  const scholarships = useGetStudentJourneyScholarshipApplicationsQuery(userId);
+  const rows = scholarships.currentData?.data ?? [];
+  return <MaterialCard title="Scholarship applications" query={scholarships}>
+    {!rows.length && <CcEmpty title="No scholarships saved yet" icon={<Award size={20} />} />}
+    {rows.map(row => {
+      const details = [row.organization?.trim(), awardValue(row.amount, row.currency)].filter(Boolean).join(' · ');
+      return <div key={row.id} className="cc-detail-row">
+        <Award size={20} />
+        <div className="cc-detail-copy">
+          <strong>{row.scholarshipName?.trim() || 'Scholarship name unavailable'}</strong>
+          {details && <span>{details}</span>}
+        </div>
+        <Deadline value={row.applicationDeadline} />
+        {row.status && <CcPill variant={row.status === 'awarded' ? 'success' : 'neutral'}>{label(row.status)}</CcPill>}
+      </div>;
+    })}
+  </MaterialCard>;
+}
+
 export function CollegeList({ userId, action }: {
   userId: string;
   action?: (row: CollegeApplication, school: string) => ReactNode;
 }) {
   const colleges = useGetStudentJourneyCollegeApplicationsQuery(userId);
   const applications = colleges.currentData?.data ?? [];
-  return <MaterialCard title="College list" query={colleges}>
-    {applications.length === 0 && <CcEmpty title="No universities saved yet" icon={<GraduationCap size={20} />} />}
-    {applications.map(row => (
-      <div key={row.id} className="cc-detail-row">
-        <GraduationCap size={20} />
-        <div className="cc-detail-copy">
-          <strong>{schoolName(row)}</strong>
-          <span>{[row.program?.programName || row.major, row.category && label(row.category),
-            row.applicationType && label(row.applicationType)].filter(Boolean).join(' · ')}</span>
+  return <>
+    <MaterialCard title="College list" query={colleges}>
+      {applications.length === 0 && <CcEmpty title="No universities saved yet" icon={<GraduationCap size={20} />} />}
+      {applications.map(row => (
+        <div key={row.id} className="cc-detail-row">
+          <GraduationCap size={20} />
+          <div className="cc-detail-copy">
+            <strong>{schoolName(row)}</strong>
+            <span>{[row.program?.programName || row.major,
+              row.degreeLevel === 'bachelor' ? 'Bachelor’s' : row.degreeLevel === 'master' ? 'Master’s' : null,
+              row.intake?.trim(), row.category && label(row.category),
+              row.applicationType && label(row.applicationType)].filter(Boolean).join(' · ')}</span>
+          </div>
+          <Deadline value={row.deadline} />
+          <CcPill variant={row.status === 'accepted' ? 'success' : 'neutral'}>{label(row.status)}</CcPill>
+          {action?.(row, schoolName(row))}
         </div>
-        {row.deadline && <time dateTime={row.deadline}>Due {date(row.deadline)}</time>}
-        <CcPill variant={row.status === 'accepted' ? 'success' : 'neutral'}>{label(row.status)}</CcPill>
-        {action?.(row, schoolName(row))}
-      </div>
-    ))}
-  </MaterialCard>;
+      ))}
+    </MaterialCard>
+    <ScholarshipList userId={userId} />
+  </>;
 }
 
 function DownloadFile({ userId, id, kind, name }: {

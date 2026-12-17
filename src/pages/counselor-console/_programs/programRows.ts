@@ -54,8 +54,10 @@ export function studentProgramRows(
     },
     'full-support': fullSupport && {
       progress: fullSupport.milestones.total ? fullSupport.milestones.progress : null,
-      meta: fullSupport.milestones.done + '/' + fullSupport.milestones.total + ' milestones · ' +
-        fullSupport.sessions.completed + '/' + fullSupport.sessions.total + ' sessions held',
+      meta: [
+        fullSupport.milestones.total > 0 && fullSupport.milestones.done + '/' + fullSupport.milestones.total + ' milestones',
+        fullSupport.sessions.total > 0 && fullSupport.sessions.completed + '/' + fullSupport.sessions.total + ' sessions held',
+      ].filter(Boolean).join(' · '),
     },
     'program-sat': sat && {
       progress: sat.lessonsProgress || null,

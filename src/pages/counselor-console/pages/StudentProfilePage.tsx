@@ -47,6 +47,7 @@ import {
   coachingInstructions, coachingTask, scoreTargets, validTarget, type CoachingTask,
 } from '../_journey/coachingTask';
 import type { StudentProfile } from 'src/app/services/student-hub/types';
+import { useGetUserByIdQuery } from 'src/app/services/users';
 import { useFindOrCreateCounselorConversationMutation } from 'src/app/services/chat/chatApi';
 import ChatModal from 'src/components/chat/ChatModal';
 import {
@@ -242,6 +243,10 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
   const summary = programs.currentData;
   const studentName = data?.student?.name || profile?.profile?.name || data?.student?.email || 'Student';
   const studentEmail = data?.student?.email;
+  const account = useGetUserByIdQuery(userId, { skip: !data || dashboard.isError || programs.isError });
+  const identity = !account.isError && account.currentData?.id === userId ? account.currentData.profile : null;
+  const handle = identity && 'username' in identity && typeof identity.username === 'string'
+    ? identity.username.trim().replace(/^@/, '') : '';
   const { curriculum, graduationYear } = profile?.academicProfile ?? {};
   const profileStatus = profile?.profileStatus;
   const meetingProps = { ...scope, studentName };
@@ -386,6 +391,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
           <ScheduleSessionButton {...meetingProps} />
         </>}
         meta={<>
+          {handle && <span className="cc-profile-headmeta-item">@{handle}</span>}
           {studentEmail && studentName !== studentEmail && <span className="cc-profile-headmeta-item">
             <Mail size={13} /> {studentEmail}
           </span>}

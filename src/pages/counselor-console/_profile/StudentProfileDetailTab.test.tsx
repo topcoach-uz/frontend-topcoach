@@ -45,6 +45,18 @@ describe('Counselor profile data', () => {
     expect(render({ academicProfile: { gpa: { unweighted: 3.7 } } })).not.toContain('Demo profile');
   });
 
+  it('expands target country codes and preserves the label on custom English practice', () => {
+    const html = render({
+      academicProfile: { englishProficiency: { other: { name: 'DEMO English practice', score: 7 } } },
+      personalProfile: { studyAbroadGoals: { targetCountries: ['us', 'gb', 'Italy'] } },
+    }, null);
+    expect(html).toContain('United States');
+    expect(html).toContain('United Kingdom');
+    expect(html).toContain('Italy');
+    expect(html).toContain('DEMO English practice');
+    expect(html).not.toContain('IELTS overall');
+  });
+
   it('preserves valid Hub facts and renders current score formats', () => {
     const html = render({
       personalProfile: { country: 'Italy', intendedMajors: [{ major: 'Physics' }], careerGoals: ['Teaching'] },

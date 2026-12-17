@@ -19,6 +19,22 @@ const data: ReportInput = {
 
 describe('Counselor progress report', () => {
   it.each([
+    ['en', 'Confirmed upcoming counselor sessions', 'Counselor invitations awaiting reply', 'Scholarship applications', 'Mentor appointments attended'],
+    ['ru', 'Подтверждённые предстоящие встречи с консультантом', 'Приглашения консультанта, ожидающие ответа', 'Заявки на стипендии', 'Посещено встреч с наставником'],
+    ['uz', 'Maslahatchi bilan tasdiqlangan kelgusi uchrashuvlar', 'Javob kutilayotgan maslahatchi takliflari', 'Stipendiya uchun arizalar', 'Mentor bilan o‘tilgan uchrashuvlar'],
+  ] as const)('keeps counselor plans separate from real mentor attendance in %s', (lang, confirmed, pending, scholarships, mentor) => {
+    const input = { ...data, schoolMeetings: { confirmed: 1, pending: 3 }, scholarships: 0 };
+    const rows = progressReport(input, lang).tables[0].rows;
+    expect(rows).toContainEqual([confirmed, '1']);
+    expect(rows).toContainEqual([pending, '3']);
+    expect(rows).toContainEqual([scholarships, '0']);
+    expect(rows).toContainEqual([mentor, '2']);
+    const noMentor = { ...data.activity, mentoring: 0 };
+    expect(progressReport({ ...input, activity: noMentor }, lang).tables[0].rows).not.toContainEqual([mentor, '0']);
+    expect(progressReport({ ...data, activity: noMentor }, lang).tables[0].rows).toContainEqual([mentor, '0']);
+  });
+
+  it.each([
     ['en', 'Student progress report', 'Approved'],
     ['ru', 'Отчёт об успеваемости', 'Принято'],
     ['uz', 'O‘quvchining natijalari', 'Tasdiqlangan'],

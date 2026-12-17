@@ -5,6 +5,8 @@ import { message } from 'antd';
 import StudentReport from './StudentReport';
 
 const download = vi.hoisted(() => vi.fn());
+const meetings = vi.hoisted(() => vi.fn(() => ({ currentData: [] as unknown[] })));
+vi.mock('src/app/services/orgMeetingsApi', () => ({ useGetCounselorMeetingsQuery: meetings }));
 vi.mock('./reportPdf', () => ({ downloadReport: download }));
 vi.mock('src/app/services/counselorConsoleApi', () => ({
   useGetStudentIeltsDetailQuery: () => ({ currentData: { skills: [] } }),
@@ -12,7 +14,7 @@ vi.mock('src/app/services/counselorConsoleApi', () => ({
 }));
 vi.mock('src/app/services/student-hub/studentJourneyReadonlyApi', () => ({
   useGetStudentJourneyDashboardQuery: () => ({ currentData: { data: { stats: {
-    totalApplications: 0, submittedApplications: 0, totalEssays: 0, finalizedEssays: 0, totalDocuments: 0,
+    totalApplications: 0, submittedApplications: 0, totalEssays: 0, finalizedEssays: 0, totalDocuments: 0, totalScholarships: 3,
   } } } }),
   useGetStudentJourneyTasksQuery: () => ({ currentData: { data: [] } }),
   useGetStudentLearningActivityQuery: () => ({ currentData: { data: {
@@ -27,9 +29,37 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   download.mockReset();
+  meetings.mockReturnValue({ currentData: [] });
 });
 
-describe('Optional comments in student reports', () => {
+describe('Student report preview and PDF', () => {
+  it('counts only scoped future meetings and active invitations, without exporting appointment details', async () => {
+    const scheduled = {
+      id: 'visit', orgId: 'school', studentUserId: 'student', counselorUserId: 'staff', title: 'Private subject',
+      status: 'scheduled', confirmedSlotId: 'slot',
+      slots: [{ id: 'slot', startsAt: '2099-05-15T10:00:00Z', endsAt: '2099-05-15T11:00:00Z' }],
+    };
+    const past = { ...scheduled, slots: [{ id: 'slot', startsAt: '2001-05-15T10:00:00Z', endsAt: '2001-05-15T11:00:00Z' }] };
+    meetings.mockReturnValue({ currentData: [
+      scheduled, past, { ...scheduled, orgId: 'other' }, { ...scheduled, studentUserId: 'other' },
+      { ...scheduled, status: 'cancelled' }, { ...scheduled, confirmedSlotId: null },
+      { ...past, status: 'proposed' }, { ...scheduled, status: 'proposed' }, { ...scheduled, status: 'proposed' },
+    ] });
+    render(report('student'));
+    const preview = () => screen.getAllByRole('row').slice(1).map(row => Array.from(row.children, cell => cell.textContent));
+    expect(preview()).toContainEqual(['Confirmed upcoming counselor sessions', '1']);
+    expect(preview()).toContainEqual(['Counselor invitations awaiting reply', '2']);
+    expect(preview()).toContainEqual(['Scholarship applications', '3']);
+    expect(screen.queryByText('Mentor appointments attended')).toBeNull();
+    for (const [language, button] of [['English', 'Download PDF'], ['Русский', 'Скачать PDF'], ['O‘zbekcha', 'PDF yuklab olish']]) {
+      fireEvent.click(screen.getByText(language));
+      fireEvent.click(screen.getByText(button));
+      await waitFor(() => expect(download).toHaveBeenCalled());
+      expect(download.mock.calls[0][0].tables[0].rows).toEqual(preview());
+      expect(JSON.stringify(download.mock.calls[0][0])).not.toContain('Private subject');
+      download.mockClear();
+    }
+  });
   it('keeps edited comments through a language switch and failed export, then clears them on success', async () => {
     const error = vi.spyOn(message, 'error').mockImplementation(vi.fn());
     download.mockRejectedValueOnce(new Error('export failed')).mockResolvedValueOnce(undefined);

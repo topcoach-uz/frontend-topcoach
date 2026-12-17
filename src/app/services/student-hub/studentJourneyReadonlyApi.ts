@@ -30,6 +30,8 @@ export interface CollegeApplication {
   university?: { name?: string | Record<string, string> };
   program?: { programName: string };
   major?: string;
+  degreeLevel?: 'bachelor' | 'master';
+  intake?: string | null;
   category?: string;
   submittedAt?: string;
   id: string;
@@ -46,9 +48,11 @@ export interface CollegeApplication {
 interface ScholarshipApplication {
   id: string;
   scholarshipName: string;
-  applicationDeadline?: string;
+  organization?: string;
+  applicationDeadline?: string | null;
   status: string;
-  amount?: string;
+  amount?: string | number | null;
+  currency?: string;
   notes?: string;
   createdAt: string;
   updatedAt: string;
