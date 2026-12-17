@@ -187,16 +187,6 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
   const view = params.get('tab') ?? params.get('section') ?? 'profile';
   const active = sectionFor(view);
   const navigation = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (active !== 'programs' || !navigation.current) return;
-    const frame = requestAnimationFrame(() => {
-      const nav = navigation.current;
-      if (nav && (nav.getBoundingClientRect().top < 80 || window.innerWidth <= 680)) {
-        nav.scrollIntoView({ block: 'start' });
-      }
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [active, view]);
   const navigate = (tab: string) => {
     const next = new URLSearchParams(params);
     next.delete('section');
@@ -211,6 +201,19 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
   const assignments = useGetStudentJourneyMentorsQuery(userId, { skip: active !== 'mentor' && active !== 'programs' });
   const ielts = useGetStudentIeltsDetailQuery(scope, { skip: active !== 'programs', refetchOnMountOrArgChange: 60 });
   const data = dashboard.currentData?.data;
+  const pageReady = Boolean(data) && !programs.isLoading;
+  useEffect(() => {
+    if (!pageReady || active !== 'programs') return;
+    // Position the section before lazy program content changes the document height.
+    // The site's smooth scrolling can otherwise be interrupted by the loading state.
+    const frame = requestAnimationFrame(() => {
+      const nav = navigation.current;
+      if (nav && (nav.getBoundingClientRect().top < 80 || window.innerWidth <= 680)) {
+        nav.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active, view, pageReady]);
   const profile = data?.profile;
   const summary = programs.currentData;
   const studentName = data?.student?.name || profile?.profile?.name || data?.student?.email || 'Student';
@@ -370,7 +373,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
           aria-current={key === active ? 'page' : undefined}
           onClick={() => navigate(key)}>{label}</button>)}
       </nav>
-      <div className="cc-detail-body">
+      <div className="cc-detail-body" data-section={active}>
         <Suspense fallback={<TabFallback />}>{content()}</Suspense>
       </div>
     </div>

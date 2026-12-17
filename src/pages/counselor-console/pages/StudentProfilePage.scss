@@ -92,6 +92,11 @@
     gap: 16px;
     min-width: 0;
   }
+  // Keep the program heading in place while loading a shorter panel.
+  .cc-detail-body[data-section='programs'] {
+    min-height: calc(100svh - 136px);
+    overflow-anchor: none;
+  }
   .cc-detail-nav, .cc-detail-switch {
     display: flex;
     flex-wrap: wrap;
@@ -111,7 +116,7 @@
     }
   }
   .cc-detail-nav {
-    scroll-margin-top: 72px;
+    scroll-margin-top: 84px;
     select { display: none; }
     margin-bottom: 20px;
     border-bottom: 1px solid var(--cc-border-strong);
@@ -467,7 +472,6 @@
     .cc-snapshot-chev { grid-column: 4; grid-row: 1; }
     .cc-snapshot-ico { grid-row: 1; grid-column: 1; }
     .cc-snapshot-row > .cc-pill { justify-self: end; }
-    .cc-detail-nav { scroll-margin-top: 144px; }
   }
   .cc-snapshot-progress {
     display: flex;
