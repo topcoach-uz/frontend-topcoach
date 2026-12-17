@@ -3,6 +3,7 @@ import { Card, Button, message, Typography, Space, Tag, Tooltip, Modal } from 'a
 import { Gift, Copy, Share2, Trophy, CircleDollarSign, User } from 'lucide-react';
 import { useGetMyReferralCodeQuery, useGetReferralStatsQuery } from '../../app/services/referralApi';
 import { REFERRAL_DEFAULT_PERCENT } from '../../constants/referral';
+import { LoaderBlock } from 'src/components/loader';
 import './ReferralCodeDisplay.scss';
 
 const { Text, Title, Paragraph } = Typography;
@@ -67,10 +68,7 @@ export const ReferralCodeDisplay: React.FC = () => {
   if (isLoadingCode || isLoadingStats) {
     return (
       <Card className="referral-code-card loading">
-        <div className="loading-content">
-          <div className="loading-spinner"></div>
-          <Text type="secondary">Loading your referral information...</Text>
-        </div>
+        <LoaderBlock minHeight={180} text="Loading your referral information..." />
       </Card>
     );
   }

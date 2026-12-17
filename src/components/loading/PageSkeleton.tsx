@@ -1,6 +1,5 @@
 import React from 'react';
-import { Skeleton } from 'antd';
-import './loading.scss';
+import { LoaderBlock } from 'src/components/loader';
 
 export interface PageSkeletonProps {
   rows?: number;
@@ -10,34 +9,9 @@ export interface PageSkeletonProps {
   style?: React.CSSProperties;
 }
 
-/**
- * Page-level skeleton loader
- * Shows skeleton placeholders matching page layout
- */
-const PageSkeleton: React.FC<PageSkeletonProps> = ({
-  rows = 4,
-  showAvatar = false,
-  showTitle = true,
-  className = '',
-  style
-}) => {
-  return (
-    <div className={`page-skeleton ${className}`} style={style}>
-      {showTitle && (
-        <Skeleton.Input 
-          active 
-          size="large" 
-          style={{ width: '60%', height: 32, marginBottom: 24 }}
-        />
-      )}
-      <Skeleton 
-        active 
-        avatar={showAvatar}
-        paragraph={{ rows }}
-        className="page-skeleton-content"
-      />
-    </div>
-  );
-};
+/** Page-area loading state — the app's single loader mark. */
+const PageSkeleton: React.FC<PageSkeletonProps> = ({ rows = 4, className, style }) => (
+  <LoaderBlock minHeight={Math.max(240, 80 + rows * 32)} className={className} style={style} />
+);
 
 export default PageSkeleton;

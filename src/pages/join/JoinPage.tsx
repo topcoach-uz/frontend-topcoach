@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button, Skeleton, message } from 'antd';
+import { Button, message } from 'antd';
 import {
   Building2,
   MailCheck,
@@ -17,6 +17,7 @@ import {
   useAcceptInvitationMutation,
 } from 'src/app/services/publicInvitationsApi';
 import { useGetMyOrgsQuery } from 'src/app/services/counselorConsoleApi';
+import { LoaderBlock } from 'src/components/loader';
 import './JoinPage.scss';
 import { useGetMyOrgMembershipQuery } from 'src/app/services/student-hub/orgMembershipApi';
 import { findInvitedMembership } from './invitationMembership';
@@ -163,10 +164,7 @@ export default function JoinPage() {
     <div className="cc-join-page">
       <div className="cc-join-card">
         {isLoading ? (
-          <div className="cc-join-loading">
-            <Skeleton.Avatar active size={64} shape="square" />
-            <Skeleton active paragraph={{ rows: 3 }} title />
-          </div>
+          <LoaderBlock minHeight={220} />
         ) : isError || !data ? (
           <div className="cc-join-state">
             <div className="cc-join-state-icon cc-join-state-icon--warn">
@@ -185,10 +183,7 @@ export default function JoinPage() {
           // Don't decide between "already a member" and "can't be used" until
           // the memberships are in — guessing early is exactly what produced
           // the dead end this branch exists to remove.
-          <div className="cc-join-loading">
-            <Skeleton.Avatar active size={64} shape="square" />
-            <Skeleton active paragraph={{ rows: 3 }} title />
-          </div>
+          <LoaderBlock minHeight={220} />
         ) : alreadyIn && membership ? (
           <div className="cc-join-state">
             <div className="cc-join-state-icon cc-join-state-icon--ok">

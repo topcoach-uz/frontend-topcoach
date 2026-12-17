@@ -3,6 +3,7 @@ import { Card, Form, Input, Select, DatePicker, Button, Row, Col, message, Space
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useLocation } from 'react-router-dom';
 import FontAwesomeIcon from '../../../components/common/icons/FontAwesomeIcon';
+import { LoadingMark } from 'src/components/loader';
 import { useStudentProfile } from '../../../hooks/useStudentHub';
 import { useCreateCollegeApplicationMutation } from '../../../app/services/student-hub/applicationTrackingApi';
 import { api } from 'src/app/api';
@@ -415,10 +416,9 @@ const NewApplicationPage: React.FC = () => {
                           right: 12, 
                           top: '50%', 
                           transform: 'translateY(-50%)',
-                          color: '#999',
-                          fontSize: '12px'
+                          display: 'inline-flex'
                         }}>
-                          {t('studentHub.applications.newApplication.loading')}
+                          <LoadingMark size={16} />
                         </span>
                       )}
                     </div>

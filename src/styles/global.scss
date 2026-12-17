@@ -30,10 +30,28 @@ body {
 }
 
 html {
+  // Page scrollbar: thin and warm instead of the browser's 15px grey bar.
+  // The gutter stays reserved, so the layout doesn't shift sideways when a
+  // page gets shorter (switching tabs) or a dialog locks scrolling.
+  scrollbar-width: thin;
+  scrollbar-color: rgba(48, 43, 40, 0.28) transparent;
+  scrollbar-gutter: stable;
+  // The track is transparent, so the root needs the app's background;
+  // otherwise the browser's default (dark in dark-themed browsers) shows.
+  background-color: var(--colorBgLayout, #f5f5f5);
   /* font-size: 10px; */
   /* We want font-size 10 px 10 / 16 => 0.625 => 62.5 % */
   /* Persentage of user's browser font-size setting */
   // font-size: 62.5%; // 1rem => 10px
+}
+
+// antd's scroll lock narrows <body> by the scrollbar width while a dialog is
+// open. The html gutter above already reserves that space, so the extra
+// compensation would squeeze the page. Browsers without scrollbar-gutter keep antd's.
+@supports (scrollbar-gutter: stable) {
+  html body {
+    width: auto !important;
+  }
 }
 
 p,

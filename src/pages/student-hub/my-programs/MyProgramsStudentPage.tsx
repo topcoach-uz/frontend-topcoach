@@ -1,26 +1,30 @@
 /**
  * Full Support (`/student-hub?section=others&target=full-support`) and My
  * Programs (`/student-hub/my-programs`): one workspace per program enrollment
- * with Overview, Lessons, Tasks, program contacts and Programs tabs.
+ * with Overview, Lessons, program contacts (mentors or the school counselor)
+ * and Programs tabs.
  *
- * - On the Full Support route the student's Full Support enrollment opens
- *   directly; without one they see the sales / payment page.
+ * - On the Full Support route the student first sees the list of their
+ *   programs; a card opens that program (`?program=` + `?enrollment=`) with
+ *   its Overview, Lessons and Mentors. Without a Full Support enrollment they
+ *   see the sales / payment page.
  * - On My Programs a single current program opens directly; otherwise the
  *   program list shows until one is chosen (`?program=` / `?enrollment=`).
  */
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { message } from 'antd';
 import { ArrowRight, Download, MessageCircle } from 'lucide-react';
 import { useGetMyMentoringProgramsQuery, type StudentProgram, type StudentPrograms } from 'src/app/services/studentProgramsApi';
 import { downloadProgramReport } from 'src/app/services/programReports';
+import { LoaderBlock } from 'src/components/loader';
 import { FullSupportGatePage } from './FullSupportGatePage';
 import { SchoolCounselorCard, useSchoolCounselor } from '../applicant/SchoolCounselor';
 import { salesMailto } from '../full-support/fullSupportSales';
 import { ProgramPayments } from './ProgramPayments';
 import { canShowSchoolCounselor, latestPrograms, programDisplayName, programUrl, selectProgramEnrollment } from './programModel';
-import { FsShell, ProgramSwitcher, useProgramChat, useNow } from './fsShell';
-import { LessonsTab, MentorsTab, OverviewTab, ProgramsTab, SchoolActivity, TasksTab, type FsTab, type TabProps } from './fsTabs';
+import { FsShell, ProgramStatus, useProgramChat, useNow } from './fsShell';
+import { LessonsTab, MentorsTab, OverviewTab, ProgramsTab, SchoolActivity, type FsTab, type TabProps } from './fsTabs';
 import { LessonRow, Pill, TaskRow } from './fsParts';
 import { date, orderLessons, primaryMentor } from './fsModel';
 
@@ -36,7 +40,6 @@ export default function MyProgramsStudentPage() {
   const q = useGetMyMentoringProgramsQuery(undefined, { pollingInterval: 30000, refetchOnMountOrArgChange: true, refetchOnFocus: true });
   const [params, setParams] = useSearchParams();
   const location = useLocation();
-  const navigate = useNavigate();
   const now = useNow();
   const chat = useProgramChat();
   const school = useSchoolCounselor();
@@ -46,9 +49,27 @@ export default function MyProgramsStudentPage() {
   const data = q.currentData?.data;
   const all = latestPrograms(data?.programs ?? []);
   const legacy = location.pathname !== '/student-hub/my-programs';
-  const requested = params.get('program') || (legacy ? 'full_support' : null);
+  const requested = params.get('program');
   const requestedEnrollment = params.get('enrollment');
-  const program = selectProgramEnrollment(data?.programs ?? [], requested, requestedEnrollment);
+  // Full Support opens on the program list; a program opens only when chosen.
+  const chosen = !legacy || !!(requested || requestedEnrollment);
+  const program = chosen ? selectProgramEnrollment(data?.programs ?? [], requested, requestedEnrollment) : undefined;
+  const fullSupport = legacy ? selectProgramEnrollment(data?.programs ?? [], 'full_support') : undefined;
+  // Full Support URLs keep the workspace route; My Programs uses its own.
+  const listHref = (() => {
+    if (!legacy) return programUrl();
+    const next = new URLSearchParams(params);
+    ['program', 'enrollment', 'tab', 'programPayment'].forEach((k) => next.delete(k));
+    const q = next.toString();
+    return location.pathname + (q ? `?${q}` : '');
+  })();
+  const openHref = (p: StudentProgram) => {
+    if (!legacy) return `${programUrl(p.program)}&enrollment=${encodeURIComponent(p.id)}`;
+    const next = new URLSearchParams(listHref.split('?')[1] ?? '');
+    next.set('program', p.program);
+    next.set('enrollment', p.id);
+    return `${location.pathname}?${next.toString()}`;
+  };
   const counselor = program && canShowSchoolCounselor(program) ? school.counselor : null;
   const counselorChat = counselor?.conversationId;
 
@@ -66,7 +87,7 @@ export default function MyProgramsStudentPage() {
 
   const canUse = (tool: string) => !program || (program.capabilities ?? program.enabledTools ?? ALL_TOOLS).includes(tool);
   const tabs: FsTab[] = program
-    ? (['overview', 'programs', 'lessons', 'tasks', counselor ? 'counselor' : 'mentors'] as FsTab[]).filter((t) => (t === 'lessons' || t === 'tasks' ? canUse(t) : true))
+    ? ((legacy ? ['overview', 'lessons', counselor ? 'counselor' : 'mentors'] : ['overview', 'programs', 'lessons', counselor ? 'counselor' : 'mentors']) as FsTab[]).filter((t) => (t === 'lessons' ? canUse(t) : true))
     : [];
   const requestedTab = params.get('tab') as FsTab | null;
   // Old bookmarks to the team tab should open the student's current contact.
@@ -86,9 +107,7 @@ export default function MyProgramsStudentPage() {
   if (q.isLoading || (!data && q.isFetching) || resolvingContact)
     return (
       <FsShell title={baseTitle} trail={baseTitle}>
-        <p role="status" className="satx-state">
-          Loading your programs…
-        </p>
+        <LoaderBlock minHeight={360} text="Loading your programs…" />
       </FsShell>
     );
   if (q.isError || !data)
@@ -105,7 +124,7 @@ export default function MyProgramsStudentPage() {
     );
 
   // Full Support route, not enrolled in Full Support: sales and payment.
-  if (legacy && !program) return <FullSupportGatePage programs={all} now={now} counselor={school.counselor} />;
+  if (legacy && !fullSupport) return <FullSupportGatePage programs={all} now={now} counselor={school.counselor} />;
 
   const shared = !!(data.unscopedSessions.length || data.unscopedTasks.length || data.unscopedMilestones?.length);
   const sharedSection = shared && <SharedHistory data={data} now={now} />;
@@ -118,19 +137,19 @@ export default function MyProgramsStudentPage() {
     </p>
   );
 
-  // My Programs with no program chosen: the list.
+  // No program chosen (always first on Full Support): the program list.
   if (!program)
     return (
-      <FsShell title="My Programs" trail="My Programs">
+      <FsShell title={baseTitle} trail={baseTitle}>
         <div className="satx-page">
           <ProgramPayments />
           {paymentNotice}
-          {(requested || requestedEnrollment) && (
+          {chosen && (requested || requestedEnrollment) && (
             <p role="status" className="satx-card fs-notice">
               You don’t have an enrollment for that program. Your available programs are below.
             </p>
           )}
-          <ProgramsTab programs={all} now={now} counselor={school.counselor} />
+          <ProgramsTab programs={all} now={now} counselor={school.counselor} hrefFor={openHref} />
           {sharedSection}
         </div>
       </FsShell>
@@ -156,20 +175,9 @@ export default function MyProgramsStudentPage() {
     <FsShell
       title={name}
       trail={`${name} · ${tab[0]!.toUpperCase() + tab.slice(1)}`}
-      crumbs={legacy ? undefined : [{ label: 'My Programs', to: programUrl() }, { label: name }]}
-      switcher={
-        <ProgramSwitcher
-          value={program.id}
-          stateLabel={stateLabel}
-          stateTone={stateTone}
-          label={`since ${date(program.startsAt)}`}
-          options={data.programs.map((p) => ({ id: p.id, name: programDisplayName(p), meta: `Since ${date(p.startsAt)}`, stateLabel: STATE[p.state][0], stateTone: STATE[p.state][1] }))}
-          onChange={(id) => {
-            const target = data.programs.find((p) => p.id === id);
-            if (target) navigate(`${programUrl(target.program)}&enrollment=${encodeURIComponent(id)}`);
-          }}
-        />
-      }
+      // Back to the program list (My Programs with one program opens it directly, so no list to return to).
+      back={legacy || all.length > 1 ? { label: legacy ? 'All programs' : 'My Programs', to: listHref } : undefined}
+      switcher={<ProgramStatus stateLabel={stateLabel} stateTone={stateTone} label={`since ${date(program.startsAt)}`} />}
       actions={
         <>
           {canUse('reports') && (
@@ -207,12 +215,11 @@ export default function MyProgramsStudentPage() {
           </p>
         )}
         {tab === 'overview' && <OverviewTab {...tabProps} sharedTasks={data.unscopedTasks} />}
-        {counselor && (tab === 'lessons' || tab === 'tasks') && <SchoolActivity counselor={counselor} tab={tab} />}
+        {counselor && tab === 'lessons' && <SchoolActivity counselor={counselor} tab={tab} />}
         {tab === 'lessons' && (!counselor || program.sessions.length > 0) && <LessonsTab {...tabProps} />}
-        {tab === 'tasks' && (!counselor || program.tasks.length > 0) && <TasksTab {...tabProps} />}
         {tab === 'mentors' && <MentorsTab {...tabProps} />}
         {tab === 'counselor' && counselor && <SchoolCounselorCard counselor={counselor} />}
-        {tab === 'programs' && <ProgramsTab programs={all} now={now} currentId={program.id} counselor={school.counselor} />}
+        {tab === 'programs' && <ProgramsTab programs={all} now={now} currentId={program.id} counselor={school.counselor} hrefFor={openHref} />}
         {tab === 'overview' && sharedSection}
       </div>
       {chat.modal}

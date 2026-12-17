@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { universityApi } from 'src/app/services/universities';
 import {
   BookOpen,
-  CalendarDays,
   Check,
   Circle,
   ClipboardList,
@@ -54,6 +53,7 @@ import { useApplicantOverview } from './ApplicantOverviewContext';
 import { useTypedSelector } from 'src/app/store';
 import { useCanUseSatPrep } from 'src/lib/satPrepAccess';
 import { salesMailto } from '../full-support/fullSupportSales';
+import { expandWorkspacePanel, PANEL_OPENS_FOR } from './applicantNavState';
 import './applicantNavigation.scss';
 
 type IconComponent = LucideIcon;
@@ -159,14 +159,6 @@ function useNavSections() {
   const fullSupportEnrolled = (programs.currentData?.data.programs ?? []).some((p) => p.program === 'full_support' && (p.state === 'active' || p.state === 'scheduled'));
   const { counselor } = useSchoolCounselor();
   const schoolSupport = counselor && programs.currentData?.data.programs.some(p => p.program === 'full_support' && canShowSchoolCounselor(p));
-  const fullSupportTab = current.get('tab') || 'overview';
-  const fullSupportTabs = [
-    { key: 'overview', label: t('applicant.overview'), Icon: Compass },
-    { key: 'programs', label: t('applicant.nav.programs', 'Programs'), Icon: Layers },
-    { key: 'lessons', label: t('applicant.nav.lessons', 'Lessons'), Icon: CalendarDays },
-    { key: 'tasks', label: t('applicant.nav.fsTasks', 'Tasks'), Icon: ListChecks },
-    schoolSupport ? { key: 'counselor', label: 'Counselor', Icon: Users } : { key: 'mentors', label: t('applicant.nav.mentors', 'Mentors'), Icon: Users },
-  ];
 
   const sections: NavSection[] = [
     {
@@ -256,15 +248,9 @@ function useNavSections() {
         links: [
           // Enrolled: the program's own sections. Not enrolled: how to start.
           ...(fullSupportEnrolled
-            ? fullSupportTabs.map(({ key, label, Icon }) => ({
-                key: `fs-${key}`,
-                label,
-                to: key === 'overview' ? applicantLinks.fullSupport : `${applicantLinks.fullSupport}&tab=${key}`,
-                Icon,
-                active: (fullSupportActive && fullSupportTab === key) || (key === 'programs' && programsActive),
-              }))
+            ? [{ key: 'fsPrograms', label: t('applicant.nav.yourPrograms', 'Your programs'), to: applicantLinks.fullSupport, Icon: Layers, active: fullSupportActive }]
             : [
-                { key: 'fsOverview', label: t('applicant.overview'), to: applicantLinks.fullSupport, Icon: Compass, active: fullSupportActive && fullSupportTab !== 'programs' },
+                { key: 'fsOverview', label: t('applicant.overview'), to: applicantLinks.fullSupport, Icon: Compass, active: fullSupportActive },
                 { key: 'fsContactSales', label: t('applicant.nav.contactSales', 'Contact sales'), to: applicantLinks.fullSupport, href: salesMailto(account?.email), Icon: Mail, active: false },
                 { key: 'programs', label: programNav.label, to: programNav.url, Icon: Layers, active: programsActive },
               ]),
@@ -484,6 +470,8 @@ export function ApplicantRail() {
         key={section.key}
         to={section.to}
         aria-label={section.railLabel}
+        // Choosing Applications or My learning opens their panel, even from inside the section.
+        onClick={PANEL_OPENS_FOR.has(section.key) ? expandWorkspacePanel : undefined}
         aria-current={isActive ? 'page' : undefined}
         className={`applicant-rail__item${isActive ? ' is-active' : ''}${section.phoneHidden ? ' is-phone-hidden' : ''}`}
       >
@@ -518,6 +506,15 @@ export function ApplicantRail() {
 export function ApplicantPanel({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const { active } = useNavSections();
   const { t } = useTranslation();
+  // Arriving in Applications or My learning reopens a folded panel: there the
+  // panel is how you move around the section.
+  const shownFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (shownFor.current === active.key) return;
+    shownFor.current = active.key;
+    if (collapsed && PANEL_OPENS_FOR.has(active.key)) expandWorkspacePanel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active.key]);
   if (active.hidePanel) return null;
   const ToggleIcon = collapsed ? ChevronRight : ChevronLeft;
   return (

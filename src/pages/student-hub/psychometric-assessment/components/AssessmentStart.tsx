@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Modal, message } from 'antd';
+import { LoaderBlock, LoadingMark } from 'src/components/loader';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { SegmentThumb, useSegmentThumb } from 'src/components/student-hub/ui/SegmentThumb';
 import {
   Compass,
   Brain,
@@ -150,6 +152,7 @@ export const AssessmentStart: React.FC<AssessmentStartProps> = ({
     (i18n.language.split('-')[0] as 'en' | 'uz' | 'ru') || 'en',
   );
   const [includeAptitude, setIncludeAptitude] = useState(false);
+  const aptitudeThumb = useSegmentThumb<HTMLDivElement>(includeAptitude);
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [assessmentToDelete, setAssessmentToDelete] = useState<string | null>(null);
 
@@ -316,9 +319,7 @@ export const AssessmentStart: React.FC<AssessmentStartProps> = ({
           gated behind !readOnly, so without this a counselor viewing a student
           who hasn't taken the assessment gets a blank tab. */}
       {readOnly && assessmentsLoading && (
-        <div className="majormatch__history-loading">
-          {t('common.loading', 'Loading…')}
-        </div>
+        <LoaderBlock minHeight={160} />
       )}
       {readOnly && !assessmentsLoading && (!allAssessments || allAssessments.length === 0) && (
         <div className="majormatch__empty">
@@ -343,7 +344,7 @@ export const AssessmentStart: React.FC<AssessmentStartProps> = ({
             </h2>
           </div>
           <ul className="majormatch__history">
-            {assessmentsLoading && <li className="majormatch__history-loading">Loading…</li>}
+            {assessmentsLoading && <li className="majormatch__history-loading"><LoadingMark size={20} /></li>}
             {!assessmentsLoading &&
               allAssessments.map((assessment, idx) => (
                 <li key={assessment.id} className="majormatch__history-row">
@@ -460,7 +461,14 @@ export const AssessmentStart: React.FC<AssessmentStartProps> = ({
                 )}
               </div>
             </div>
-            <div className="majormatch__toggle" role="radiogroup" aria-label="Include aptitude">
+            <div
+              ref={aptitudeThumb.ref}
+              data-lens={aptitudeThumb.lens}
+              className="majormatch__toggle"
+              role="radiogroup"
+              aria-label="Include aptitude"
+            >
+              <SegmentThumb style={aptitudeThumb.style} />
               <button
                 type="button"
                 role="radio"

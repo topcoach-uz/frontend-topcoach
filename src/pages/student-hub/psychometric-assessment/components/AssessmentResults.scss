@@ -1307,15 +1307,6 @@ $mm-serif: 'Iowan Old Style', 'Charter', 'Georgia', serif;
     min-height: 320px;
   }
 
-  &__spinner {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    border: 3px solid $mm-hairline;
-    border-top-color: $mm-brand;
-    animation: majormatch-results-spin 0.8s linear infinite;
-  }
-
   &__loading-title {
     font-family: $mm-serif;
     font-size: 1.25rem;
@@ -1394,8 +1385,3 @@ $mm-serif: 'Iowan Old Style', 'Charter', 'Georgia', serif;
   }
 }
 
-@keyframes majormatch-results-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}

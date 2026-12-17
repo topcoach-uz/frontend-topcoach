@@ -1945,26 +1945,7 @@
 
 /* ---------- Motion, feedback and polish (university detail) ---------- */
 @keyframes applicant-ud-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes applicant-ud-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
-@keyframes applicant-ud-spin { to { transform: rotate(360deg); } }
 .applicant-university-detail__layout { animation: applicant-ud-fade 200ms ease-out; }
-
-.applicant-university-detail__skeleton { display: flex; flex-direction: column; gap: 20px; }
-.applicant-university-detail__skel-card { background: var(--tc-surface); border: 1px solid var(--tc-line); border-radius: var(--tc-radius-md); padding: 24px; display: flex; flex-direction: column; gap: 14px; }
-.applicant-university-detail__skel-row { display: flex; align-items: center; gap: 20px; }
-.applicant-university-detail__skel-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
-.applicant-university-detail__skel-grid--2 { grid-template-columns: 1fr; }
-.applicant-university-detail__skel-bar, .applicant-university-detail__skel-tile { background: #efebe6; border-radius: 8px; animation: applicant-ud-pulse 1.2s ease-in-out infinite; }
-.applicant-university-detail__skel-tile { width: 72px; height: 72px; border-radius: var(--tc-radius-sm); flex: 0 0 72px; }
-.applicant-university-detail__skel-bar { height: 14px; }
-.applicant-university-detail__skel-bar--title { height: 22px; width: 55%; }
-.applicant-university-detail__skel-bar--short { width: 35%; }
-.applicant-university-detail__skel-bar--input { height: 44px; border-radius: var(--tc-radius-sm); }
-.applicant-university-detail__skel-bar--button { width: 170px; height: 44px; border-radius: var(--tc-radius-sm); margin-left: auto; }
-.applicant-university-detail__skel-stat { height: 44px; }
-@media (min-width: 768px) { .applicant-university-detail__skel-grid--2 { grid-template-columns: 1fr 1fr; } }
-@media (min-width: 1024px) { .applicant-university-detail__skel-grid { grid-template-columns: repeat(4, 1fr); } .applicant-university-detail__skel-grid--2 { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 767px) { .applicant-university-detail__skel-card { padding: 20px; } .applicant-university-detail__skel-bar--button { display: none; } }
 
 .applicant-university-detail__save { transition: background-color var(--tc-dur-1) var(--tc-ease-fade), transform var(--tc-dur-1) var(--tc-ease); }
 .applicant-university-detail a { text-underline-offset: 3px; }
@@ -1992,8 +1973,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .applicant-university-detail__layout,
-  .applicant-university-detail__skel-bar, .applicant-university-detail__skel-tile { animation: none; }
+  .applicant-university-detail__layout { animation: none; }
   .applicant-university-detail__save, .applicant-university-detail a svg, .applicant-university-detail__clamp-wrap { transition: none; }
   .applicant-university-detail a:hover svg { transform: none; }
 }
@@ -2080,8 +2060,6 @@
 .applicant-university-detail__finder-popup .ant-select-item-option-selected small { color: var(--tc-muted) !important; }
 
 .applicant-university-detail .applicant-university-detail__subtitle { margin-top: 4px; font-size: var(--tc-text-body-sm); line-height: 1.4; color: var(--tc-muted); }
-
-.applicant-university-detail__compare-skeleton { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; .applicant-university-detail__skel-bar { height: 18px; } }
 
 /* ---------- Structured lists (entry, costs, scholarships, steps, deadlines) ---------- */
 .applicant-university-detail__structured, .applicant-university-detail__reqs, .applicant-university-detail__scholarships,
@@ -2321,14 +2299,6 @@ details.essay-angles__quick {
   summary { cursor: pointer; font-size: var(--tc-text-body-sm); font-weight: 600; color: var(--tc-text); &:focus-visible { outline: 2px solid var(--tc-brand); outline-offset: 2px; border-radius: 4px; } }
   ol { margin-top: 6px; }
 }
-.essay-angles__row--skeleton { display: grid; gap: 8px; padding: 14px; }
-.essay-angles__bar {
-  display: block; height: 10px; border-radius: var(--tc-radius-xs); background: linear-gradient(90deg, var(--tc-line) 25%, #f8f4ef 50%, var(--tc-line) 75%); background-size: 200% 100%;
-  animation: essay-angles-shimmer 1.4s linear infinite;
-  &--title { height: 14px; width: 60%; }
-  &--short { width: 40%; }
-}
-@keyframes essay-angles-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 /* Pinned angle strip above the draft */
 .pinned-angle { background: var(--tc-canvas); border: 1px solid var(--tc-line); border-radius: var(--tc-radius-sm); padding: 10px 14px; margin-bottom: 14px; }
@@ -2344,7 +2314,6 @@ details.essay-angles__quick {
   .pinned-angle__row { align-items: flex-start; flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .essay-angles__bar { animation: none; }
   .essay-angles__collapse, .essay-angles__chevron { transition: none; }
   .essay-angles__primary, .essay-angles__use, .essay-angles__more, .essay-angles__head, .pinned-angle__btn, .pinned-angle__icon { transition: none; &:active { transform: none; } }
 }
@@ -2400,8 +2369,6 @@ details.essay-angles__quick {
 .essay-review__notfound { color: var(--tc-danger); font-size: var(--tc-text-caption); }
 .essay-review__material li { display: grid; gap: 4px; justify-items: start; }
 .essay-review__why { font-size: 12.5px; line-height: 1.45; color: var(--tc-muted); overflow-wrap: anywhere; }
-.essay-review__skeleton { display: grid; gap: 8px; }
-.essay-review__skeleton-card { display: block; height: 84px; border-radius: var(--tc-radius-sm); }
 @media (prefers-reduced-motion: reduce) {
   .essay-review__find { transition: none; &:active { transform: none; } }
 }

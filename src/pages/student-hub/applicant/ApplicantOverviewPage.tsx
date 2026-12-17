@@ -1,6 +1,7 @@
 import { useCounselorOnly, SchoolCounselorCard } from './SchoolCounselor';
 import { useEffect, useState } from 'react';
-import { Alert, Button, Skeleton } from 'antd';
+import { Alert, Button } from 'antd';
+import Loader, { LoaderBlock } from 'src/components/loader';
 import { ArrowRight, ChevronRight, GraduationCap, Heart, ListChecks, RefreshCw, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -149,46 +150,7 @@ export default function ApplicantOverviewPage() {
   };
 
   if (isLoading || (!data && !isError))
-    return (
-      <div
-        className="applicant-overview"
-        aria-busy="true"
-        role="status"
-        aria-label={t('applicant.loading')}
-      >
-        <p className="applicant-muted">{t('applicant.loading')}</p>
-        <header className="applicant-page-heading">
-          <div style={{ flex: 1 }}>
-            <Skeleton
-              active
-              title={{ width: '40%' }}
-              paragraph={{ rows: 1, width: '55%' }}
-            />
-          </div>
-        </header>
-        <div className="applicant-card applicant-loading-card">
-          <Skeleton active paragraph={{ rows: 5 }} />
-        </div>
-        <div className="applicant-columns">
-          <div className="applicant-stack">
-            <div className="applicant-card">
-              <Skeleton active paragraph={{ rows: 6 }} />
-            </div>
-            <div className="applicant-card">
-              <Skeleton active paragraph={{ rows: 4 }} />
-            </div>
-          </div>
-          <div className="applicant-stack">
-            <div className="applicant-card">
-              <Skeleton active paragraph={{ rows: 4 }} />
-            </div>
-            <div className="applicant-card">
-              <Skeleton active paragraph={{ rows: 5 }} />
-            </div>
-          </div>
-        </div>
-      </div>
-    );
+    return <Loader height="70vh" />;
   if (!data)
     return (
       <div className="applicant-card applicant-page-error" role="alert">
@@ -447,10 +409,7 @@ export default function ApplicantOverviewPage() {
           <div className="ov-mm__body">
             <div className="ov-mm__copy">
               {focus.loading ? (
-                <div role="status">
-                  <p>{t('applicant.assessmentLoading')}</p>
-                  <Skeleton active paragraph={{ rows: 2 }} />
-                </div>
+                <LoaderBlock minHeight={120} size={40} text={t('applicant.assessmentLoading')} />
               ) : (
                 <>
                   <h2>{focus.title}</h2>
@@ -484,7 +443,7 @@ export default function ApplicantOverviewPage() {
               <div className="ov-mm__matches">
                 <p className="ov-mm__matches-title">{t('applicant.assessment.complete.summaryTitle')}</p>
                 {latest.isFetching && latest.currentData === undefined ? (
-                  <Skeleton active title={false} paragraph={{ rows: 3 }} />
+                  <LoaderBlock minHeight={96} size={40} />
                 ) : topMajors.length > 0 ? (
                   <ol>
                     {topMajors.map((major, index) => (
@@ -541,10 +500,7 @@ export default function ApplicantOverviewPage() {
           <div className="ov-focus__body">
             <p className="ov-eyebrow ov-eyebrow--light">{focus.eyebrow}</p>
             {focus.loading ? (
-              <div role="status">
-                <p>{t('applicant.assessmentLoading')}</p>
-                <Skeleton active paragraph={{ rows: 2 }} />
-              </div>
+              <LoaderBlock minHeight={120} size={40} text={t('applicant.assessmentLoading')} />
             ) : (
               <>
                 <h2>{focus.title}</h2>

@@ -45,6 +45,41 @@
 .fs-head--plain {
   padding-bottom: 14px;
 }
+.fs-back {
+  @include lg.lg-thin;
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  margin-bottom: 4px;
+  padding: 0 14px 0 10px;
+  border-radius: var(--tc-radius-pill);
+  color: var(--tc-ink) !important;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background-color var(--tc-dur-2) ease,
+    transform var(--tc-dur-1) var(--satx-out);
+  &:active {
+    transform: scale(0.97);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(139, 0, 0, 0.18);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .fs-back:hover {
+    background: rgba(255, 255, 255, 0.85);
+  }
+}
+@media (pointer: coarse) {
+  .fs-back {
+    height: 44px;
+  }
+}
 .fs-crumbs {
   display: flex;
   flex-wrap: wrap;
@@ -61,8 +96,11 @@
   a {
     color: inherit;
     text-decoration: none;
-    &:hover {
-      color: var(--tc-ink);
+    transition: color var(--tc-dur-2) ease;
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        color: var(--tc-ink);
+      }
     }
   }
   b {
@@ -85,12 +123,8 @@
   justify-content: flex-end;
 }
 
-.fs-switch-wrap {
-  position: relative;
-}
 .fs-switch {
   @include lg.lg-thin;
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -98,7 +132,6 @@
   padding: 0 12px 0 5px;
   border-radius: var(--tc-radius-pill);
   color: var(--tc-ink);
-  font: inherit;
   font-size: 13.5px;
   font-weight: 500;
   white-space: nowrap;
@@ -106,131 +139,6 @@
   &__label {
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  &__chev {
-    color: var(--tc-muted);
-    transition: transform var(--tc-dur-2) var(--satx-out);
-  }
-  &.is-select {
-    cursor: pointer;
-    transition:
-      background-color var(--tc-dur-2) ease,
-      transform var(--tc-dur-1) var(--satx-out);
-    &:active {
-      transform: scale(0.98);
-    }
-    // A soft ring, not a heavy brand outline.
-    &:focus-visible {
-      outline: none;
-      box-shadow:
-        0 0 0 3px rgba(139, 0, 0, 0.14),
-        inset 0 1px 1px rgba(255, 255, 255, 0.95);
-    }
-  }
-  &.is-open {
-    background: rgba(255, 255, 255, 0.9);
-    .fs-switch__chev {
-      transform: rotate(180deg);
-    }
-  }
-}
-@media (hover: hover) and (pointer: fine) {
-  .fs-switch.is-select:hover {
-    background: rgba(255, 255, 255, 0.85);
-  }
-}
-
-// Program menu: glass popover under the pill.
-.fs-menu {
-  @include lg.lg-regular;
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 300px;
-  max-width: min(360px, calc(100vw - 32px));
-  margin: 0;
-  padding: 6px;
-  border-radius: 18px;
-  // Near-opaque: text under a menu must never read through it.
-  background: rgba(255, 255, 255, 0.97);
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.95),
-    0 24px 48px -20px rgba(48, 43, 40, 0.35),
-    0 2px 8px rgba(48, 43, 40, 0.08);
-  list-style: none;
-  transform-origin: top left;
-  animation: fs-menu-in 180ms var(--satx-out) both;
-
-  &__title {
-    padding: 8px 12px 6px;
-    color: var(--tc-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-  &__item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 12px;
-    border-radius: 12px;
-    cursor: pointer;
-    outline: none;
-    transition: background-color var(--tc-dur-1) ease;
-
-    &:focus-visible,
-    &:focus {
-      background: var(--tc-surface-tonal);
-    }
-    &.is-selected {
-      background: var(--tc-blush);
-    }
-    &.is-selected:focus {
-      background: #f2dcd9;
-    }
-  }
-  &__text {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-    strong {
-      overflow: hidden;
-      color: var(--tc-ink);
-      font-size: 14.5px;
-      font-weight: 600;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    small {
-      color: var(--tc-muted);
-      font-size: 12.5px;
-    }
-  }
-  &__check {
-    flex-shrink: 0;
-    color: var(--tc-brand);
-    visibility: hidden;
-  }
-  .is-selected &__check {
-    visibility: visible;
-  }
-}
-@keyframes fs-menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.97);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .fs-menu {
-    animation: satx-fade 120ms ease both;
   }
 }
 
@@ -511,8 +419,13 @@
       color: var(--tc-muted) !important;
     }
   }
-  a.fs-row__title:hover {
-    color: var(--tc-brand) !important;
+  a.fs-row__title {
+    transition: color var(--tc-dur-2) ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    a.fs-row__title:hover {
+      color: var(--tc-brand) !important;
+    }
   }
   &__meta {
     margin: 0;
@@ -630,8 +543,16 @@
   &--brand {
     background: var(--tc-blush);
     color: var(--tc-brand) !important;
-    &:hover {
-      background: #f1d9d6;
+    transition:
+      background-color var(--tc-dur-2) ease,
+      transform var(--tc-dur-1) var(--satx-out);
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: #f1d9d6;
+      }
+    }
+    &:active {
+      transform: scale(0.97);
     }
   }
 }
@@ -1240,6 +1161,82 @@
     }
   }
 }
+// The whole card opens the program: the title link stretches over it, and
+// the card's own links sit above that layer.
+.fs-program {
+  position: relative;
+  transition:
+    transform var(--tc-dur-2) var(--satx-out),
+    box-shadow var(--tc-dur-2) ease;
+
+  &__open {
+    color: inherit !important;
+    text-decoration: none;
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      border-radius: inherit;
+    }
+    &:focus-visible {
+      outline: none;
+    }
+    &:focus-visible::after {
+      box-shadow: 0 0 0 3px rgba(139, 0, 0, 0.22);
+    }
+  }
+  .fs-icon-link,
+  .satx-btn {
+    position: relative;
+    z-index: 2;
+  }
+  &:active {
+    transform: scale(0.995);
+  }
+}
+// Hovering anywhere on the card lifts it, deepens its shadow (a pre-rendered
+// layer that only fades, so nothing repaints per frame), tints the title and
+// points the arrows at the program.
+.fs-program::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: 0 22px 44px -26px rgba(48, 43, 40, 0.38);
+  opacity: 0;
+  transition: opacity var(--tc-dur-2) ease;
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .fs-program:hover {
+    transform: translateY(-3px);
+  }
+  .fs-program:hover::after {
+    opacity: 1;
+  }
+  .fs-program:hover .fs-program__open {
+    color: var(--tc-brand) !important;
+  }
+  .fs-program:hover .fs-icon-link {
+    background: var(--tc-surface-tonal);
+    color: var(--tc-brand) !important;
+  }
+  .fs-program:hover .fs-icon-link .lucide-arrow-up-right {
+    transform: translate(2px, -2px);
+  }
+  .fs-program:hover .fs-program__foot .lucide-arrow-right {
+    transform: translateX(3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fs-program,
+  .fs-program:hover,
+  .fs-program:active {
+    transform: none;
+  }
+}
 .fs-icon-link {
   display: grid;
   flex-shrink: 0;
@@ -1248,10 +1245,18 @@
   height: 32px;
   border-radius: 50%;
   color: var(--tc-muted) !important;
-  transition: background-color var(--tc-dur-2) ease;
-  &:hover {
-    background: var(--tc-surface-tonal);
-    color: var(--tc-ink) !important;
+  transition:
+    background-color var(--tc-dur-2) ease,
+    color var(--tc-dur-2) ease,
+    transform var(--tc-dur-1) var(--satx-out);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: var(--tc-surface-tonal);
+      color: var(--tc-ink) !important;
+    }
+  }
+  &:active {
+    transform: scale(0.92);
   }
 }
 .fs-empty-row {
@@ -1689,5 +1694,50 @@
       position: relative;
       z-index: 1;
     }
+  }
+}
+
+// ─── Motion polish ───────────────────────────────────────────────────
+// Arrows nudge toward where they lead; the back arrow nudges back.
+.fs .lucide-arrow-right,
+.fs .lucide-arrow-left,
+.fs .lucide-arrow-up-right {
+  transition: transform var(--tc-dur-2) var(--satx-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .fs a:hover > .lucide-arrow-right,
+  .fs button:hover > .lucide-arrow-right {
+    transform: translateX(3px);
+  }
+  .fs a:hover > .lucide-arrow-up-right {
+    transform: translate(2px, -2px);
+  }
+  .fs-back:hover > .lucide-arrow-left {
+    transform: translateX(-3px);
+  }
+  // Lesson rows open in place: the chevron hints at it.
+  .fs-lesson__head:hover .fs-lesson__chev {
+    color: var(--tc-ink);
+  }
+}
+// Press feedback on the row that opens a lesson.
+.fs-lesson__head {
+  transition: transform var(--tc-dur-1) var(--satx-out);
+  &:active {
+    transform: scale(0.995);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fs .lucide-arrow-right,
+  .fs .lucide-arrow-left,
+  .fs .lucide-arrow-up-right,
+  .fs-lesson__head,
+  .fs-icon-link,
+  .fs-chip--brand {
+    transition: none;
+    transform: none !important;
+  }
+  .fs-program::after {
+    transition: none;
   }
 }

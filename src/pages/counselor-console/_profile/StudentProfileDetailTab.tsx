@@ -1,9 +1,9 @@
 import { useMemo, type ReactNode } from 'react';
-import { Skeleton } from 'antd';
 import { AlertTriangle, UserRound } from 'lucide-react';
 import { useGetStudentJourneyDashboardQuery } from 'src/app/services/student-hub/studentJourneyReadonlyApi';
 import { GOAL_OPTIONS, INTEREST_OPTIONS, TARGET_UNIVERSITY_OPTIONS, type Option } from 'src/pages/placement-test/profile/_vocab';
 import { CcEmpty } from '../components/CcEmpty';
+import { LoaderBlock } from 'src/components/loader';
 import './StudentProfileDetailTab.scss';
 
 /**
@@ -417,7 +417,7 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
     return (
       <div className="cc-pd">
         <div className="cc-profile-card">
-          <Skeleton active paragraph={{ rows: 6 }} />
+          <LoaderBlock minHeight={280} />
         </div>
       </div>
     );

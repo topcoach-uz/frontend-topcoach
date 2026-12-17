@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Col, Empty, List, Row, Skeleton, Space, Spin, Table, Typography } from 'antd';
+import { Alert, Button, Card, Col, Empty, List, Row, Space, Spin, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   AlertTriangle,
@@ -18,6 +18,7 @@ import {
 } from 'src/app/services/adminConsoleApi';
 import { AcPill, type AcPillVariant } from '../components/AcPill';
 import { avatarStyleForId, formatUZSShort, initialsFromName } from '../utils';
+import { LoaderBlock, LoadingMark } from 'src/components/loader';
 import './DashboardPage.scss';
 
 const { Paragraph } = Typography;
@@ -148,38 +149,13 @@ export default function AdminConsoleDashboardPage() {
   ];
 
   if (stats.isLoading) {
-    // In-place skeletons instead of a full-page Spin — the page chrome paints
-    // immediately and the layout matches the loaded state (no reflow on settle).
+    // The page chrome paints immediately; the loader holds roughly the
+    // dashboard's height so the layout doesn't jump on settle.
     return (
       <div className="ac-admin-page ac-dashboard-page">
         <h1 className="ac-page-title">Dashboard</h1>
         <p className="ac-page-lead">Operational snapshot — what needs attention right now.</p>
-        <Row gutter={[16, 16]} className="ac-kpi-row ac-kpi-row--equal">
-          {[0, 1, 2, 3].map((i) => (
-            <Col key={i} xs={24} sm={12} xl={6}>
-              <Card bordered={false} className="ac-kpi-card">
-                <Skeleton active title={false} paragraph={{ rows: 2 }} />
-              </Card>
-            </Col>
-          ))}
-        </Row>
-        <Row gutter={[16, 16]} className="ac-dashboard-grid">
-          <Col xs={24} lg={12}>
-            <Card bordered={false} className="ac-panel ac-dashboard-panel">
-              <Skeleton active paragraph={{ rows: 4 }} />
-            </Card>
-          </Col>
-          <Col xs={24} lg={12}>
-            <Card bordered={false} className="ac-panel ac-dashboard-panel">
-              <Skeleton active paragraph={{ rows: 4 }} />
-            </Card>
-          </Col>
-          <Col xs={24}>
-            <Card bordered={false} className="ac-panel">
-              <Skeleton active paragraph={{ rows: 4 }} />
-            </Card>
-          </Col>
-        </Row>
+        <LoaderBlock minHeight={560} />
       </div>
     );
   }
@@ -288,7 +264,7 @@ export default function AdminConsoleDashboardPage() {
           <Card bordered={false} className="ac-kpi-card ac-kpi-card--accent-blue">
             <div className="ac-kpi-label">Active subscriptions</div>
             {subStats.isLoading ? (
-              <Skeleton active title={false} paragraph={{ rows: 2 }} />
+              <LoaderBlock minHeight={56} size={28} />
             ) : (
               <>
                 <div className="ac-kpi-value">{activeSubs !== null ? activeSubs.toLocaleString() : '—'}</div>
@@ -303,9 +279,7 @@ export default function AdminConsoleDashboardPage() {
         // Reserve the strip's slot while the feeding queries load so it doesn't
         // pop in and push the grid down after the page has painted.
         <div className="ac-dashboard-attention-strip" aria-hidden>
-          <Skeleton.Button active size="small" style={{ width: 150 }} />
-          <Skeleton.Button active size="small" style={{ width: 230 }} />
-          <Skeleton.Button active size="small" style={{ width: 200 }} />
+          <LoadingMark size={20} label={null} />
         </div>
       )}
       {!subStats.isLoading && !overview.isLoading && attentionItems.length > 0 && (

@@ -41,6 +41,7 @@ import {
   generateYouthLeadersApplicationsPdf,
 } from 'src/utils/youthLeadersApplicationPdf';
 import styles from './YouthLeadersApplicationsAdmin.module.scss';
+import { LoaderBlock } from 'src/components/loader';
 
 const { RangePicker } = DatePicker;
 
@@ -286,7 +287,7 @@ export default function YouthLeadersApplicationsAdminPage() {
   if (!isAuthenticated || profileLoading) {
     return (
       <div className={styles.page}>
-        <Typography.Text>Loading…</Typography.Text>
+        <LoaderBlock minHeight="60vh" />
       </div>
     );
   }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Card, Col, Empty, Row, Select, Skeleton, Spin } from 'antd';
+import { Alert, Card, Col, Empty, Row, Select, Spin } from 'antd';
 import {
   Area,
   AreaChart,
@@ -23,6 +23,7 @@ import {
   useGetAdminSubscriptionStatsQuery,
 } from 'src/app/services/adminConsoleApi';
 import type { AdminSubscriptionStatus } from 'src/app/services/adminConsoleApi';
+import { LoaderBlock } from 'src/components/loader';
 import './InsightsPage.scss';
 
 /** Which course enrollment stream the enrollment KPIs use (Admissions / SAT). Full Support is not included here. */
@@ -309,12 +310,7 @@ export default function AdminConsoleInsightsPage() {
   /* ---- Platform growth section body (platform-wide, no scope) ---- */
   const renderPlatformSection = () => {
     if (analyticsLoading && !analyticsData) {
-      return (
-        <>
-          <Skeleton active paragraph={{ rows: 3 }} />
-          <Skeleton active paragraph={{ rows: 6 }} />
-        </>
-      );
+      return <LoaderBlock minHeight={340} />;
     }
 
     if (analyticsError && !analyticsData) {
@@ -441,12 +437,7 @@ export default function AdminConsoleInsightsPage() {
   /* ---- Enrollments section body (scope-filtered) ---- */
   const renderEnrollmentsSection = () => {
     if (analyticsLoading && !analyticsData) {
-      return (
-        <>
-          <Skeleton active paragraph={{ rows: 3 }} />
-          <Skeleton active paragraph={{ rows: 6 }} />
-        </>
-      );
+      return <LoaderBlock minHeight={340} />;
     }
 
     if (analyticsError && !analyticsData) {
@@ -611,7 +602,7 @@ export default function AdminConsoleInsightsPage() {
   /* ---- Revenue & subscriptions section body (point-in-time snapshot) ---- */
   const renderRevenueSection = () => {
     if (subStatsLoading) {
-      return <Skeleton active paragraph={{ rows: 3 }} />;
+      return <LoaderBlock minHeight={140} />;
     }
 
     if (subStatsIsError || !subStats) {
@@ -712,12 +703,7 @@ export default function AdminConsoleInsightsPage() {
   /* ---- Sessions section body ---- */
   const renderSessionsSection = () => {
     if (sessionsLoading) {
-      return (
-        <>
-          <Skeleton active paragraph={{ rows: 2 }} />
-          <Skeleton active paragraph={{ rows: 5 }} />
-        </>
-      );
+      return <LoaderBlock minHeight={300} />;
     }
 
     if (sessionsIsError || !sessionsData) {

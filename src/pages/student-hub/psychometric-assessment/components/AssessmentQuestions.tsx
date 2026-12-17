@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { message } from 'antd';
+import { LoadingMark } from 'src/components/loader';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ArrowRight, Check, Search } from 'lucide-react';
 import {
@@ -189,8 +190,7 @@ export const AssessmentQuestions: React.FC<AssessmentQuestionsProps> = ({
     return (
       <div className="majormatch-quiz">
         <div className="majormatch-quiz__state">
-          <span className="majormatch-quiz__spinner" />
-          <p className="majormatch-quiz__state-desc">Loading your progress...</p>
+          <LoadingMark size={30} />
         </div>
       </div>
     );
@@ -434,7 +434,7 @@ export const AssessmentQuestions: React.FC<AssessmentQuestionsProps> = ({
                 disabled={!allQuestionsAnswered || isCompleting || isSubmitting}
               >
                 {isCompleting || isSubmitting ? (
-                  <span className="majormatch-quiz__spinner" style={{ width: 15, height: 15, borderWidth: 2 }} />
+                  <LoadingMark size={15} />
                 ) : (
                   <Check size={15} />
                 )}

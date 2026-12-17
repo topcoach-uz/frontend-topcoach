@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { message } from 'antd';
 import { CheckCircle2 } from 'lucide-react';
 import { buildOpenInBrowserUrl, detectInAppBrowser } from '../utils/inAppBrowser';
+import { LoadingMark } from 'src/components/loader';
 import './VdoCipherPlayer.scss';
 
 interface VdoCipherPlayerProps {
@@ -528,7 +529,7 @@ const VdoCipherPlayer: React.FC<VdoCipherPlayerProps> = ({
 
       {(isLoading || reconnecting) && (
         <div className="loading-overlay" role="status">
-          <div className="loading-spinner"></div>
+          <LoadingMark size={36} label={null} style={{ marginBottom: 14 }} />
           <span>{reconnecting ? 'Reconnecting…' : 'Loading video...'}</span>
         </div>
       )}

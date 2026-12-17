@@ -19,11 +19,11 @@ import {
   Input,
   Modal,
   Select,
-  Skeleton,
   Tag,
   Tabs,
   message,
 } from "antd";
+import { LoaderBlock, LoadingMark } from "src/components/loader";
 import {
   ArrowLeft,
   ArrowRight,
@@ -380,7 +380,7 @@ export default function ApplicantApplicationsPage() {
           />
         )}
         {timelineSources.some((source) => source.isLoading) && (
-          <Skeleton active title={false} paragraph={{ rows: 1 }} />
+          <LoaderBlock minHeight={48} size={28} />
         )}
         {Object.entries(milestoneGroups).map(
           ([group, entries]) =>
@@ -1144,7 +1144,7 @@ function GraduateComparisonCard({
         <div className="application-comparison-field" key={label}>
           <strong>{label}</strong>
           {program.isLoading ? (
-            <Skeleton active paragraph={false} />
+            <LoadingMark size={18} />
           ) : (
             <p>{value}</p>
           )}
@@ -1518,7 +1518,7 @@ export function ApplicantApplicationPage() {
                         </Link>
                       </div>
                       {essays.isLoading ? (
-                        <Skeleton active paragraph={{ rows: 2 }} />
+                        <LoaderBlock minHeight={96} size={40} />
                       ) : essays.isError ? (
                         <Alert
                           type="warning"

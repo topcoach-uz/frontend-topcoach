@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Skeleton, message } from 'antd';
+import { Alert, Button, message } from 'antd';
 import { Download } from 'lucide-react';
 import { useGetStudentIeltsDetailQuery, useGetStudentProgramsQuery } from 'src/app/services/counselorConsoleApi';
 import { useGetCounselorMeetingsQuery } from 'src/app/services/orgMeetingsApi';
@@ -11,6 +11,7 @@ import {
 } from 'src/app/services/student-hub/studentJourneyReadonlyApi';
 import { languages, progressReport, type Language, type ReportNotes } from './progressReport';
 import './StudentReport.scss';
+import { LoaderBlock } from 'src/components/loader';
 
 interface Props {
   orgId: string;
@@ -44,7 +45,7 @@ function ReportForm({ orgId, userId, school, studentName, demo }: Props) {
 
   const data = dashboard.currentData?.data;
   if (queries.some(q => q.isFetching) || !data || !programs.currentData || !tasks.currentData ||
-    !activity.currentData || !ielts.currentData || !meetings.currentData) return <Skeleton active paragraph={{ rows: 8 }} />;
+    !activity.currentData || !ielts.currentData || !meetings.currentData) return <LoaderBlock minHeight={360} />;
 
   // Only counts belong in the family report. A confirmed slot is not attendance.
   const generatedAt = new Date();

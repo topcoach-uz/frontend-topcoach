@@ -12,6 +12,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Inbox, ArrowLeft, UserPlus, ArrowRight, Trash2, X, MoreVertical, Download, FileText, Sparkles } from 'lucide-react';
 import s from './isc.module.scss';
+import { LoaderBlock, LoadingMark } from 'src/components/loader';
 import { hostName } from '../../app/services/api/const';
 import { api } from '../../app/api';
 import {
@@ -125,7 +126,7 @@ export function DashboardPage({ onNav }: { onNav: (n: string) => void }) {
   const { data: stats } = useGetIscAdminStatsQuery();
   const { data: reviewers } = useGetIscReviewersQuery();
 
-  if (!stats) return <div className={s.emptyText}>Loading…</div>;
+  if (!stats) return <LoaderBlock minHeight={320} />;
 
   const byStatus = stats.byStatus;
   const total = stats.total;
@@ -270,7 +271,7 @@ function AiScoringControl() {
         className={s.aiProgress}
         title={`${progress.failed} failed · ${progress.remaining} remaining`}
       >
-        <span className={s.aiSpinner} />
+        <LoadingMark size={13} label={null} />
         Scoring {progress.completed}/{progress.total} ({pct}%)
       </span>
     );
@@ -497,7 +498,7 @@ function ApplicationsList({ onOpen }: { onOpen: (id: string) => void }) {
 
       <div className={s.resultMeta}>
         {isFetching
-          ? 'Loading…'
+          ? <LoadingMark size={14} />
           : total === 0
             ? 'No applications'
             : `Showing ${rangeStart}–${rangeEnd} of ${total} applications`}
@@ -591,7 +592,7 @@ function ApplicationDetail({ openId, onBack }: { openId: string; onBack: () => v
   const [decide] = useDecideIscApplicationMutation();
   const [rerunAi] = useRerunIscAiEvalMutation();
 
-  if (isFetching && !detail) return <div className={s.emptyText}>Loading…</div>;
+  if (isFetching && !detail) return <LoaderBlock minHeight={320} />;
   if (!detail) return <div className={s.emptyText}>Application not found.</div>;
 
   const { application, ai, reviews, assignments, decision } = detail;
@@ -941,7 +942,7 @@ export function FinalDecisionsPage() {
             Ranked applicants <span className={s.countPill}>{items.length}</span>
           </h3>
           {isFetching && items.length === 0 ? (
-            <div className={s.emptyText}>Loading…</div>
+            <LoaderBlock minHeight={240} />
           ) : items.length === 0 ? (
             <Empty text="No applicants match these filters." />
           ) : (
@@ -1004,7 +1005,7 @@ function DecisionDetail({ selectedId }: { selectedId: string }) {
     }
   }, [detail, selectedId]);
 
-  if (isFetching && !detail) return <div className={s.listCard}><div className={s.emptyText}>Loading…</div></div>;
+  if (isFetching && !detail) return <div className={s.listCard}><LoaderBlock minHeight={240} /></div>;
   if (!detail) return <div className={s.listCard}><div className={s.emptyText}>Not found.</div></div>;
 
   const { application, reviews, decision } = detail;

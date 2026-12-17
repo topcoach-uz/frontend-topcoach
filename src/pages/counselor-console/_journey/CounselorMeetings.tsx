@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, App, Button, Form, Input, Modal, Popconfirm, Segmented, Select, Skeleton } from 'antd';
+import { Alert, App, Button, Form, Input, Modal, Popconfirm, Segmented, Select } from 'antd';
 import { CalendarPlus, MapPin, Plus, Video, X } from 'lucide-react';
 import {
   useCancelCounselorMeetingMutation,
@@ -21,6 +21,7 @@ import {
 } from 'src/lib/orgMeetings';
 import { CcPill } from '../components/CcPill';
 import './CounselorMeetings.scss';
+import { LoaderBlock } from 'src/components/loader';
 
 type Props = MeetingScope & { studentName: string };
 
@@ -232,7 +233,7 @@ export function CounselorMeetings({ orgId, userId, studentName }: Props) {
       {query.isError ? (
         <Alert type="error" message="Could not load counselor sessions." action={<Button onClick={query.refetch}>Retry</Button>} />
       ) : !query.currentData ? (
-        <Skeleton active paragraph={{ rows: 2 }} />
+        <LoaderBlock minHeight={100} size={40} />
       ) : !query.currentData.length ? (
         <p>No invitations yet. Use “Schedule a session” to offer a meeting.</p>
       ) : (

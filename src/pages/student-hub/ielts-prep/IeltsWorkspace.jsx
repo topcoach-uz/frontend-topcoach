@@ -80,6 +80,7 @@ import {
 } from "./scores.js";
 import { booksFor, testCount } from "./model.js";
 import { nextAvailableTest, isSkillAvailable } from "./catalog.js";
+import { LoaderBlock } from "../../../components/loader";
 import "./style.css";
 import IeltsBrowse from "./IeltsBrowse";
 import {
@@ -1079,19 +1080,8 @@ function ListeningAudio({ src }) {
     </>
   );
 }
-function PracticeSkeleton({ skill }) {
-  return (
-    <div className="practice-skeleton" role="status" aria-live="polite" aria-busy="true">
-      <span className="sr-only">Loading {skill} test…</span>
-      <div className="sk-line sk-title" />
-      <div className="sk-line" />
-      <div className="sk-line" />
-      <div className="sk-line sk-short" />
-      <div className="sk-block" />
-      <div className="sk-line" />
-      <div className="sk-line sk-short" />
-    </div>
-  );
+function PracticeSkeleton() {
+  return <LoaderBlock minHeight={350} />;
 }
 function Practice({ r, go, setModal, setToast, mark, timer }) {
   const { storagePrefix, onStorageError, listeningLibrary, readingLibrary, writingLibrary, speakingLibrary } = useContext(WorkspaceContext);
@@ -1324,7 +1314,7 @@ function Practice({ r, go, setModal, setToast, mark, timer }) {
         <section className="pane left">
           {r.skill !== "writing" && r.skill !== "speaking" && tools}
           {!imported ? (
-            ["listening", "reading", "writing", "speaking"].includes(r.skill) ? library?.loading ? <PracticeSkeleton skill={r.skill} /> : <div className="empty" role="status"><p>{"This part isn't available yet."}</p>{library?.error && <button onClick={() => library.retry()}>Try again</button>}</div> : <Missing r={r} />
+            ["listening", "reading", "writing", "speaking"].includes(r.skill) ? library?.loading ? <PracticeSkeleton /> : <div className="empty" role="status"><p>{"This part isn't available yet."}</p>{library?.error && <button onClick={() => library.retry()}>Try again</button>}</div> : <Missing r={r} />
           ) : r.skill === "reading" ? (
             <>
               <h2>

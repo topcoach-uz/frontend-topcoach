@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Alert, Button, Modal, Skeleton, message } from "antd";
+import { Alert, Button, Modal, message } from "antd";
 import { MessageSquareText } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
@@ -13,6 +13,7 @@ import { displayApplicantDate as date } from "./applicantDate";
 import { countWords } from "./essayWriting";
 import { schoolTaskLabels } from "./schoolTaskLabels";
 import "./schoolEssayFeedback.scss";
+import { LoaderBlock } from 'src/components/loader';
 
 type Review = SchoolEssayReview;
 
@@ -89,7 +90,7 @@ export function SchoolEssayFeedback({
   const records = reviews.currentData;
   if (reviews.isError) return <Alert type="warning" message="Couldn’t load school feedback"
     action={<Button onClick={reviews.refetch}>Retry</Button>} />;
-  if (!records) return <Skeleton active paragraph={{ rows: 2 }} />;
+  if (!records) return <LoaderBlock minHeight={100} size={40} />;
   if (!records.length) return <p>No school counselor feedback for this draft yet.</p>;
 
   const selected = records.find(r => r.id === selectedReview);

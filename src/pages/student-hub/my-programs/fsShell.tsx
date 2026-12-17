@@ -3,10 +3,10 @@
  * page actions and the underlined tab bar. Tabs are links that change only
  * `?tab=`, so the browser's back button walks between them.
  */
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { message } from 'antd';
-import { CalendarDays, Check, ChevronDown, ChevronRight, Compass, Layers, ListChecks, Users, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, CalendarDays, ChevronRight, Compass, Layers, Users, type LucideIcon } from 'lucide-react';
 import { useSegmentLens } from 'src/hooks/useSegmentLens';
 import { useTypedSelector } from 'src/app/store';
 import ChatModal from 'src/components/chat/ChatModal';
@@ -19,7 +19,6 @@ import './fs.scss';
 export const TAB_META: Record<FsTab, { label: string; Icon: LucideIcon }> = {
   overview: { label: 'Overview', Icon: Compass },
   lessons: { label: 'Lessons', Icon: CalendarDays },
-  tasks: { label: 'Tasks', Icon: ListChecks },
   mentors: { label: 'Mentors', Icon: Users },
   counselor: { label: 'Counselor', Icon: Users },
   programs: { label: 'Programs', Icon: Layers },
@@ -39,6 +38,7 @@ export function FsShell({
   title,
   crumbs,
   switcher,
+  back,
   actions,
   tabs,
   active,
@@ -48,6 +48,8 @@ export function FsShell({
   title: ReactNode;
   crumbs?: { label: string; to?: string }[];
   switcher?: ReactNode;
+  /** Back button above the title (e.g. to the program list). */
+  back?: { label: string; to: string };
   actions?: ReactNode;
   tabs?: FsTab[];
   active?: FsTab;
@@ -61,10 +63,15 @@ export function FsShell({
     <div className="satx fs">
       <ApplicantMobileTrail>{trail}</ApplicantMobileTrail>
       <header className={tabs?.length ? 'satx-head' : 'satx-head fs-head--plain'}>
-        {crumbs && (
+        {back && (
+          <Link className="fs-back" to={back.to}>
+            <ArrowLeft size={16} aria-hidden /> {back.label}
+          </Link>
+        )}
+        {!back && crumbs && (
           <nav className="fs-crumbs" aria-label="Breadcrumb">
             {crumbs.map((c, i) => (
-              <span key={c.label}>
+              <span key={i}>
                 {i > 0 && <ChevronRight size={14} aria-hidden />}
                 {c.to ? <Link to={c.to}>{c.label}</Link> : <b aria-current="page">{c.label}</b>}
               </span>
@@ -101,135 +108,12 @@ export function FsShell({
   );
 }
 
-/**
- * Program switcher: the current enrollment as a glass pill. With more than one
- * enrollment it opens a menu of programs (name, start date, state). Keyboard:
- * arrows / Home / End move, Enter or Space picks, Escape closes.
- */
-export interface SwitcherOption {
-  id: string;
-  name: string;
-  meta: string;
-  stateLabel: string;
-  stateTone: string;
-}
-export function ProgramSwitcher({
-  value,
-  options,
-  label,
-  stateLabel,
-  stateTone,
-  onChange,
-}: {
-  value: string;
-  options: SwitcherOption[];
-  label: string;
-  stateLabel: string;
-  stateTone: string;
-  onChange: (id: string) => void;
-}) {
-  const many = options.length > 1;
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-  const root = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const items = useRef<(HTMLLIElement | null)[]>([]);
-  const listId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, [open]);
-  useEffect(() => {
-    if (open) items.current[active]?.focus();
-  }, [open, active]);
-
-  const pill = (
-    <>
+/** The current enrollment's state as a glass pill beside the title. */
+export function ProgramStatus({ label, stateLabel, stateTone }: { label: string; stateLabel: string; stateTone: string }) {
+  return (
+    <div className="fs-switch">
       <span className={`fs-pill fs-pill--${stateTone} fs-pill--dot`}>{stateLabel}</span>
       <span className="fs-switch__label">{label}</span>
-    </>
-  );
-  if (!many) return <div className="fs-switch">{pill}</div>;
-
-  const openMenu = () => {
-    setActive(Math.max(0, options.findIndex((o) => o.id === value)));
-    setOpen(true);
-  };
-  const pick = (id: string) => {
-    setOpen(false);
-    button.current?.focus();
-    if (id !== value) onChange(id);
-  };
-  const onKey = (e: KeyboardEvent<HTMLUListElement>) => {
-    const last = options.length - 1;
-    if (e.key === 'ArrowDown') setActive((i) => (i >= last ? 0 : i + 1));
-    else if (e.key === 'ArrowUp') setActive((i) => (i <= 0 ? last : i - 1));
-    else if (e.key === 'Home') setActive(0);
-    else if (e.key === 'End') setActive(last);
-    else if (e.key === 'Enter' || e.key === ' ') pick(options[active]!.id);
-    else if (e.key === 'Escape' || e.key === 'Tab') {
-      setOpen(false);
-      if (e.key === 'Escape') button.current?.focus();
-      return;
-    } else return;
-    e.preventDefault();
-  };
-
-  return (
-    <div className="fs-switch-wrap" ref={root}>
-      <button
-        ref={button}
-        type="button"
-        className={`fs-switch is-select${open ? ' is-open' : ''}`}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={open ? listId : undefined}
-        aria-label={`Switch program. Current: ${options.find((o) => o.id === value)?.name ?? ''}, ${stateLabel}, ${label}`}
-        onClick={() => (open ? setOpen(false) : openMenu())}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-            e.preventDefault();
-            openMenu();
-          }
-        }}
-      >
-        {pill}
-        <ChevronDown className="fs-switch__chev" size={16} aria-hidden />
-      </button>
-      {open && (
-        <ul className="fs-menu" id={listId} role="listbox" aria-label="Your programs" onKeyDown={onKey}>
-          <li className="fs-menu__title" role="presentation">
-            Your programs
-          </li>
-          {options.map((o, i) => {
-            const selected = o.id === value;
-            return (
-              <li
-                key={o.id}
-                ref={(el) => (items.current[i] = el)}
-                role="option"
-                aria-selected={selected}
-                tabIndex={i === active ? 0 : -1}
-                className={`fs-menu__item${selected ? ' is-selected' : ''}`}
-                onClick={() => pick(o.id)}
-                onPointerMove={() => setActive(i)}
-              >
-                <span className="fs-menu__text">
-                  <strong>{o.name}</strong>
-                  <small>{o.meta}</small>
-                </span>
-                <span className={`fs-pill fs-pill--${o.stateTone} fs-pill--dot`}>{o.stateLabel}</span>
-                <Check className="fs-menu__check" size={16} strokeWidth={2.4} aria-hidden />
-              </li>
-            );
-          })}
-        </ul>
-      )}
     </div>
   );
 }

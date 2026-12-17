@@ -1,4 +1,5 @@
 import React from 'react';
+import { LoadingMark } from 'src/components/loader';
 import { useTranslation } from 'react-i18next';
 import { useGetUniversityDetailQuery } from '../../../../app/services/universities';
 import { getTranslation } from '../../../../lib/i18n/translationUtils';
@@ -13,7 +14,7 @@ const UniversityNameDisplay: React.FC<{ universityId?: string; universityName?: 
     skip: !universityId,
   });
 
-  if (universityId && isLoading) return <span>Loading...</span>;
+  if (universityId && isLoading) return <LoadingMark size={14} />;
   if (universityId && university) {
     const displayName = getTranslation(university.name);
     return <>{displayName || universityName || t('studentHub.applications.unknownUniversity')}</>;

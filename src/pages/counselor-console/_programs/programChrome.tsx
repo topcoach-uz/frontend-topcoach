@@ -20,7 +20,6 @@
    Colour is never the only signal: the hue is decoration on elements that are
    already named in text (the tab label, the card eyebrow, the state pill). */
 import type { CSSProperties, ReactNode } from 'react';
-import { Skeleton } from 'antd';
 import { ccProgramColor, ccTint } from '../charts/ccEcharts';
 import './programs-shared.scss';
 
@@ -180,30 +179,5 @@ export function ProgramRetry({ onClick }: { onClick: () => void }) {
     <button type="button" className="cc-ptab-btn" onClick={onClick}>
       Try again
     </button>
-  );
-}
-
-/* ── Loading ──────────────────────────────────────────────────────────────── */
-
-/** Stat-tile-shaped skeletons — same footprint as the CcStat row they replace,
- *  so the tab does not shift when the data lands. */
-export function ProgramSkeletonTiles({ count }: { count: number }) {
-  return (
-    <div className="cc-stat-grid" aria-hidden="true">
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="cc-ptab-skel-stat">
-          <Skeleton active title={{ width: '52%' }} paragraph={{ rows: 1 }} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Card-shaped skeleton. */
-export function ProgramSkeletonCard({ rows = 4 }: { rows?: number }) {
-  return (
-    <div className="cc-ptab-card" aria-hidden="true">
-      <Skeleton active title={{ width: '38%' }} paragraph={{ rows }} />
-    </div>
   );
 }

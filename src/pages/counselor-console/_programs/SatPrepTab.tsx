@@ -52,12 +52,11 @@ import {
   ProgramCard,
   ProgramMessage,
   ProgramRetry,
-  ProgramSkeletonCard,
-  ProgramSkeletonTiles,
   ProgramState,
   ProgramTab,
 } from './programChrome';
 import { mockDayLabel, satMockAxis } from './satMockAxis';
+import { LoaderBlock } from 'src/components/loader';
 import './SatPrepTab.scss';
 
 /* ── Local ECharts registration ──────────────────────────────────────────────
@@ -411,8 +410,7 @@ export default function SatPrepTab({
   if (isLoading) {
     return (
       <ProgramTab program="SAT" className="cc-sat" busy>
-        <ProgramSkeletonTiles count={5} />
-        <ProgramSkeletonCard rows={5} />
+        <LoaderBlock minHeight={400} />
       </ProgramTab>
     );
   }

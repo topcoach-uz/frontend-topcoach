@@ -10,7 +10,7 @@
  * backend Phase 3 (see docs/COMMUNITY_FEED_PRD.md).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Card, Col, Dropdown, Input, Modal, Row, Skeleton, Table, Tabs, message } from 'antd';
+import { Button, Card, Col, Dropdown, Input, Modal, Row, Table, Tabs, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   Filter,
@@ -46,6 +46,7 @@ import {
   type CommunityReport as ApiReport,
 } from 'src/app/services/communityFeedApi';
 import { hostName } from 'src/app/services/api/const';
+import { LoaderBlock } from 'src/components/loader';
 import './CommunityModerationPage.scss';
 
 /** Same helper used in the student-facing feed — resolve relative upload paths. */
@@ -477,13 +478,9 @@ export default function CommunityModerationPage() {
 
                 <div className="cm-report-list">
                   {reportsLoading ? (
-                    // Skeleton report cards while the queue loads — never flash
+                    // Hold the queue's space while it loads — never flash
                     // "Queue is clear." before the query has settled.
-                    [0, 1, 2].map((i) => (
-                      <Card key={i} bordered={false} className="cm-report-card">
-                        <Skeleton active avatar={{ size: 'small' }} title={false} paragraph={{ rows: 3 }} />
-                      </Card>
-                    ))
+                    <LoaderBlock minHeight={360} />
                   ) : visibleReports.length === 0 ? (
                     <Card bordered={false} className="cm-empty">
                       <CheckCircle2 size={20} className="cm-empty-icon" />

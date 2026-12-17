@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeftRight, ArrowUpRight } from "lucide-react";
+import { LoaderBlock } from "src/components/loader";
 import { ClampedText } from "./ClampedText";
 import { DeadlinesTable, EntryRequirementsList, ScoresBlock, StructuredCosts } from "./StructuredSections";
 import { hasStructuredCosts, type StructuredUniversityContent } from "./structuredContent";
@@ -45,22 +46,9 @@ export function UniversityAdmissions({ deadlines, exams, structured }: { deadlin
   </section>;
 }
 
-const Bar = ({ className = "" }: { className?: string }) => <span className={`applicant-university-detail__skel-bar ${className}`} />;
-
-/** Layout-shaped placeholder shown while the university detail loads. */
+/** Shown while the university detail loads. */
 export function UniversityDetailSkeleton() {
-  return <div className="applicant-university-detail__skeleton" aria-busy="true" aria-label="Loading university">
-    <div className="applicant-university-detail__skel-card">
-      <div className="applicant-university-detail__skel-row">
-        <span className="applicant-university-detail__skel-tile" />
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 10 }}><Bar className="applicant-university-detail__skel-bar--title" /><Bar className="applicant-university-detail__skel-bar--short" /></div>
-        <Bar className="applicant-university-detail__skel-bar--button" />
-      </div>
-    </div>
-    <div className="applicant-university-detail__skel-card"><div className="applicant-university-detail__skel-grid">{[0, 1, 2, 3].map((i) => <div key={i} style={{ display: "flex", flexDirection: "column", gap: 8 }}><Bar className="applicant-university-detail__skel-bar--short" /><Bar className="applicant-university-detail__skel-stat" /></div>)}</div></div>
-    <div className="applicant-university-detail__skel-card"><Bar className="applicant-university-detail__skel-bar--title" /><Bar className="applicant-university-detail__skel-bar--input" /></div>
-    <div className="applicant-university-detail__skel-card"><Bar className="applicant-university-detail__skel-bar--title" /><div className="applicant-university-detail__skel-grid applicant-university-detail__skel-grid--2"><div style={{ display: "flex", flexDirection: "column", gap: 10 }}><Bar /><Bar /><Bar /></div><div style={{ display: "flex", flexDirection: "column", gap: 10 }}><Bar /><Bar /><Bar /></div></div></div>
-  </div>;
+  return <LoaderBlock minHeight={520} />;
 }
 
 export interface SectionNavItem { id: string; label: string }

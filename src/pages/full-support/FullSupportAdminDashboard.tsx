@@ -35,6 +35,7 @@ import {
   type ResearchAdminStudent,
   type ResearchSubmission,
 } from 'src/app/services/research-prep';
+import { LoaderBlock } from 'src/components/loader';
 import './full-support.scss';
 
 /**
@@ -396,7 +397,7 @@ export default function FullSupportAdminDashboard({
       <Card title={<><Rocket size={16} style={{ marginRight: 8, color: accent }} />{t('fullSupport.satProgressAllStudents', 'SAT progress (all students)')}</>} style={{ marginTop: 24 }} className="full-support-card">
         <p style={{ color: '#666', marginBottom: 16 }}>{t('fullSupport.satProgressAllStudentsDesc', 'Course-level SAT progress from ScholarHub. Data is synced when students are enrolled in Full Support.')}</p>
         {satCourseLoading ? (
-          <div style={{ padding: 24, textAlign: 'center' }}>{t('fullSupport.satProgressLoading', 'Loading SAT progress…')}</div>
+          <LoaderBlock minHeight={120} size={40} text={t('fullSupport.satProgressLoading', 'Loading SAT progress…')} />
         ) : satCoursePayload != null && typeof satCoursePayload === 'object' && Object.keys(satCoursePayload as object).length > 0 ? (
           <SatProgressAdminTable
             payload={satCoursePayload}

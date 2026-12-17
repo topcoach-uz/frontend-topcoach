@@ -14,10 +14,9 @@ import {
   ProgramCard,
   ProgramMessage,
   ProgramRetry,
-  ProgramSkeletonCard,
-  ProgramSkeletonTiles,
   ProgramTab,
 } from './programChrome';
+import { LoaderBlock } from 'src/components/loader';
 import './AdmissionsTab.scss';
 
 function watchTime(seconds: number) {
@@ -199,8 +198,7 @@ export default function AdmissionsTab({ orgId, userId }: { orgId: string; userId
   }
   if (!currentData) {
     return <ProgramTab program="Admissions" className="cc-adm" busy>
-      <ProgramSkeletonTiles count={4} />
-      <ProgramSkeletonCard rows={3} />
+      <LoaderBlock minHeight={320} />
     </ProgramTab>;
   }
   if (!currentData.enrolled && currentData.source !== 'included') {

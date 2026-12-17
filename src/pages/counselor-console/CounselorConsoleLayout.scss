@@ -680,11 +680,8 @@
 }
 
 /* ── Editorial stat tiles (CcStat) ── */
-/* The base grid. Left deliberately plain (gapped, chrome-less) because three
-   loading states — DashboardPage's `.cc-dash-skel-stat`, AnalyticsPage's
-   `.cc-analytics-skel-stat` and `ProgramSkeletonTiles`' `.cc-ptab-skel-stat` —
-   reuse `.cc-stat-grid` with non-`.cc-stat` children. The editorial band below
-   is opted into by content, not by class, so those keep working untouched. */
+/* The base grid. Left deliberately plain (gapped, chrome-less); the editorial
+   band below is opted into by content (`:has(> .cc-stat)`), not by class. */
 .cc-stat-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

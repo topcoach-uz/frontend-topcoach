@@ -15,7 +15,8 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { App, Dropdown, Form, Input, Modal, Skeleton } from 'antd';
+import { App, Dropdown, Form, Input, Modal } from 'antd';
+import { LoaderBlock, LoadingMark } from 'src/components/loader';
 import {
   ArrowRight,
   Plus,
@@ -556,7 +557,7 @@ const MyProgressEditorialView: React.FC = () => {
               className="myprog__card myprog__mmhero applicant-panel"
               aria-busy="true"
             >
-              <Skeleton active paragraph={{ rows: 4 }} />
+              <LoaderBlock minHeight={180} />
             </article>
           ) : (
           <article className="myprog__card myprog__mmhero applicant-panel">
@@ -694,7 +695,7 @@ const MyProgressEditorialView: React.FC = () => {
                 </div>
                 <h2 className="myprog__card-title">
                   {tracksLoading && tracks.length === 0 ? (
-                    <Skeleton.Input active size="small" style={{ width: 200 }} />
+                    <LoadingMark size={20} />
                   ) : (
                     <>
                       {tracks.length}{' '}
@@ -709,12 +710,8 @@ const MyProgressEditorialView: React.FC = () => {
             </div>
             {tracksLoading && tracks.length === 0 ? (
               // Queries in flight, nothing landed yet — hold a track-sized
-              // skeleton instead of the "enroll to start tracking" empty state.
-              <div className="myprog__tracks-grid">
-                <div className="myprog__track">
-                  <Skeleton active paragraph={{ rows: 4 }} />
-                </div>
-              </div>
+              // loader instead of the "enroll to start tracking" empty state.
+              <LoaderBlock minHeight={180} />
             ) : tracks.length === 0 ? (
               <div className="myprog__tracks-empty">
                 <p>
@@ -1301,15 +1298,9 @@ const MyProgressEditorialView: React.FC = () => {
             )}
           </h3>
           {aiRecsLoading ? (
-            // Source queries in flight — skeleton rows instead of fallback
-            // recs computed from still-empty enrollment/application data.
-            <ol className="myprog__airecs-list">
-              {[1, 2, 3].map((i) => (
-                <li key={i} className="myprog__airecs-row">
-                  <Skeleton active title={false} paragraph={{ rows: 2 }} />
-                </li>
-              ))}
-            </ol>
+            // Source queries in flight — loader instead of fallback recs
+            // computed from still-empty enrollment/application data.
+            <LoaderBlock minHeight={200} />
           ) : aiRecs.length === 0 ? (
             <p className="myprog__airecs-empty">
               {t(

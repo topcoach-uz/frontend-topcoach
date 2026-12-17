@@ -400,23 +400,6 @@
   }
 }
 
-/* ── Loading ──────────────────────────────────────────────────────────────── */
-
-/* Matches the CcStat footprint exactly, so nothing shifts when data lands. */
-.cc-ptab-skel-stat {
-  min-height: 104px;
-  padding: 14px 16px 13px;
-  background: var(--cc-bg-surface);
-  border: 1px solid var(--cc-border);
-  border-radius: var(--cc-radius-sm);
-  box-shadow: var(--cc-shadow-sm);
-  overflow: hidden;
-
-  .ant-skeleton-title {
-    margin-top: 2px;
-  }
-}
-
 /* ── Responsive ───────────────────────────────────────────────────────────── */
 
 @media (max-width: 640px) {

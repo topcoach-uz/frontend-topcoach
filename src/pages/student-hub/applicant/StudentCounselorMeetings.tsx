@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Alert, App, Button, Popconfirm, Radio, Skeleton } from 'antd';
+import { Alert, App, Button, Popconfirm, Radio } from 'antd';
 import { ArrowUpRight } from 'lucide-react';
 import {
   useGetMyCounselorMeetingsQuery,
@@ -17,6 +17,7 @@ import {
   splitMeetings,
 } from 'src/lib/orgMeetings';
 import './studentSessionCards.scss';
+import { LoaderBlock } from 'src/components/loader';
 
 function StudentMeeting({ meeting }: { meeting: OrgMeeting }) {
   const { message } = App.useApp();
@@ -117,7 +118,7 @@ export function StudentCounselorMeetings({ userId }: { userId: string }) {
       <Alert type="error" message="Could not load counselor sessions." action={<Button onClick={query.refetch}>Retry</Button>} />
     );
   }
-  if (!query.currentData) return <Skeleton active paragraph={{ rows: 1 }} />;
+  if (!query.currentData) return <LoaderBlock minHeight={64} size={32} />;
   const selected = query.currentData.find((meeting) => meeting.id === target);
   const { pending, upcoming, history } = splitMeetings(query.currentData.filter((m) => m !== selected));
   const visible = [...(selected ? [selected] : []), ...pending, ...upcoming];

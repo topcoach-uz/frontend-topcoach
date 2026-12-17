@@ -1,4 +1,4 @@
-import { Button, Form, message, Select, Skeleton, TimePicker } from 'antd';
+import { Button, Form, message, Select, TimePicker } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,7 @@ import {
 } from 'src/app/services/availability';
 import { SessionTypeEnum } from 'src/app/api/Api';
 import { TIMEZONE_OPTIONS } from 'src/constants/timezones';
+import { LoaderBlock } from 'src/components/loader';
 import styles from './availability.module.scss';
 import { useConnectGoogleCalendar } from '../../../_components/useConnectGoogleCalendar';
 
@@ -246,26 +247,9 @@ export default function AvailabilitySettings() {
         <Form.Item noStyle shouldUpdate>
           {() => {
             // Don't flash "Unavailable" on every weekday while the saved
-            // availability is still loading — hold skeleton rows until then.
+            // availability is still loading — hold the loader until then.
             if (isLoading) {
-              return (
-                <div className={styles.daysList} aria-hidden>
-                  {DAYS.map((day) => (
-                    <div key={day.value} className={styles.daySection}>
-                      <div className={styles.dayRow}>
-                        <div className={styles.dayLetter}>{day.letter}</div>
-                        <div className={styles.dayContent}>
-                          <Skeleton.Input
-                            active
-                            size="small"
-                            style={{ width: 220, minWidth: 0 }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              );
+              return <LoaderBlock minHeight={320} />;
             }
             const blocks = form.getFieldValue('blocks') || [];
             return (
