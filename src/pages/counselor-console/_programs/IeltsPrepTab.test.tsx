@@ -31,6 +31,16 @@ describe('Counselor IELTS detail', () => {
     expect(html).toContain('Feedback ready');
   });
 
+  it('only changes the disclosure when demo labels are hidden', () => {
+    query.mockReturnValue({ currentData: activity });
+    const marked = renderToStaticMarkup(<IeltsPrepTab userId="student" orgId="school" showDemoLabel />);
+    const unmarked = renderToStaticMarkup(<IeltsPrepTab userId="student" orgId="school" showDemoLabel={false} />);
+    expect(marked).toContain('Fictional sample results');
+    expect(unmarked).not.toContain('Fictional sample results');
+    expect(unmarked).toContain('Bands are practice estimates');
+    expect(unmarked.slice(unmarked.indexOf('<table'))).toBe(marked.slice(marked.indexOf('<table')));
+  });
+
   it('never renders stale data when switching students or after access is denied', () => {
     query.mockReturnValue({ data: activity, isFetching: true });
     expect(render()).not.toContain('Book 21');

@@ -5,6 +5,7 @@ import { message } from 'antd';
 import StudentReport from './StudentReport';
 
 const download = vi.hoisted(() => vi.fn());
+const tasks = vi.hoisted(() => [] as { task: string; status: string }[]);
 const meetings = vi.hoisted(() => vi.fn(() => ({ currentData: [] as unknown[] })));
 vi.mock('src/app/services/orgMeetingsApi', () => ({ useGetCounselorMeetingsQuery: meetings }));
 vi.mock('./reportPdf', () => ({ downloadReport: download }));
@@ -16,7 +17,7 @@ vi.mock('src/app/services/student-hub/studentJourneyReadonlyApi', () => ({
   useGetStudentJourneyDashboardQuery: () => ({ currentData: { data: { stats: {
     totalApplications: 0, submittedApplications: 0, totalEssays: 0, finalizedEssays: 0, totalDocuments: 0, totalScholarships: 3,
   } } } }),
-  useGetStudentJourneyTasksQuery: () => ({ currentData: { data: [] } }),
+  useGetStudentJourneyTasksQuery: () => ({ currentData: { data: tasks } }),
   useGetStudentLearningActivityQuery: () => ({ currentData: { data: {
     lessons: 0, researchVideos: 0, liveClasses: 0, mentoring: 0, support: 0,
   } } }),
@@ -29,10 +30,35 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   download.mockReset();
+  tasks.length = 0;
   meetings.mockReturnValue({ currentData: [] });
 });
 
 describe('Student report preview and PDF', () => {
+  it.each([
+    ['English', 'Fictional sample data'],
+    ['Русский', 'Демонстрационные данные'],
+    ['O‘zbekcha', 'Namunaviy ma’lumotlar'],
+  ])('keeps preview and PDF labels consistent in %s without changing tasks', async (language, label) => {
+    tasks.push({ task: 'DEMO · Compare programs', status: 'assigned' });
+    const props = { orgId: 'school', userId: 'student', school: 'TopCoach School', studentName: 'Student' };
+    const view = render(<StudentReport {...props} demoLabels="visible" />);
+    fireEvent.click(screen.getByText(language));
+    expect(screen.getByText(new RegExp(label))).toBeTruthy();
+    expect(screen.getByText('DEMO · Compare programs')).toBeTruthy();
+    view.rerender(<StudentReport {...props} demoLabels="hidden" />);
+    expect(screen.queryByText(new RegExp(label))).toBeNull();
+    expect(screen.getByText('Compare programs')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /PDF/ }));
+    await waitFor(() => expect(download).toHaveBeenCalledOnce());
+    const pdf = download.mock.calls[0][0];
+    expect(pdf.student).toBe('Student');
+    expect(pdf.tables.at(-1).rows[0][0]).toBe('Compare programs');
+    expect(tasks[0].task).toBe('DEMO · Compare programs');
+    view.rerender(<StudentReport {...props} />);
+    expect(screen.getByText('DEMO · Compare programs')).toBeTruthy();
+  });
+
   it('counts only scoped future meetings and active invitations, without exporting appointment details', async () => {
     const scheduled = {
       id: 'visit', orgId: 'school', studentUserId: 'student', counselorUserId: 'staff', title: 'Private subject',

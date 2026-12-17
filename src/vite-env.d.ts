@@ -1,8 +1,8 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Comma-separated walkthrough student IDs whose counselor headers omit the demo badge. */
-  readonly VITE_COUNSELOR_HIDE_DEMO_BADGE_FOR_USER_IDS?: string;
+  /** Comma-separated student IDs for which the counselor views omit demo labels. */
+  readonly VITE_COUNSELOR_HIDE_DEMO_LABELS_FOR_USER_IDS?: string;
 
   /** PostHog project API key (`phc_…`). Public, client-side token. Analytics is disabled when unset. */
   readonly VITE_PUBLIC_POSTHOG_KEY?: string;

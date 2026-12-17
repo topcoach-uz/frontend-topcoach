@@ -69,6 +69,7 @@ import {
 import { isProgramView, studentProgramRows } from '../_programs/programRows';
 import { AcademicDetails, CommunityDetails } from '../_programs/EnrollmentDetails';
 import { LoaderBlock } from 'src/components/loader';
+import { walkthroughSchoolName } from 'src/lib/walkthroughLabels';
 import './StudentProfilePage.scss';
 
 const StudentReport = lazy(() => import('../_report/StudentReport'));
@@ -101,8 +102,8 @@ const ProfileDetailTab = lazy(
 );
 
 // ── status → pill variant maps ──────────────────────────────────────────────
-const hiddenDemoBadgeUserIds = new Set(
-  import.meta.env.VITE_COUNSELOR_HIDE_DEMO_BADGE_FOR_USER_IDS?.toLowerCase().split(',').map(id => id.trim()),
+const hiddenDemoLabelUserIds = new Set(
+  import.meta.env.VITE_COUNSELOR_HIDE_DEMO_LABELS_FOR_USER_IDS?.toLowerCase().split(',').map(id => id.trim()),
 );
 
 const PROFILE_STATUS_PILL: Record<string, CcPillVariant> = {
@@ -256,7 +257,9 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
   const meetingProps = { ...scope, studentName };
   const demo = (profile?.settings?.demo === true && profile?.preferences?.demo === true) ||
     profile?.settings?.demoWalkthrough?.sample === true;
-  const showDemoBadge = demo && !hiddenDemoBadgeUserIds.has(userId.toLowerCase());
+  const demoLabels = !demo ? undefined : hiddenDemoLabelUserIds.has(userId.toLowerCase()) ? 'hidden' : 'visible';
+  const displaySchool = demoLabels === 'hidden' && ['report', 'ielts', 'program-ielts'].includes(view)
+    ? walkthroughSchoolName(school) : school;
   const rows = useMemo(() => studentProgramRows(summary, assignments.currentData?.data.programs ?? [],
     assignments.isError, ielts.currentData), [summary, assignments.currentData, assignments.isError, ielts.currentData]);
 
@@ -279,7 +282,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
     : view === 'research' && summary?.research ? <ResearchPrepTab {...scope} />
     : view === 'major-match' && summary?.majorMatch ? <MajorMatchTab userId={userId} onExit={() => navigate('programs')} />
     : view === 'program-sat' && summary?.sat ? <SatPrepTab {...scope} />
-    : view === 'program-ielts' && ielts.currentData?.recent.length ? <IeltsPrepTab {...scope} demo={demo} />
+    : view === 'program-ielts' && ielts.currentData?.recent.length ? <IeltsPrepTab {...scope} showDemoLabel={demoLabels === 'visible'} />
     : view === 'community' && summary?.community.active ? <CommunityDetails {...scope} />
     : view === 'full-support' && summary?.fullSupport ? <FullSupportTab {...scope} /> : null;
   const openTasks = tasks.currentData?.data.filter(t => t.status !== 'approved').length;
@@ -366,7 +369,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
             </div>
             {followUp({ type: 'test', exam: view === 'ielts' ? 'IELTS' : 'SAT' })}
           </div>
-          {view === 'ielts' ? <IeltsPrepTab {...scope} demo={demo} /> : <SatPrepTab {...scope} />}
+          {view === 'ielts' ? <IeltsPrepTab {...scope} showDemoLabel={demoLabels === 'visible'} /> : <SatPrepTab {...scope} />}
         </>;
       case 'essays':
         return <Essays {...meetingProps} />;
@@ -376,7 +379,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
           <Documents {...meetingProps} />
         </>;
       case 'report':
-        return <StudentReport {...meetingProps} school={school} demo={demo} />;
+        return <StudentReport {...meetingProps} school={displaySchool} demoLabels={demoLabels} />;
     }
   }
 
@@ -387,7 +390,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
       </Link> : <BackLink />}
       <CcPageHead
         eyebrow="Student"
-        orgName={school}
+        orgName={displaySchool}
         title={studentName}
         actions={<>
           <MessageButton userId={userId} />
@@ -402,7 +405,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
           {graduationYear && <span className="cc-profile-headmeta-item">
             <GraduationCap size={13} /> Class of {graduationYear}{curriculum ? ` · ${curriculum}` : ''}
           </span>}
-          {showDemoBadge && <CcPill variant="warning">Demo student · Fictional sample data</CcPill>}
+          {demoLabels === 'visible' && <CcPill variant="warning">Demo student · Fictional sample data</CcPill>}
           {profileStatus && <CcPill variant={PROFILE_STATUS_PILL[profileStatus] ?? 'neutral'}>
             {prettify(profileStatus)}
           </CcPill>}

@@ -38,7 +38,7 @@ function testName({ testType, book, test }: StudentIeltsDetail['recent'][number]
   return `${type} · ${title}, test ${test}`;
 }
 
-export default function IeltsPrepTab({ orgId, userId, demo }: GetStudentProgramsArgs & { demo?: boolean }) {
+export default function IeltsPrepTab({ orgId, userId, showDemoLabel }: GetStudentProgramsArgs & { showDemoLabel?: boolean }) {
   const { currentData: data, isError, isFetching, refetch } =
     useGetStudentIeltsDetailQuery({ orgId, userId }, { refetchOnMountOrArgChange: 60 });
 
@@ -68,7 +68,7 @@ export default function IeltsPrepTab({ orgId, userId, demo }: GetStudentPrograms
       <ProgramCard
         eyebrow="IELTS"
         title="Practice by skill"
-        sub={demo ? 'Fictional sample results for this demo student.' : 'Bands are practice estimates. Writing is scored per task. Speaking receives feedback only.'}
+        sub={showDemoLabel ? 'Fictional sample results for this demo student.' : 'Bands are practice estimates. Writing is scored per task. Speaking receives feedback only.'}
         flush
       >
         <div className="cc-ptab-scroll">

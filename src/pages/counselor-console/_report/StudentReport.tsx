@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Alert, Button, message } from 'antd';
+import { withoutDemoPrefix } from 'src/lib/walkthroughLabels';
 import { Download } from 'lucide-react';
 import { useGetStudentIeltsDetailQuery, useGetStudentProgramsQuery } from 'src/app/services/counselorConsoleApi';
 import { useGetCounselorMeetingsQuery } from 'src/app/services/orgMeetingsApi';
@@ -18,14 +19,14 @@ interface Props {
   userId: string;
   school: string;
   studentName: string;
-  demo?: boolean;
+  demoLabels?: 'visible' | 'hidden';
 }
 
 export default function StudentReport(props: Props) {
   return <ReportForm key={props.orgId + '/' + props.userId} {...props} />;
 }
 
-function ReportForm({ orgId, userId, school, studentName, demo }: Props) {
+function ReportForm({ orgId, userId, school, studentName, demoLabels }: Props) {
   const [notes, setNotes] = useState<ReportNotes>({});
   const [lang, setLang] = useState<Language>('en');
   const [saving, setSaving] = useState(false);
@@ -58,7 +59,7 @@ function ReportForm({ orgId, userId, school, studentName, demo }: Props) {
   });
   const sample = { en: 'Fictional sample data', ru: 'Демонстрационные данные', uz: 'Namunaviy ma’lumotlar' };
   const report = progressReport({
-    student: demo ? studentName + ' · ' + sample[lang] : studentName, school, generatedAt,
+    student: demoLabels === 'visible' ? studentName + ' · ' + sample[lang] : studentName, school, generatedAt,
     schoolMeetings: scoped.length ? { confirmed: confirmed.length, pending: pending.length } : undefined,
     scholarships: data.stats.totalScholarships,
     notes,
@@ -69,7 +70,10 @@ function ReportForm({ orgId, userId, school, studentName, demo }: Props) {
     finalized: data.stats.finalizedEssays,
     documents: data.stats.totalDocuments,
     programs: programs.currentData,
-    tasks: tasks.currentData.data,
+    tasks: tasks.currentData.data.map(({ task, status }) => ({
+      task: demoLabels === 'hidden' ? withoutDemoPrefix(task) : task,
+      status,
+    })),
     activity: activity.currentData.data,
     ielts: ielts.currentData.skills,
   }, lang);
