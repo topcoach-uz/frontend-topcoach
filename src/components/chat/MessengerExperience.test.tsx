@@ -94,6 +94,20 @@ it('opens counselor-only messages on the school filter and keeps past contacts a
   expect(list.getByText('Bek')).toBeTruthy();
 });
 
+it('keeps a previous staff role out of the active student counselor filter', () => {
+  schoolOnly = true;
+  const pastStudent = { id: 'former', profile: { name: 'Previous student' } };
+  inbox.push({ ...school, id: 'past-school', mentorId: student.id, mentor: student, studentId: pastStudent.id, student: pastStudent });
+  open(school.id);
+  const list = within(screen.getByRole('complementary'));
+  expect(list.getByRole('tab', { name: 'Counselors' }).getAttribute('aria-selected')).toBe('true');
+  expect(list.getByText('Amina')).toBeTruthy();
+  expect(list.queryByRole('tab', { name: 'Mentors' })).toBeNull();
+  expect(list.queryByText('Previous student')).toBeNull();
+  fireEvent.click(list.getByRole('tab', { name: 'All' }));
+  expect(list.getByText('Previous student')).toBeTruthy();
+});
+
 it('shows Student to the counselor', () => {
   viewer = staff;
   inbox = [school];

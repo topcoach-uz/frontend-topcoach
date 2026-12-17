@@ -121,9 +121,13 @@ const ConversationList: React.FC<ConversationListProps> = ({
 
   const kinds = new Set(conversations.map((c) => c.conversationType ?? 'MENTOR_STUDENT'));
   const hasSchool = kinds.has('COUNSELOR_STUDENT');
-  const schoolStaff = conversations.some((c) => c.conversationType === 'COUNSELOR_STUDENT' && c.mentorId === currentUser?.id);
-  const schoolOnly = useSchoolSupportOnly(hasSchool && !schoolStaff && !!currentUser?.id);
-  const selectedSchool = conversations.some(c => c.id === selectedConversationId && c.conversationType === 'COUNSELOR_STUDENT');
+  // An old staff conversation can survive a role change. Only conversations
+  // on the student's side belong in their counselor filter.
+  const viewerId = currentUser?.id;
+  const hasStudentThread = !!viewerId && conversations.some(c => c.conversationType === 'COUNSELOR_STUDENT' && c.studentId === viewerId);
+  const schoolOnly = useSchoolSupportOnly(hasStudentThread);
+  const schoolStaff = !schoolOnly && conversations.some(c => c.conversationType === 'COUNSELOR_STUDENT' && c.mentorId === viewerId);
+  const selectedSchool = conversations.some(c => c.id === selectedConversationId && c.conversationType === 'COUNSELOR_STUDENT' && c.studentId === viewerId);
   // Keep previous conversations available in All while opening the counselor's own inbox filter.
   const requestedSegment = segment ?? (schoolOnly && selectedSchool ? 'COUNSELOR_STUDENT' : 'all');
   const segments = ([
@@ -140,8 +144,11 @@ const ConversationList: React.FC<ConversationListProps> = ({
 
   const roleFiltered = useMemo(() => {
     if (activeSegment === 'all') return conversations;
+    if (activeSegment === 'COUNSELOR_STUDENT' && schoolOnly) {
+      return conversations.filter(c => c.conversationType === activeSegment && c.studentId === viewerId);
+    }
     return conversations.filter((c) => (c.conversationType ?? 'MENTOR_STUDENT') === activeSegment);
-  }, [conversations, activeSegment]);
+  }, [conversations, activeSegment, schoolOnly, viewerId]);
 
   const filteredConversations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

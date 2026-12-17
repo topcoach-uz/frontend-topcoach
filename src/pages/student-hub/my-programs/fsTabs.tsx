@@ -142,12 +142,17 @@ function NextLessonBanner({ program, now, onMessage, goTab, counselor }: TabProp
 
 // ─── Overview ────────────────────────────────────────────────────────
 
-export function OverviewTab(props: TabProps) {
+export function OverviewTab(props: TabProps & { sharedTasks?: StudentProgram['tasks'] }) {
   const { program, now, canUse, onMessage, goTab, counselor } = props;
   const ls = lessonStats(program.sessions, now);
-  const tc = taskCounts(program.tasks);
+  const schoolMeeting = counselor?.meeting;
+  const slot = schoolMeeting && confirmedSlot(schoolMeeting);
+  const contactTasks = schoolMeeting && !program.tasks.length
+    ? props.sharedTasks?.filter(t => t.mentorUserId === schoolMeeting.counselorUserId) : undefined;
+  const tc = taskCounts(contactTasks?.length ? contactTasks : program.tasks);
   const goals = orderGoals(program.milestones);
   const goalsDone = goals.filter((g) => g.done).length;
+  const useGoals = counselor && !program.allocatedMinutes && !program.usedMinutes && goals.length > 0 && canUse('milestones');
   const steps = orderTasks(program.tasks.filter((t) => t.status !== 'approved')).slice(0, 3);
   const slots = mentorSlots(program);
   const assigned = slots.filter((s) => s.mentor).length;
@@ -174,19 +179,23 @@ export function OverviewTab(props: TabProps) {
           </div>
           <div className="fs-progress__body">
             <figure className="fs-progress__ring">
-              <HoursRing used={program.usedMinutes} allocated={program.allocatedMinutes} />
-              <figcaption>{counselor ? 'Lesson hours' : 'Mentoring hours used'}</figcaption>
+              {useGoals ? (
+                <FsRing value={goalsDone / goals.length} label={Math.round(100 * goalsDone / goals.length) + '%'}
+                  ariaLabel={goalsDone + ' of ' + goals.length + ' goals met'} />
+              ) : <HoursRing used={program.usedMinutes} allocated={program.allocatedMinutes} />}
+              <figcaption>{useGoals ? 'Goals met' : counselor ? 'Lesson hours' : 'Mentoring hours used'}</figcaption>
             </figure>
             <div className="fs-progress__side">
               <dl className="fs-stats">
                 <div>
-                  <dt>Lessons held</dt>
-                  <dd>
-                    {ls.held} <small>of {ls.booked} booked</small>
-                  </dd>
+                  {slot && !program.sessions.length ? (
+                    <><dt>Next meeting</dt><dd>{dayMonth(slot.startsAt)}</dd></>
+                  ) : (
+                    <><dt>Lessons held</dt><dd>{ls.held} <small>of {ls.booked} booked</small></dd></>
+                  )}
                 </div>
                 <div>
-                  <dt>Tasks done</dt>
+                  <dt>{contactTasks?.length ? 'Counselor tasks done' : 'Tasks done'}</dt>
                   <dd>
                     {tc.approved} <small>of {tc.total} assigned</small>
                   </dd>

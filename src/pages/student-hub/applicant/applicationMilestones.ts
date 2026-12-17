@@ -21,6 +21,7 @@ export function buildApplicationMilestones(
   scholarships: ScholarshipApplication[],
   assigned: TaskDto[],
   pipeline: PipelineDto[],
+  counselorOnly = false,
 ): ApplicationMilestone[] {
   const entries: Array<
     Omit<ApplicationMilestone, "date"> & { date?: string | null }
@@ -77,7 +78,7 @@ export function buildApplicationMilestones(
         id: `pipeline-${row.id}`,
         date: row.deadline,
         title: row.program,
-        detail: `Mentor plan · ${row.stage} · ${row.status}`,
+        detail: `${counselorOnly ? "Application plan" : "Mentor plan"} · ${row.stage} · ${row.status}`,
         path: `/student-hub/applications?tab=timeline&milestone=pipeline-${encodeURIComponent(row.id)}`,
       })),
   ];

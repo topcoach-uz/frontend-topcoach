@@ -1,4 +1,5 @@
 import { useGetMySchoolDocumentReviewsQuery } from "src/app/services/schoolDocumentReviewsApi";
+import { useSchoolSupportOnly } from "src/hooks/useSchoolSupport";
 import { useTypedSelector } from "src/app/store";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Form, Input, Modal, Popconfirm, Upload, message } from "antd";
@@ -52,6 +53,7 @@ export default function ApplicantDocumentReviewPage() {
   const { documentId = "" } = useParams();
   const [params] = useSearchParams();
   const userId = useTypedSelector(state => state.auth.profile?.id);
+  const schoolOnly = useSchoolSupportOnly(!!userId);
   const school = useGetMySchoolDocumentReviewsQuery(undefined, { skip: !userId, refetchOnMountOrArgChange: true });
   const decisions = (school.isError ? [] : school.currentData ?? []).filter(row =>
     row.studentUserId === userId && row.documentId === documentId);
@@ -85,6 +87,10 @@ export default function ApplicantDocumentReviewPage() {
   const previewKind = getPreviewKind(record?.mimeType, record?.fileName);
   const review = reviewQuery.data?.data;
   const reviewerAccess = review?.reviewerAccess ?? record?.reviewerAccess ?? false;
+  // Keep previous decisions and comments available when the student's assignment changes.
+  const showMentorAccess = !schoolOnly || hasAssignedMentor || reviewerAccess;
+  const showDecision = showMentorAccess || review?.status === "approved" || review?.status === "needs_revision";
+  const showMentorFeedback = showMentorAccess || !!review?.feedback.length;
   useEffect(() => { setReviewText(''); aiState.reset(); }, [record?.id, record?.updatedAt]);
 
   const extractText = async () => {
@@ -204,21 +210,21 @@ export default function ApplicantDocumentReviewPage() {
     <Breadcrumb><Link to="/student-hub/documents">Documents</Link><span>/</span>{record?.fileName || "Review"}</Breadcrumb>
     <QueryState loading={documentQuery.isLoading} error={documentQuery.isError || (!documentQuery.isLoading && !record)} retry={documentQuery.refetch}>
       {record && <>
-        {record.legacyPublic && <Alert type="warning" showIcon message="This older upload uses legacy storage" description="Upload a new private version before sharing it with a mentor. Earlier links may still exist until the legacy file is migrated." />}
+        {record.legacyPublic && <Alert type="warning" showIcon message="This older upload uses legacy storage" description="Upload a new private version before sharing this file. Earlier links may still exist until the legacy file is migrated." />}
         <div ref={tabsThumb.ref} data-lens={tabsThumb.lens} className="applicant-tabs" role="tablist" aria-label="Document review">
           <SegmentThumb style={tabsThumb.style} />
           {(["preview", "feedback", "versions", "ai helper"] as const).map((view) => <button key={view} type="button" role="tab" aria-selected={tab === view} className={tab === view ? "is-active" : ""} onClick={() => setTab(view)}>{view[0].toUpperCase() + view.slice(1)}</button>)}
         </div>
-        {review && <><p>Current file: version {review.currentVersion}</p><DocumentReviewDecision status={review.status} /></>}
+        {review && <><p>Current file: version {review.currentVersion}</p>{showDecision && <DocumentReviewDecision status={review.status} />}</>}
         {tab === 'ai helper' && <div className="applicant-panel applicant-document-review">
           <h2>AI document helper</h2>
-          <p>Review clarity and completeness—not authenticity or admission eligibility. This is separate from mentor feedback and does not mark your file as verified.</p>
+          <p>Check clarity and completeness. AI suggestions are separate from reviewer feedback and do not verify your file or assess admission eligibility.</p>
           <Button onClick={extractText} loading={extracting}>Extract text from PDF or TXT</Button>
           <Input.TextArea aria-label="Document text for AI review" rows={10} maxLength={30000} showCount value={reviewText} onChange={event => { setReviewText(event.target.value); aiState.reset(); }} placeholder="Check extracted text or paste the relevant text. Remove private identifiers before sending." />
-          <Popconfirm title="Send this text for AI review?" description="Only the text above will be sent to our AI provider (OpenAI). No mentor or university receives this review." onConfirm={async () => { try { await reviewWithAi({ id: documentId, text: reviewText.trim() }).unwrap(); } catch { message.error('AI review is unavailable. Try again later.'); } }}>
+          <Popconfirm title="Send this text for AI review?" description="Only the text above will be sent to our AI provider (OpenAI). The review stays private from reviewers and universities." onConfirm={async () => { try { await reviewWithAi({ id: documentId, text: reviewText.trim() }).unwrap(); } catch { message.error('AI review is unavailable. Try again later.'); } }}>
             <Button type="primary" loading={aiState.isLoading} disabled={reviewText.trim().length < 30 || extracting}>Review document text</Button>
           </Popconfirm>
-          {aiState.isError && <Alert type="warning" message="AI review unavailable" description="Your document and mentor review status have not changed." />}
+          {aiState.isError && <Alert type="warning" message="AI review unavailable" description="Your document and review status have not changed." />}
           {aiState.data?.data && <><h3>AI suggestions</h3><ul>{aiState.data.data.strengths?.map((item, index) => <li key={`strength-${index}`}>{item}</li>)}{aiState.data.data.weaknesses?.map((item, index) => <li key={`weakness-${index}`}>{item}</li>)}{aiState.data.data.suggestions?.map((item, index) => <li key={`suggestion-${index}`}>{item.text}</li>)}</ul></>}
         </div>}
         {tab === "preview" && <div className="applicant-panel applicant-document-review">
@@ -256,8 +262,12 @@ export default function ApplicantDocumentReviewPage() {
             </div>)}
           </section>}
           <QueryState loading={reviewQuery.isLoading} error={reviewQuery.isError} retry={reviewQuery.refetch}>
-            <h2>Mentor feedback</h2>
-            {review?.feedback.length ? review.feedback.map((item) => <div className="applicant-document-review__feedback" key={item.id}><strong>{item.documentVersion ? `Version ${item.documentVersion}` : "Earlier feedback (version not recorded)"}{item.reviewDecision ? ` · ${item.reviewDecision.replaceAll("_", " ")}` : ""}</strong><small>{displayDate(item.createdAt)}{item.isResolved ? " · Resolved" : ""}</small><p>{item.content}</p></div>) : <p>No mentor feedback has been shared yet.</p>}
+            {showMentorFeedback && <>
+              <h2>Mentor feedback</h2>
+              {review?.feedback.length ? review.feedback.map((item) => <div className="applicant-document-review__feedback" key={item.id}><strong>{item.documentVersion ? `Version ${item.documentVersion}` : "Earlier feedback (version not recorded)"}{item.reviewDecision ? ` · ${item.reviewDecision.replaceAll("_", " ")}` : ""}</strong><small>{displayDate(item.createdAt)}{item.isResolved ? " · Resolved" : ""}</small><p>{item.content}</p></div>) : <p>No mentor feedback has been shared yet.</p>}
+            </>}
+            {!showMentorFeedback && !decisions.length && !school.isError &&
+              <p>{school.isLoading ? "Loading feedback…" : "No feedback has been shared yet."}</p>}
           </QueryState>
         </div>}
         {tab === "versions" && <div className="applicant-panel applicant-document-review">
@@ -266,12 +276,12 @@ export default function ApplicantDocumentReviewPage() {
             {(versionsQuery.data?.data ?? []).length ? <ol className="applicant-statement-review__versions">{[...(versionsQuery.data?.data ?? [])].sort((a, b) => b.version - a.version).map((version) => <li key={version.id}><FileText size={18} /><div><strong>Version {version.version}{version.isCurrent ? " · Current" : ""}</strong><small>{version.fileName} · {displayDate(version.createdAt)}{version.changeSummary ? ` · ${version.changeSummary}` : ""}</small></div><Button onClick={() => getVersion(version.id, version.fileName)}>Download</Button></li>)}</ol> : <p>No version history is available yet.</p>}
           </QueryState>
         </div>}
-        <div className="applicant-panel applicant-document-review__access">
+        {showMentorAccess && <div className="applicant-panel applicant-document-review__access">
           <div><h2>{record.legacyPublic ? "Legacy file access" : reviewerAccess ? "Shared with assigned mentor" : record.privateStorage ? "Mentor access off" : "Reviewer access"}</h2><p>{record.legacyPublic ? "Upload a new private version before changing reviewer access." : reviewerAccess ? "Your assigned mentor can review this file. You can revoke access at any time." : "This file is not shared with a university or mentor through this workspace."}</p></div>
           {(reviewerAccess || hasAssignedMentor) ? <Popconfirm title={reviewerAccess ? "Remove reviewer access?" : "Share with your assigned mentor?"} description={reviewerAccess ? "Your mentor will no longer be able to open this file." : "Only your current assigned mentor will gain access to this file."} onConfirm={toggleAccess}>
             <Button disabled={record.legacyPublic && !reviewerAccess} loading={accessState.isLoading}>{reviewerAccess ? "Remove access" : "Share with mentor"}</Button>
           </Popconfirm> : mentorCheckError ? <Alert type="warning" message="Could not check mentor access" action={<Button size="small" onClick={() => void refetchMentors()}>Retry</Button>} /> : <span>Sharing is available when a Full Support mentor is assigned.</span>}
-        </div>
+        </div>}
       </>}
     </QueryState>
     <Modal rootClassName="applicant-modal" title="Upload new version" open={modalOpen} footer={null} onCancel={() => setModalOpen(false)}>

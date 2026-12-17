@@ -51,7 +51,8 @@ import {
   useSubmitEssayReviewMutation,
   useWithdrawEssayReviewMutation,
 } from "src/app/services/student-hub/essayReviewApi";
-import { getMentorFeedbackText } from "./essayFeedbackModel";
+import { useSchoolSupportOnly } from "src/hooks/useSchoolSupport";
+import { essayReviewOptions, getMentorFeedbackText } from "./essayFeedbackModel";
 import { EssayPromptBox } from "./EssayPromptBox";
 import { AnimatedPlaceholderInput } from "./AnimatedPlaceholderInput";
 import { essayTitleHint, ESSAY_TITLE_EXAMPLES } from "./essayWriting";
@@ -379,6 +380,7 @@ export function ApplicantEssayEditorPage() {
 
 function EssayEditor({ essayId }: { essayId: string }) {
   const school = useSchoolReviews(essayId);
+  const schoolOnly = useSchoolSupportOnly(!!essayId);
   // Last AI angles result per essay, kept for the session so closing the panel/drawer does not lose it.
   const [anglesByEssay, setAnglesByEssay] = useState<Record<string, EssayIdeasResponse>>({});
   const [reviewByEssay, setReviewByEssay] = useState<Record<string, StoredReview>>({});
@@ -464,6 +466,7 @@ function EssayEditor({ essayId }: { essayId: string }) {
   const openReview = reviewRequests.find((request) => ["pending", "in_review"].includes(request.status));
   const openReviews = reviewRequests.filter((request) => ["pending", "in_review"].includes(request.status));
   const availableMentors = eligibleMentors.filter((mentor) => !openReviews.some((request) => request.mentorUserId === mentor.id));
+  const { showMentorSubmission, prioritizeRevision } = essayReviewOptions(schoolOnly, eligibleMentors.length, school.currentData);
   const submitBlockedReason = eligibilityLoading
     ? "Checking mentor availability…"
     : eligibilityError
@@ -476,7 +479,7 @@ function EssayEditor({ essayId }: { essayId: string }) {
             ? "Write something first, then send it to your mentor."
             : "";
   const submitLabel = availableMentors.length === 1 ? `Submit to ${availableMentors[0].name}` : "Submit to mentor";
-  const submitToMentorButton = (
+  const submitToMentorButton = showMentorSubmission && (
     <Tooltip title={submitBlockedReason || undefined}>
       <span className="applicant-writing-desk__submit">
         <Button
@@ -596,17 +599,18 @@ function EssayEditor({ essayId }: { essayId: string }) {
     if (params.get("feedback") === "mentor" && latestFeedback) setSidePanel("review");
   }, [params.get("feedback"), latestFeedback]);
   const schoolLink = params.get("feedback") === "counselor";
+  const defaultToSchool = prioritizeRevision && !params.has("feedback") && !params.has("helper");
   const selectedReview = params.get("reviewId");
   const statementPreview = isMasters && params.get("view") === "review";
   useEffect(() => {
-    if (!schoolLink) return;
+    if (!schoolLink && !defaultToSchool) return;
     if (statementPreview) {
-      setReviewTab("feedback");
+      setReviewTab(current => schoolLink || current === "preview" ? "feedback" : current);
       setSidePanel(null);
     } else {
-      setSidePanel("school");
+      setSidePanel(current => schoolLink || !current ? "school" : current);
     }
-  }, [schoolLink, selectedReview, statementPreview]);
+  }, [schoolLink, defaultToSchool, selectedReview, statementPreview]);
   const pinned = essay ? (essay.id in pinnedByEssay ? pinnedByEssay[essay.id] : loadPinnedAngle(essay.id) ?? null) : null;
   const togglePin = (angle: EssayIdeaAngle) => {
     if (!essay) return;
@@ -701,8 +705,8 @@ function EssayEditor({ essayId }: { essayId: string }) {
                 />
                 <p>Changing the stage organizes your writing. It does not submit an application.</p>
                 <Button onClick={saveVersion} loading={createVersionState.isLoading} disabled={!content.trim()}>Save a version</Button>
-                {eligibilityError ? <Alert type="warning" message="Could not check mentor review availability" action={<Button size="small" onClick={() => void refetchEligibleMentors()}>Retry</Button>} />
-                  : !eligibilityLoading && eligibleMentors.length === 0 && <p>Keep writing and saving versions. Mentor review becomes available after you are assigned a mentor or complete a 1:1 meeting.</p>}
+                {showMentorSubmission && (eligibilityError ? <Alert type="warning" message="Could not check mentor review availability" action={<Button size="small" onClick={() => void refetchEligibleMentors()}>Retry</Button>} />
+                  : !eligibilityLoading && eligibleMentors.length === 0 && <p>Keep writing and saving versions. Mentor review becomes available after you are assigned a mentor or complete a 1:1 meeting.</p>)}
                 {openReviews.map((request) => <div key={request.id} role="status" className="applicant-panel" style={{ marginTop: 16, padding: 16 }}>
                   <strong>{request.status === "in_review" ? "Being reviewed by" : "Awaiting"} {request.mentorName || "mentor"}{request.status === "pending" ? "’s review" : ""}</strong>
                   <p>Version {request.snapshotVersion} was sent on {displayDate(request.createdAt)}. You can keep editing your draft.</p>
@@ -868,7 +872,7 @@ function EssayEditor({ essayId }: { essayId: string }) {
                 {submitToMentorButton}
               </div>
             </div>
-            {submitBlockedReason && <p className="applicant-writing-desk__hint" id="essay-submit-hint">{submitBlockedReason}</p>}
+            {showMentorSubmission && submitBlockedReason && <p className="applicant-writing-desk__hint" id="essay-submit-hint">{submitBlockedReason}</p>}
             {(school.currentData?.length || schoolLink || school.isError) ? (
               <button type="button" className="school-feedback-launch"
                 aria-pressed={sidePanel === "school"}
@@ -975,7 +979,7 @@ function EssayEditor({ essayId }: { essayId: string }) {
       </Modal>
       <Modal
         title="Submit this draft for mentor review"
-        open={reviewModalOpen}
+        open={showMentorSubmission && reviewModalOpen}
         onCancel={() => setReviewModalOpen(false)}
         onOk={() => { void requestMentorReview(); }}
         okText="Send saved version"

@@ -206,7 +206,7 @@ export default function MyProgramsStudentPage() {
             </a>
           </p>
         )}
-        {tab === 'overview' && <OverviewTab {...tabProps} />}
+        {tab === 'overview' && <OverviewTab {...tabProps} sharedTasks={data.unscopedTasks} />}
         {counselor && (tab === 'lessons' || tab === 'tasks') && <SchoolActivity counselor={counselor} tab={tab} />}
         {tab === 'lessons' && (!counselor || program.sessions.length > 0) && <LessonsTab {...tabProps} />}
         {tab === 'tasks' && (!counselor || program.tasks.length > 0) && <TasksTab {...tabProps} />}

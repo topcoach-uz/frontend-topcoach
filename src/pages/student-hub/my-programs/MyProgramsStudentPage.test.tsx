@@ -16,6 +16,7 @@ const auth = { profile: { id: 'student' } };
 let school: { currentData: typeof seat[]; isLoading: boolean };
 let meetings: typeof meeting[];
 let programs: StudentProgram[];
+let sharedTasks: StudentProgram['tasks'] = [];
 const createMentorChat = vi.fn();
 
 vi.mock('src/app/store', () => ({
@@ -23,7 +24,7 @@ vi.mock('src/app/store', () => ({
 }));
 vi.mock('src/app/services/studentProgramsApi', () => ({
   useGetMyMentoringProgramsQuery: () => ({
-    currentData: { data: { programs, unscopedSessions: [], unscopedTasks: [] } },
+    currentData: { data: { programs, unscopedSessions: [], unscopedTasks: sharedTasks } },
   }),
 }));
 vi.mock('src/app/services/student-hub/orgMembershipApi', () => ({ useGetMyOrgMembershipQuery: () => school }));
@@ -56,6 +57,7 @@ function visit(url = '/student-hub?section=others&target=full-support') {
 beforeEach(() => {
   school = { currentData: [seat], isLoading: false };
   meetings = [meeting];
+  sharedTasks = [];
   programs = [{
     id: 'current', program: 'full_support', state: 'active', startsAt: '2026-01-01', teachingEndsAt: null,
     accessEndsAt: null, roles: ['essays', 'application'], mentors: [], allocatedMinutes: null, usedMinutes: 0,
@@ -91,6 +93,18 @@ describe('Student program contact', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Message counselor' }));
     expect(screen.getByRole('dialog').textContent).toBe(contact.conversationId);
     expect(createMentorChat).not.toHaveBeenCalled();
+  });
+
+  it('shows the actual school appointment and assignments alongside goal progress', () => {
+    programs[0].milestones = [{ id: 'one', label: 'Finish the outline', date: null, done: true }];
+    sharedTasks = [
+      { id: 'mine', task: 'Feedback', deadline: '2099-11-10', status: 'submitted', mentorUserId: 'staff', mentorName: contact.name },
+      { id: 'other', task: 'Older task', deadline: '2099-11-10', status: 'approved', mentorUserId: 'different', mentorName: 'Previous contact' },
+    ];
+    visit();
+    expect(screen.getByRole('img', { name: '1 of 1 goals met' })).toBeTruthy();
+    expect(screen.getByText('Next meeting')).toBeTruthy();
+    expect(screen.getByText('Counselor tasks done').parentElement?.textContent).toContain('0 of 1 assigned');
   });
 
   it('links school activity directly without showing misleading empty program counts', () => {
