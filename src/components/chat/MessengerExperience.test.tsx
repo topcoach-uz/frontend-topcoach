@@ -15,6 +15,8 @@ const mentor = {
   mentorId: 'other', mentor: { id: 'other', profile: { name: 'Bek' } },
 };
 const mentorQuery = vi.fn();
+let schoolOnly = false;
+vi.mock('src/hooks/useSchoolSupport', () => ({ useSchoolSupportOnly: (enabled: boolean) => enabled && schoolOnly }));
 let viewer = student;
 let inbox = [school, mentor];
 
@@ -39,6 +41,7 @@ vi.mock('./MessageList', () => ({ default: () => null }));
 vi.mock('./ChatInput', () => ({ default: () => null }));
 
 beforeEach(() => {
+  schoolOnly = false;
   viewer = student;
   inbox = [school, mentor];
   mentorQuery.mockReset().mockReturnValue({});
@@ -78,6 +81,17 @@ it('shows school counselor in the thread picker and omits an empty Mentors filte
   expect(screen.queryByRole('tab', { name: 'Mentors' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Toggle session threads' }));
   expect(screen.getByText('Amina (School counselor) - Check-in')).toBeTruthy();
+});
+
+it('opens counselor-only messages on the school filter and keeps past contacts available in All', () => {
+  schoolOnly = true;
+  open(school.id);
+  const list = within(screen.getByRole('complementary'));
+  expect(list.getByRole('tab', { name: 'Counselors' }).getAttribute('aria-selected')).toBe('true');
+  expect(list.queryByRole('tab', { name: 'Mentors' })).toBeNull();
+  expect(list.queryByText('Bek')).toBeNull();
+  fireEvent.click(list.getByRole('tab', { name: 'All' }));
+  expect(list.getByText('Bek')).toBeTruthy();
 });
 
 it('shows Student to the counselor', () => {

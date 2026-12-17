@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Form, Input, Select, InputNumber, Button, Card, Row, Col, Divider, Space, message, Modal, Dropdown } from 'antd';
+import { Alert, Form, Input, Select, InputNumber, Button, Card, Row, Col, Divider, Space, message, Modal, Dropdown } from 'antd';
 import type { MenuProps } from 'antd';
 import { useTranslation } from 'react-i18next';
 import FontAwesomeIcon from '../../../components/common/icons/FontAwesomeIcon';
@@ -60,6 +60,8 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
   // Layout follows the *saved* degree. Picking a degree only selects the
   // button; the page doesn't re-shape until the choice is saved.
   const targetDegree = profile?.academicProfile?.targetDegree ?? 'bachelor';
+  const gpa = profile?.academicProfile?.gpa;
+  const sampleGpa = gpa && typeof gpa === 'object' && 'demo' in gpa && gpa.demo === true;
   const educationStatus = Form.useWatch('educationStatus', form);
   const previousInstitution = Form.useWatch('previousInstitution', form);
   const previousDegree = Form.useWatch('previousDegree', form);
@@ -359,6 +361,9 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
 
   return (
     <div className="academic-profile">
+      {sampleGpa && (
+        <Alert type="info" showIcon message="Demo profile" description="The GPA and example activities are fictional. Use them for the school walkthrough only." />
+      )}
       <Form
         form={form}
         layout="vertical"
@@ -851,7 +856,7 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
             <Col xs={24} lg={12}>
               <Form.Item
                 name="gpaUnweighted"
-                label={t('studentHub.profile.unweightedGpaOptional', 'Unweighted GPA (optional)')}
+                label={sampleGpa ? 'Unweighted GPA (demo)' : t('studentHub.profile.unweightedGpaOptional', 'Unweighted GPA (optional)')}
               >
                 <InputNumber
                   min={0}

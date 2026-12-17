@@ -1,7 +1,9 @@
 /** Program overview, lessons, tasks, mentors and the enrollment list. */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, CalendarDays, Check, Circle, GraduationCap, Heart, Layers, MessageCircle, Video } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, Circle, GraduationCap, Heart, Layers, ListChecks, MessageCircle, Video } from 'lucide-react';
+import { applicantLinks } from 'src/lib/applicantWorkspace';
+import { confirmedSlot, slotLabel } from 'src/lib/orgMeetings';
 import type { StudentProgram } from 'src/app/services/studentProgramsApi';
 import type { SessionLogDto } from 'src/app/services/fullSupportApi';
 import { Meter } from 'src/components/sat-prep/satx/primitives';
@@ -65,6 +67,31 @@ const mentorRole = (p: StudentProgram, mentorUserId?: string) => {
   const m = p.mentors.find((x) => x.id === mentorUserId);
   return m ? roleLabel(m.role) : undefined;
 };
+
+const assignedTasks = applicantLinks.tasks + '?source=assigned';
+const schoolSessions = ({ meeting }: SchoolContact) =>
+  applicantLinks.sessions + (meeting ? '?meeting=' + encodeURIComponent(meeting.id) : '');
+
+// Counselor assignments and meetings live outside the program's own logs.
+export function SchoolActivity({ counselor, tab }: { counselor: SchoolContact; tab: 'tasks' | 'lessons' }) {
+  const tasks = tab === 'tasks';
+  const slot = counselor.meeting && confirmedSlot(counselor.meeting);
+  const proposed = counselor.meeting?.status === 'proposed';
+  return (
+    <section className="satx-card fs-banner" aria-labelledby="fs-school-title">
+      <Tile icon={tasks ? ListChecks : CalendarDays} />
+      <div className="fs-banner__text">
+        <h2 id="fs-school-title">{tasks ? 'School assignments' : 'School sessions'}</h2>
+        <p>{tasks ? 'Check deadlines, submit work and read feedback from your counselor.'
+          : slot ? `${counselor.name || counselor.school} · ${slotLabel(slot)}`
+          : proposed ? 'Your counselor has proposed meeting times.' : 'Review your upcoming and past counselor sessions.'}</p>
+      </div>
+      <Link className="satx-btn satx-btn--primary" to={tasks ? assignedTasks : schoolSessions(counselor)}>
+        {tasks ? 'View assigned tasks' : proposed ? 'Choose a time' : 'View counselor sessions'} <ArrowRight size={15} aria-hidden />
+      </Link>
+    </section>
+  );
+}
 
 // ─── Next lesson banner ──────────────────────────────────────────────
 
@@ -226,9 +253,13 @@ export function OverviewTab(props: TabProps) {
                 <h2 id="fs-steps-title">Your next steps</h2>
                 <p className="satx-muted">Open a task to submit work or read {counselor ? 'feedback' : 'your mentor’s feedback'}.</p>
               </div>
-              <button type="button" className="satx-link" onClick={() => goTab('tasks')}>
-                View all tasks <ArrowRight size={15} aria-hidden />
-              </button>
+              {counselor ? (
+                <Link className="satx-link" to={assignedTasks}>View assigned tasks <ArrowRight size={15} aria-hidden /></Link>
+              ) : (
+                <button type="button" className="satx-link" onClick={() => goTab('tasks')}>
+                  View all tasks <ArrowRight size={15} aria-hidden />
+                </button>
+              )}
             </div>
             {steps.length ? (
               <ul className="fs-list">
@@ -236,8 +267,8 @@ export function OverviewTab(props: TabProps) {
                   <TaskRow key={t.id} task={t} />
                 ))}
               </ul>
-            ) : (
-              <p className="satx-empty">{counselor ? 'You’re caught up on program tasks.' : 'You’re all caught up. New tasks from your mentors will appear here.'}</p>
+            ) : !counselor && (
+              <p className="satx-empty">You’re all caught up. New tasks from your mentors will appear here.</p>
             )}
           </section>
         )}
@@ -373,7 +404,7 @@ export function LessonsTab({ program, now, onMessage, counselor }: TabProps) {
               )}
             </div>
           ) : counselor ? (
-            <Link className="satx-link" to="/student-hub/sessions">View counselor sessions <ArrowRight size={15} aria-hidden /></Link>
+            <p className="satx-muted">School meetings are listed separately in Sessions.</p>
           ) : (
             <p className="satx-empty">Nothing scheduled yet. Your next lesson will appear here when your mentor books it.</p>
           )}
@@ -455,9 +486,11 @@ export function TasksTab({ program, now, counselor }: TabProps) {
                   : 'No program assignments yet.'}
           </p>
         )}
-        <Link className="satx-link fs-foot-link" to="/student-hub/tasks?source=assigned">
-          {counselor ? 'View all assigned tasks' : 'Open all mentor tasks in Tasks'} <ArrowRight size={15} aria-hidden />
-        </Link>
+        {!counselor && (
+          <Link className="satx-link fs-foot-link" to={assignedTasks}>
+            Open all mentor tasks in Tasks <ArrowRight size={15} aria-hidden />
+          </Link>
+        )}
       </section>
 
       <div className="satx-col">

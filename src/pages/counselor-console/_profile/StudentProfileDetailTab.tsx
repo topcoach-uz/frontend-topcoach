@@ -443,6 +443,7 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
           <span className="cc-pd-summary-cap">Profile complete</span>
         </div>
         <div className="cc-pd-summary-body">
+          {gpa?.demo === true && <p className="cc-pd-summary-text"><strong>Demo profile</strong> · The GPA and example activities are fictional.</p>}
           <p className="cc-pd-summary-text">
             {missing.length
               ? `No entries yet for ${missing.join(', ')}.`
@@ -484,7 +485,7 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
         <Field label="Target degree" value={degree === 'bachelor' ? 'Bachelor’s degree' : degree === 'master' ? 'Master’s degree' : prettify(degree)} />
         <Field label="Intended intake" value={intake} />
         <NumField label="GPA" value={legacyGpa} suffix={gpa?.scale ? ` / ${gpa.scale}` : undefined} />
-        <NumField label="Unweighted GPA" value={academic?.gpa?.unweighted} />
+        <NumField label={gpa?.demo === true ? 'Unweighted GPA (demo)' : 'Unweighted GPA'} value={academic?.gpa?.unweighted} />
         <NumField label="Weighted GPA" value={academic?.gpa?.weighted} />
         <NumField label="Cumulative GPA" value={academic?.gpa?.cumulative} />
         {hasGradedGpa && <NumField label="GPA scale" value={gpa?.scale} />}

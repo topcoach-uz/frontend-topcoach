@@ -20,7 +20,7 @@ import { salesMailto } from '../full-support/fullSupportSales';
 import { ProgramPayments } from './ProgramPayments';
 import { canShowSchoolCounselor, latestPrograms, programDisplayName, programUrl, selectProgramEnrollment } from './programModel';
 import { FsShell, ProgramSwitcher, useProgramChat, useNow } from './fsShell';
-import { LessonsTab, MentorsTab, OverviewTab, ProgramsTab, TasksTab, type FsTab, type TabProps } from './fsTabs';
+import { LessonsTab, MentorsTab, OverviewTab, ProgramsTab, SchoolActivity, TasksTab, type FsTab, type TabProps } from './fsTabs';
 import { LessonRow, Pill, TaskRow } from './fsParts';
 import { date, orderLessons, primaryMentor } from './fsModel';
 
@@ -207,8 +207,9 @@ export default function MyProgramsStudentPage() {
           </p>
         )}
         {tab === 'overview' && <OverviewTab {...tabProps} />}
-        {tab === 'lessons' && <LessonsTab {...tabProps} />}
-        {tab === 'tasks' && <TasksTab {...tabProps} />}
+        {counselor && (tab === 'lessons' || tab === 'tasks') && <SchoolActivity counselor={counselor} tab={tab} />}
+        {tab === 'lessons' && (!counselor || program.sessions.length > 0) && <LessonsTab {...tabProps} />}
+        {tab === 'tasks' && (!counselor || program.tasks.length > 0) && <TasksTab {...tabProps} />}
         {tab === 'mentors' && <MentorsTab {...tabProps} />}
         {tab === 'counselor' && counselor && <SchoolCounselorCard counselor={counselor} />}
         {tab === 'programs' && <ProgramsTab programs={all} now={now} currentId={program.id} counselor={school.counselor} />}

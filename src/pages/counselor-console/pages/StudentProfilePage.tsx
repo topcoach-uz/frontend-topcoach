@@ -39,6 +39,8 @@ import { CcAvatar } from '../components/CcAvatar';
 import { CcPageHead } from '../components/CcPageHead';
 import { CcEmpty } from '../components/CcEmpty';
 import { CC_PROGRAM_COLOR, CC_OTHER } from '../charts/ccEcharts';
+import { useGetCounselorMeetingsQuery, type OrgMeeting } from 'src/app/services/orgMeetingsApi';
+import { confirmedSlot, splitMeetings } from 'src/lib/orgMeetings';
 import { ScheduleSessionButton, CounselorMeetings } from '../_journey/CounselorMeetings';
 import { CollegeList, Documents, Essays } from '../_journey/StudentMaterials';
 import {
@@ -51,6 +53,7 @@ import {
   useGetStudentJourneyDashboardQuery,
   useGetStudentJourneyMentorsQuery,
   useGetStudentJourneyMentorBookingsQuery,
+  useGetStudentJourneyFullSupportSessionsQuery,
   useGetStudentJourneyTasksQuery,
 } from 'src/app/services/student-hub/studentJourneyReadonlyApi';
 import CounselorTasksPanel from '../_journey/CounselorTasksPanel';
@@ -205,7 +208,20 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
   const programs = useGetStudentProgramsQuery(scope);
   const dashboard = useGetStudentJourneyDashboardQuery(userId);
   const tasks = useGetStudentJourneyTasksQuery(userId);
-  const assignments = useGetStudentJourneyMentorsQuery(userId, { skip: active !== 'mentor' && active !== 'programs' });
+  const assignments = useGetStudentJourneyMentorsQuery(userId, { refetchOnMountOrArgChange: 30 });
+  const meetings = useGetCounselorMeetingsQuery(scope, { refetchOnMountOrArgChange: 30, pollingInterval: 60000 });
+  const schoolMeetings = meetings.isError ? undefined : meetings.currentData?.filter(
+    m => m.orgId === orgId && m.studentUserId === userId && !!m.counselorUserId,
+  );
+  const schoolOnly = !assignments.isError && assignments.currentData?.data.mentors.length === 0 &&
+    !!schoolMeetings?.some(m => m.status === 'scheduled' || m.status === 'proposed');
+  const historyOptions = { skip: !schoolOnly || active !== 'mentor' };
+  const bookings = useGetStudentJourneyMentorBookingsQuery(userId, historyOptions);
+  const lessons = useGetStudentJourneyFullSupportSessionsQuery(userId, historyOptions);
+  const showSessions = !schoolOnly || bookings.isError || lessons.isError ||
+    !!bookings.currentData?.data.length || !!lessons.currentData?.data.length;
+  const visibleSections = sections.map(([key, label]) =>
+    key === 'mentor' && schoolOnly ? [key, 'Counselor'] as const : [key, label] as const);
   const ielts = useGetStudentIeltsDetailQuery(scope, { skip: active !== 'programs', refetchOnMountOrArgChange: 60 });
   const data = dashboard.currentData?.data;
   const pageReady = Boolean(data) && !programs.isLoading;
@@ -229,7 +245,8 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
   const { curriculum, graduationYear } = profile?.academicProfile ?? {};
   const profileStatus = profile?.profileStatus;
   const meetingProps = { ...scope, studentName };
-  const demo = profile?.settings?.demo === true && profile?.preferences?.demo === true;
+  const demo = (profile?.settings?.demo === true && profile?.preferences?.demo === true) ||
+    profile?.settings?.demoWalkthrough?.sample === true;
   const showDemoBadge = demo && userId.toLowerCase() !== import.meta.env.VITE_COUNSELOR_HIDE_DEMO_BADGE_FOR_USER_ID;
   const rows = useMemo(() => studentProgramRows(summary, assignments.currentData?.data.programs ?? [],
     assignments.isError, ielts.currentData), [summary, assignments.currentData, assignments.isError, ielts.currentData]);
@@ -304,12 +321,12 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
                 <EmptyState>{selected.status === 'Available' ? selected.name + ' is available through this school. No coursework has started yet.'
                   : studentName + ' has no active ' + selected.name + ' enrollment.'}</EmptyState>}
             </> : !assignments.isError && !ielts.isError && <EmptyState>No current activity for this program</EmptyState>}
-          </> : <OverviewTab {...scope} profile={profile} programs={summary} displayRows={rows}
+          </> : <OverviewTab {...scope} schoolMeetings={schoolMeetings} schoolOnly={schoolOnly} profile={profile} programs={summary} displayRows={rows}
             assignmentsError={assignments.isError || ielts.isError} onOpenTab={navigate} />}
         </>;
       case 'mentor':
         return <>
-          <Section title="Assigned mentors">
+          {!schoolOnly && <Section title="Assigned mentors">
             {assignments.isError ? <Button onClick={() => assignments.refetch()}>Retry loading mentors</Button>
               : !assignmentsData ? <Skeleton active paragraph={{ rows: 1 }} />
               : assignmentsData.mentors.length === 0 ? <EmptyState icon={<UserRound size={20} />}>No mentor assigned yet</EmptyState>
@@ -326,9 +343,9 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
                   {followUp({ type: 'mentor', name: mentor.name })}
                 </div>
               ))}
-          </Section>
+          </Section>}
           <div className="cc-profile-card"><CounselorMeetings {...meetingProps} /></div>
-          <Section title="Mentor sessions"><SessionsTab studentUserId={userId} /></Section>
+          {showSessions && <Section title={schoolOnly ? 'Other sessions' : 'Mentor sessions'}><SessionsTab studentUserId={userId} /></Section>}
         </>;
       case 'tests':
         return <>
@@ -394,10 +411,10 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
       <nav ref={navigation} className="cc-detail-nav" aria-label="Student details">
         <select aria-label="Student section" value={view === 'tasks' ? 'tasks' : active}
           onChange={event => navigate(event.target.value)}>
-          {sections.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          {visibleSections.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           <option value="tasks">Student tasks</option>
         </select>
-        {sections.map(([key, label]) => <button key={key} type="button"
+        {visibleSections.map(([key, label]) => <button key={key} type="button"
           aria-current={key === active ? 'page' : undefined}
           onClick={() => navigate(key)}>{label}</button>)}
       </nav>
@@ -495,6 +512,8 @@ interface AttentionSignal {
 }
 
 interface OverviewTabProps {
+  schoolMeetings?: OrgMeeting[];
+  schoolOnly: boolean;
   orgId: string | null;
   userId: string;
   profile?: StudentProfile | null;
@@ -505,6 +524,8 @@ interface OverviewTabProps {
 }
 
 function OverviewTab({
+  schoolMeetings,
+  schoolOnly,
   orgId,
   userId,
   profile,
@@ -705,6 +726,16 @@ function OverviewTab({
   const nextSession = useMemo<FeedItem | null>(() => {
     const now = Date.now();
     const upcoming: FeedItem[] = [];
+    for (const meeting of splitMeetings(schoolMeetings ?? [], now).upcoming) {
+      const slot = confirmedSlot(meeting);
+      if (!slot || Date.parse(slot.startsAt) <= now) continue;
+      upcoming.push({
+        id: 'school-' + meeting.id,
+        date: new Date(slot.startsAt),
+        program: meeting.counselorName,
+        title: meeting.title,
+      });
+    }
 
     for (const s of fullSupport?.sessions ?? []) {
       const date = new Date(s.dateTime);
@@ -730,7 +761,7 @@ function OverviewTab({
     }
     upcoming.sort((a, b) => a.date.getTime() - b.date.getTime());
     return upcoming[0] ?? null;
-  }, [fullSupport, bookingsRes]);
+  }, [fullSupport, bookingsRes, schoolMeetings]);
 
   const feedError = fsError || satError || researchError || bookingsError;
   const feedLoading =
@@ -896,7 +927,7 @@ function OverviewTab({
           ) : (
             <div className="cc-support">
               <button className="cc-detail-link" onClick={() => onOpenTab('mentor')}>
-                View mentors and sessions <ChevronRight size={15} />
+                {schoolOnly ? 'View counselor sessions' : 'View mentors and sessions'} <ChevronRight size={15} />
               </button>
 
               <div className="cc-support-block">

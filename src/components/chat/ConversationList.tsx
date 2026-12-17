@@ -1,5 +1,6 @@
 import React, { useMemo, useEffect, useState } from 'react';
 import { List, Avatar, Empty, Spin, Typography, Input } from 'antd';
+import { useSchoolSupportOnly } from 'src/hooks/useSchoolSupport';
 import { useSegmentLens } from 'src/hooks/useSegmentLens';
 import { User, Search } from 'lucide-react';
 import { useGetConversationsQuery, chatApi } from 'src/app/services/chat/chatApi';
@@ -34,7 +35,7 @@ const ConversationList: React.FC<ConversationListProps> = ({
   selectedConversationId = null,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [segment, setSegment] = useState<'all' | ConversationKind>('all');
+  const [segment, setSegment] = useState<'all' | ConversationKind | null>(null);
   const dispatch = useAppDispatch();
   const { data: conversationsData, isLoading } = useGetConversationsQuery(
     undefined,
@@ -121,16 +122,20 @@ const ConversationList: React.FC<ConversationListProps> = ({
   const kinds = new Set(conversations.map((c) => c.conversationType ?? 'MENTOR_STUDENT'));
   const hasSchool = kinds.has('COUNSELOR_STUDENT');
   const schoolStaff = conversations.some((c) => c.conversationType === 'COUNSELOR_STUDENT' && c.mentorId === currentUser?.id);
+  const schoolOnly = useSchoolSupportOnly(hasSchool && !schoolStaff && !!currentUser?.id);
+  const selectedSchool = conversations.some(c => c.id === selectedConversationId && c.conversationType === 'COUNSELOR_STUDENT');
+  // Keep previous conversations available in All while opening the counselor's own inbox filter.
+  const requestedSegment = segment ?? (schoolOnly && selectedSchool ? 'COUNSELOR_STUDENT' : 'all');
   const segments = ([
     { label: 'All', value: 'all' },
-    { label: schoolStaff || kinds.size === 4 ? 'School' : 'Counselors', value: 'COUNSELOR_STUDENT' },
+    { label: schoolStaff || (kinds.size === 4 && !schoolOnly) ? 'School' : 'Counselors', value: 'COUNSELOR_STUDENT' },
     { label: 'Mentors', value: 'MENTOR_STUDENT' },
     { label: 'Peers', value: 'PEER' },
     { label: 'Team', value: 'ADMIN_MENTOR' },
   ] as const).filter(({ value }) =>
-    value === 'all' || (hasSchool ? kinds.has(value) : value !== 'COUNSELOR_STUDENT'),
+    value === 'all' || (hasSchool ? kinds.has(value) && !(schoolOnly && value === 'MENTOR_STUDENT') : value !== 'COUNSELOR_STUDENT'),
   );
-  const activeSegment = segments.some(({ value }) => value === segment) ? segment : 'all';
+  const activeSegment = segments.some(({ value }) => value === requestedSegment) ? requestedSegment : 'all';
   const segmentLens = useSegmentLens<HTMLDivElement>('[aria-selected="true"]', [activeSegment, segments.length, schoolStaff]);
 
   const roleFiltered = useMemo(() => {

@@ -1,9 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
+import { StaticRouter } from 'react-router-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import FullSupportTab from './FullSupportTab';
 
 const query = vi.hoisted(() => vi.fn());
 const tasks = vi.hoisted(() => vi.fn());
+const meetings = vi.hoisted(() => vi.fn(() => ({ currentData: [] as unknown[] })));
+vi.mock('src/app/services/orgMeetingsApi', () => ({ useGetCounselorMeetingsQuery: meetings }));
 vi.mock('src/app/services/counselorConsoleApi', () => ({
   useGetStudentFullSupportDetailQuery: query,
 }));
@@ -11,7 +14,12 @@ vi.mock('src/app/services/student-hub/studentJourneyReadonlyApi', () => ({
   useGetStudentJourneyTasksQuery: tasks,
 }));
 
-const render = () => renderToStaticMarkup(<FullSupportTab orgId="school" userId="student" />);
+const render = () => renderToStaticMarkup(<StaticRouter location="/student"><FullSupportTab orgId="school" userId="student" /></StaticRouter>);
+const visit = {
+  orgId: 'school', studentUserId: 'student', counselorUserId: 'staff', counselorName: 'School counselor name',
+  status: 'scheduled', confirmedSlotId: 'slot',
+  slots: [{ id: 'slot', startsAt: '2099-04-02T13:00:00Z', endsAt: '2099-04-02T14:00:00Z' }],
+};
 const detail = {
   enrolled: true, mentor: null, milestones: [], pipeline: [],
   hours: { completed: 0.9, logged: 2.4 },
@@ -22,6 +30,32 @@ const detail = {
 };
 
 describe('Full Support details', () => {
+  it('shows a scoped counselor and school session without empty mentor panels', () => {
+    query.mockReturnValue({ currentData: { ...detail, sessions: [], hours: { logged: 0, completed: 0 } } });
+    tasks.mockReturnValue({ currentData: { data: [{ id: 't', task: 'Draft the outline' }] } });
+    meetings.mockReturnValueOnce({ currentData: [visit] });
+    const html = render();
+    expect(html).toContain(visit.counselorName);
+    expect(html).toContain('2099');
+    expect(html).toContain('org=school&amp;tab=sessions');
+    expect(html).toContain('Draft the outline');
+    expect(html).not.toMatch(/No mentor assigned|Mentoring hours|No milestones|No sessions/);
+  });
+
+  it('keeps historical records, current mentors and the school boundary', () => {
+    tasks.mockReturnValue({});
+    query.mockReturnValue({ currentData: detail });
+    meetings.mockReturnValueOnce({ currentData: [visit] });
+    expect(render()).toContain('55 min of 2 h 25 min');
+    meetings.mockReturnValueOnce({ currentData: [{ ...visit, orgId: 'other' }, { ...visit, studentUserId: 'other' }] });
+    expect(render()).toContain('No mentor assigned');
+    query.mockReturnValue({ currentData: { ...detail, mentor: { name: 'Essay teacher' } } });
+    meetings.mockReturnValueOnce({ currentData: [visit] });
+    const html = render();
+    expect(html).toContain('Essay teacher');
+    expect(html).not.toContain(visit.counselorName);
+  });
+
   it('uses session minutes consistently and labels the student-wide task list', () => {
     query.mockReturnValue({ currentData: detail });
     tasks.mockReturnValue({ currentData: { total: 2, data: [

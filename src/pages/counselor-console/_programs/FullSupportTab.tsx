@@ -6,6 +6,7 @@
    `programChrome` — this file owns the session timeline and the milestone
    checklist, which are Full Support's own forms. */
 import { useMemo, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { Skeleton } from 'antd';
 import dayjs from 'dayjs';
 import {
@@ -21,6 +22,8 @@ import {
 } from 'lucide-react';
 
 import { useGetStudentFullSupportDetailQuery } from 'src/app/services/counselorConsoleApi';
+import { useGetCounselorMeetingsQuery } from 'src/app/services/orgMeetingsApi';
+import { confirmedSlot, slotLabel, splitMeetings } from 'src/lib/orgMeetings';
 import type {
   FullSupportSession,
   StudentFullSupportDetail,
@@ -139,8 +142,13 @@ export default function FullSupportTab({
   } = useGetStudentJourneyTasksQuery(userId, { skip: !userId });
 
   const tasks = tasksRes?.data ?? [];
+  const checkSchool = !!orgId && !!userId && detail?.enrolled && !detail.mentor;
+  const meetings = useGetCounselorMeetingsQuery(
+    { orgId, userId },
+    { skip: !checkSchool, refetchOnMountOrArgChange: true, pollingInterval: 60_000 },
+  );
 
-  if (isFetching && detail === undefined) {
+  if ((isFetching && detail === undefined) || (checkSchool && meetings.isFetching && !meetings.currentData)) {
     return (
       <ProgramTab program="Full Support" className="cc-fs" busy>
         <ProgramSkeletonCard rows={1} />
@@ -176,18 +184,38 @@ export default function FullSupportTab({
     );
   }
 
+  const scoped = checkSchool && !meetings.isError ? (meetings.currentData ?? []).filter(
+    m => m.orgId === orgId && m.studentUserId === userId && m.counselorUserId && m.counselorName,
+  ) : [];
+  const { upcoming, pending, history } = splitMeetings(scoped);
+  const next = upcoming.find(m => confirmedSlot(m));
+  const slot = next && confirmedSlot(next);
+  const counselor = next ?? pending[0] ?? history.find(m => m.status === 'scheduled');
   return (
     <ProgramTab program="Full Support" className="cc-fs">
-      <MentorSection detail={detail} />
-      <HoursSection detail={detail} />
-      <SessionsSection sessions={detail.sessions} />
+      {counselor ? (
+        <ProgramCard eyebrow="School support" title="Counselor"
+          meta={<Link className="cc-detail-link" to={'?org=' + encodeURIComponent(orgId) + '&tab=sessions'}>View sessions</Link>}>
+          <div className="cc-fs-mentor">
+            <CcAvatar name={counselor.counselorName} size={44} />
+            <div>
+              <div className="cc-fs-mentor__name">{counselor.counselorName}</div>
+              <div className="cc-fs-mentor__role">
+                {slot ? 'Next session · ' + slotLabel(slot) : pending.length ? 'Awaiting student reply' : counselor.organizationName}
+              </div>
+            </div>
+          </div>
+        </ProgramCard>
+      ) : <MentorSection detail={detail} />}
+      {(!counselor || detail.sessions.length > 0 || detail.hours.logged > 0 || detail.hours.completed > 0) && <HoursSection detail={detail} />}
+      {(!counselor || detail.sessions.length > 0) && <SessionsSection sessions={detail.sessions} />}
       <TasksSection
         tasks={tasks}
         total={tasksRes?.total ?? tasks.length}
         loading={tasksFetching && !tasksRes}
         error={tasksError}
       />
-      <MilestonesSection milestones={detail.milestones} />
+      {(!counselor || detail.milestones.length > 0) && <MilestonesSection milestones={detail.milestones} />}
       <PipelineSection pipeline={detail.pipeline} />
     </ProgramTab>
   );

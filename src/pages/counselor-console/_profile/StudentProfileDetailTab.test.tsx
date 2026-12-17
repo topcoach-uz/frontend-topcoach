@@ -38,6 +38,13 @@ describe('Counselor profile data', () => {
     expect(html).not.toMatch(/Unknown|Admissions School|No entries yet|Unweighted GPA/);
   });
 
+  it('identifies a demo GPA without labeling ordinary profiles', () => {
+    const html = render({ academicProfile: { gpa: { unweighted: 3.7, demo: true } } });
+    expect(html).toContain('Demo profile');
+    expect(html).toContain('Unweighted GPA (demo)');
+    expect(render({ academicProfile: { gpa: { unweighted: 3.7 } } })).not.toContain('Demo profile');
+  });
+
   it('preserves valid Hub facts and renders current score formats', () => {
     const html = render({
       personalProfile: { country: 'Italy', intendedMajors: [{ major: 'Physics' }], careerGoals: ['Teaching'] },

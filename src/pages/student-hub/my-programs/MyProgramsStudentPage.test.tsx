@@ -80,13 +80,36 @@ describe('Student program contact', () => {
     expect(screen.getByText(contact.name)).toBeTruthy();
     expect(container.textContent).not.toMatch(/mentor|matching/i);
     fireEvent.click(screen.getByRole('link', { name: 'Lessons' }));
-    expect(screen.getByRole('link', { name: 'View counselor sessions' }).getAttribute('href')).toBe('/student-hub/sessions');
+    expect(screen.getByRole('link', { name: 'View counselor sessions' }).getAttribute('href')).toBe('/student-hub/sessions?meeting=visit');
+    expect(container.textContent).toContain('2099');
+    expect(container.textContent).not.toMatch(/no lessons|teaching time/i);
     expect(container.textContent).not.toMatch(/mentor/i);
     fireEvent.click(screen.getByRole('link', { name: 'Tasks' }));
+    expect(screen.getByRole('link', { name: 'View assigned tasks' }).getAttribute('href')).toBe('/student-hub/tasks?source=assigned');
+    expect(screen.getByRole('link', { name: 'Open task: Essay outline' }).getAttribute('href')).toContain('mentorTask=task');
     expect(container.textContent).not.toMatch(/mentor/i);
     fireEvent.click(screen.getByRole('button', { name: 'Message counselor' }));
     expect(screen.getByRole('dialog').textContent).toBe(contact.conversationId);
     expect(createMentorChat).not.toHaveBeenCalled();
+  });
+
+  it('links school activity directly without showing misleading empty program counts', () => {
+    meetings = [];
+    const { container } = visit();
+    expect(screen.getByRole('link', { name: 'View assigned tasks' }).getAttribute('href')).toBe('/student-hub/tasks?source=assigned');
+    expect(container.textContent).not.toMatch(/caught up/i);
+    fireEvent.click(screen.getByRole('link', { name: 'Tasks' }));
+    expect(screen.getByRole('link', { name: 'View assigned tasks' }).getAttribute('href')).toBe('/student-hub/tasks?source=assigned');
+    expect(container.textContent).not.toMatch(/no program assignments|no open deadlines|0 assigned/i);
+    fireEvent.click(screen.getByRole('link', { name: 'Lessons' }));
+    expect(screen.getByRole('link', { name: 'View counselor sessions' }).getAttribute('href')).toBe('/student-hub/sessions');
+    expect(container.textContent).not.toMatch(/no lessons|nothing scheduled/i);
+  });
+
+  it('opens the proposed counselor meeting from Lessons', () => {
+    meetings = [{ ...meeting, id: 'time options', status: 'proposed', confirmedSlotId: '' }];
+    visit('/student-hub/my-programs?program=full_support&tab=lessons');
+    expect(screen.getByRole('link', { name: 'Choose a time' }).getAttribute('href')).toBe('/student-hub/sessions?meeting=time%20options');
   });
 
   it('handles a previous Mentors bookmark and labels only the eligible program in a mixed list', () => {
@@ -104,6 +127,12 @@ describe('Student program contact', () => {
     expect(screen.getByText('Essay Instructor')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Message mentor' })).toBeTruthy();
     expect(screen.queryByText(contact.name)).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Tasks' }));
+    expect(screen.getByText('No program assignments yet.')).toBeTruthy();
+    expect(screen.queryByText('School assignments')).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Lessons' }));
+    expect(screen.getByText('No lessons recorded for this program yet.')).toBeTruthy();
+    expect(screen.queryByText('School sessions')).toBeNull();
   });
 
   it('keeps ended enrollments separate from the current counselor', () => {
