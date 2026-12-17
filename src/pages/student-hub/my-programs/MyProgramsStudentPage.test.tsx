@@ -1,0 +1,136 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import type { StudentProgram } from 'src/app/services/studentProgramsApi';
+import MyProgramsStudentPage from './MyProgramsStudentPage';
+
+const contact = { name: 'Demo Counselor', school: 'Example School', conversationId: 'school-chat' };
+const seat = { role: 'student', status: 'active', organization: { id: 'school', status: 'active', name: contact.school } };
+const meeting = {
+  id: 'visit', studentUserId: 'student', counselorUserId: 'staff', counselorName: contact.name, orgId: 'school',
+  status: 'scheduled', confirmedSlotId: 'time',
+  slots: [{ id: 'time', startsAt: '2099-11-11T13:00:00Z', endsAt: '2099-11-11T14:00:00Z' }],
+};
+const auth = { profile: { id: 'student' } };
+let school: { currentData: typeof seat[]; isLoading: boolean };
+let meetings: typeof meeting[];
+let programs: StudentProgram[];
+const createMentorChat = vi.fn();
+
+vi.mock('src/app/store', () => ({
+  useTypedSelector: (selector: (s: { auth: typeof auth }) => unknown) => selector({ auth }),
+}));
+vi.mock('src/app/services/studentProgramsApi', () => ({
+  useGetMyMentoringProgramsQuery: () => ({
+    currentData: { data: { programs, unscopedSessions: [], unscopedTasks: [] } },
+  }),
+}));
+vi.mock('src/app/services/student-hub/orgMembershipApi', () => ({ useGetMyOrgMembershipQuery: () => school }));
+vi.mock('src/app/services/orgMeetingsApi', () => ({ useGetMyCounselorMeetingsQuery: () => ({ currentData: meetings }) }));
+vi.mock('src/app/services/fullSupportApi', () => ({}));
+vi.mock('src/app/services/chat/chatApi', () => ({
+  useFindOrCreateConversationMutation: () => [createMentorChat, {}],
+  useGetConversationsQuery: () => ({
+    currentData: { conversations: [{ id: contact.conversationId, conversationType: 'COUNSELOR_STUDENT', studentId: 'student', mentorId: 'staff' }] },
+  }),
+}));
+vi.mock('src/components/chat/ChatModal', () => ({
+  default: ({ conversationId }: { conversationId: string }) => <div role="dialog">{conversationId}</div>,
+}));
+vi.mock('src/hooks/useSegmentLens', () => ({ useSegmentLens: () => ({}) }));
+vi.mock('src/components/student-hub/ui', () => ({ ViewTabs: () => null }));
+vi.mock('src/components/session-recording/SessionRecording', () => ({ SessionRecording: () => null }));
+vi.mock('src/app/services/programReports', () => ({ downloadProgramReport: vi.fn() }));
+vi.mock('src/app/services/fullSupportCheckoutApi', () => ({}));
+vi.mock('./ProgramPayments', () => ({ ProgramPayments: () => null }));
+
+function visit(url = '/student-hub?section=others&target=full-support') {
+  return render(
+    <MemoryRouter initialEntries={[url]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MyProgramsStudentPage />
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  school = { currentData: [seat], isLoading: false };
+  meetings = [meeting];
+  programs = [{
+    id: 'current', program: 'full_support', state: 'active', startsAt: '2026-01-01', teachingEndsAt: null,
+    accessEndsAt: null, roles: ['essays', 'application'], mentors: [], allocatedMinutes: null, usedMinutes: 0,
+    remainingMinutes: null, roadmapUrl: null, sessions: [], tasks: [], milestones: [],
+  }];
+  createMentorChat.mockReset();
+});
+afterEach(cleanup);
+
+describe('Student program contact', () => {
+  it('displays a school contact and opens the existing counselor thread across program tabs', () => {
+    programs[0].tasks = [{ id: 'task', task: 'Essay outline', deadline: '2099-11-10', status: 'assigned', mentorUserId: '', mentorName: 'Mentor' }];
+    const { container } = visit();
+    expect(screen.getByText(contact.name)).toBeTruthy();
+    expect(screen.getByText(contact.school)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'View sessions' }).getAttribute('href')).toBe('/student-hub/sessions?meeting=visit');
+    expect(screen.getByText('Essay outline')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Message counselor' }));
+    expect(screen.getByRole('dialog').textContent).toBe(contact.conversationId);
+    expect(container.textContent).not.toMatch(/mentor|not assigned/i);
+    fireEvent.click(screen.getByRole('link', { name: 'Counselor' }));
+    expect(screen.getByText(contact.name)).toBeTruthy();
+    expect(container.textContent).not.toMatch(/mentor|matching/i);
+    fireEvent.click(screen.getByRole('link', { name: 'Lessons' }));
+    expect(screen.getByRole('link', { name: 'View counselor sessions' }).getAttribute('href')).toBe('/student-hub/sessions');
+    expect(container.textContent).not.toMatch(/mentor/i);
+    fireEvent.click(screen.getByRole('link', { name: 'Tasks' }));
+    expect(container.textContent).not.toMatch(/mentor/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Message counselor' }));
+    expect(screen.getByRole('dialog').textContent).toBe(contact.conversationId);
+    expect(createMentorChat).not.toHaveBeenCalled();
+  });
+
+  it('handles a previous Mentors bookmark and labels only the eligible program in a mixed list', () => {
+    programs.push({ ...programs[0], id: 'other', program: 'research', roles: ['research'], mentors: [{ id: 'm1', name: 'Instructor', role: 'research' }] });
+    visit('/student-hub/my-programs?program=full_support&tab=mentors');
+    expect(screen.getByRole('link', { name: 'Counselor' }).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(screen.getByRole('link', { name: 'Programs' }));
+    expect(screen.getByRole('article', { name: 'Full Support' }).textContent).toContain(contact.name);
+    expect(screen.getByRole('article', { name: 'Research' }).textContent).toContain('Mentors1 of 1');
+  });
+
+  it('retains an actual mentor on a school student’s program', () => {
+    programs[0].mentors = [{ id: 'm1', name: 'Essay Instructor', role: 'essays' }];
+    visit();
+    expect(screen.getByText('Essay Instructor')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Message mentor' })).toBeTruthy();
+    expect(screen.queryByText(contact.name)).toBeNull();
+  });
+
+  it('keeps ended enrollments separate from the current counselor', () => {
+    programs.push({ ...programs[0], id: 'previous', state: 'revoked', mentors: [{ id: 'm0', name: 'Earlier Instructor', role: 'application' }] });
+    visit('/student-hub/my-programs?program=full_support&enrollment=previous');
+    expect(screen.getByText('Earlier Instructor')).toBeTruthy();
+    expect(screen.queryByText(contact.name)).toBeNull();
+  });
+
+  it('keeps the original matching screen for an unpaired account', () => {
+    school.currentData = [];
+    visit('/student-hub/my-programs?program=full_support&tab=mentors');
+    expect(screen.getByText('Your program team')).toBeTruthy();
+    expect(screen.queryByText(contact.name)).toBeNull();
+  });
+
+  it('avoids flashing unassigned mentors while a school link is loading', () => {
+    school = { currentData: [], isLoading: true };
+    visit();
+    expect(screen.getByRole('status').textContent).toContain('Loading your programs');
+    expect(screen.queryByText('Your mentor team')).toBeNull();
+  });
+
+  it('uses the school name without offering an old conversation if no meeting identifies the counselor', () => {
+    meetings = [];
+    visit('/student-hub/my-programs?program=full_support&tab=programs');
+    expect(screen.getByRole('article', { name: 'Full Support' }).textContent).toContain(contact.school);
+    expect(screen.queryByRole('button', { name: 'Message counselor' })).toBeNull();
+  });
+});

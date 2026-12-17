@@ -359,7 +359,7 @@ export function AssignedTaskList({
     if (!extensionDate)
       return message.warning("Pick the new deadline you need.");
     if (!extensionReason.trim())
-      return message.warning("Tell your mentor why you need more time.");
+      return message.warning("Explain why you need more time.");
     setRequesting(true);
     try {
       await onRequestExtension(
@@ -397,8 +397,7 @@ export function AssignedTaskList({
             <span className="task-count">{isLoading ? "–" : tasks.length}</span>
           </h2>
           <p>
-            Work from your counselor or mentor. Submit it here and read their
-            feedback.
+            Submit your work here and read feedback on each assignment.
           </p>
         </div>
       </header>
@@ -406,7 +405,7 @@ export function AssignedTaskList({
         <Input
           className="task-toolbar__search"
           aria-label="Search assigned tasks"
-          placeholder="Search tasks or mentors"
+          placeholder="Search tasks or names"
           prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
@@ -450,7 +449,7 @@ export function AssignedTaskList({
           </strong>
           <p>
             {!tasks.length
-              ? "When your counselor or mentor gives you work, it appears here."
+              ? "New assignments will appear here."
               : history.length && !search
                 ? "There’s nothing to submit right now. Your finished work is below."
                 : "Try another status or clear the search."}

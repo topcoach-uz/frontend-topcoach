@@ -13,8 +13,9 @@ import { FULL_SUPPORT_PROGRAM_URL, FullSupportPaymentGate, ProgramsEmpty } from 
 import { salesMailto } from '../full-support/fullSupportSales';
 import { FsShell } from './fsShell';
 import { ProgramsTab, type FsTab } from './fsTabs';
+import type { SchoolContact } from '../applicant/schoolContact';
 
-export function FullSupportGatePage({ programs, now }: { programs: StudentProgram[]; now: number }) {
+export function FullSupportGatePage({ programs, now, counselor }: { programs: StudentProgram[]; now: number; counselor?: SchoolContact | null }) {
   const [params] = useSearchParams();
   const dispatch = useAppDispatch();
   // Shares the gate's query (same args), so this adds no request.
@@ -24,7 +25,7 @@ export function FullSupportGatePage({ programs, now }: { programs: StudentProgra
   const refreshWorkspace = useCallback(() => {
     dispatch(studentProgramsApi.util.invalidateTags([{ type: 'FullSupportCurriculumProgress', id: 'program-workspace' }]));
   }, [dispatch]);
-  const list = programs.length ? <ProgramsTab programs={programs} now={now} /> : undefined;
+  const list = programs.length ? <ProgramsTab programs={programs} now={now} counselor={counselor} /> : undefined;
 
   return (
     <FsShell

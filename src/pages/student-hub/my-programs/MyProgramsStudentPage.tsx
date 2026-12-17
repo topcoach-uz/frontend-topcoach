@@ -1,8 +1,7 @@
 /**
  * Full Support (`/student-hub?section=others&target=full-support`) and My
  * Programs (`/student-hub/my-programs`): one workspace per program enrollment
- * with Overview, Lessons, Tasks, Mentors and Programs tabs (Figma "Full
- * Support · Redesign").
+ * with Overview, Lessons, Tasks, program contacts and Programs tabs.
  *
  * - On the Full Support route the student's Full Support enrollment opens
  *   directly; without one they see the sales / payment page.
@@ -16,10 +15,11 @@ import { ArrowRight, Download, MessageCircle } from 'lucide-react';
 import { useGetMyMentoringProgramsQuery, type StudentProgram, type StudentPrograms } from 'src/app/services/studentProgramsApi';
 import { downloadProgramReport } from 'src/app/services/programReports';
 import { FullSupportGatePage } from './FullSupportGatePage';
+import { SchoolCounselorCard, useSchoolCounselor } from '../applicant/SchoolCounselor';
 import { salesMailto } from '../full-support/fullSupportSales';
 import { ProgramPayments } from './ProgramPayments';
-import { latestPrograms, programDisplayName, programUrl, selectProgramEnrollment } from './programModel';
-import { FsShell, ProgramSwitcher, useMentorChat, useNow } from './fsShell';
+import { canShowSchoolCounselor, latestPrograms, programDisplayName, programUrl, selectProgramEnrollment } from './programModel';
+import { FsShell, ProgramSwitcher, useProgramChat, useNow } from './fsShell';
 import { LessonsTab, MentorsTab, OverviewTab, ProgramsTab, TasksTab, type FsTab, type TabProps } from './fsTabs';
 import { LessonRow, Pill, TaskRow } from './fsParts';
 import { date, orderLessons, primaryMentor } from './fsModel';
@@ -38,7 +38,8 @@ export default function MyProgramsStudentPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const now = useNow();
-  const chat = useMentorChat();
+  const chat = useProgramChat();
+  const school = useSchoolCounselor();
   const [downloading, setDownloading] = useState(false);
 
   const { refetch } = q;
@@ -48,6 +49,8 @@ export default function MyProgramsStudentPage() {
   const requested = params.get('program') || (legacy ? 'full_support' : null);
   const requestedEnrollment = params.get('enrollment');
   const program = selectProgramEnrollment(data?.programs ?? [], requested, requestedEnrollment);
+  const counselor = program && canShowSchoolCounselor(program) ? school.counselor : null;
+  const counselorChat = counselor?.conversationId;
 
   // Back from CLICK: poll until the enrollment turns active (2 minutes at most).
   const returned = params.get('programPayment') === 'returned';
@@ -63,9 +66,11 @@ export default function MyProgramsStudentPage() {
 
   const canUse = (tool: string) => !program || (program.capabilities ?? program.enabledTools ?? ALL_TOOLS).includes(tool);
   const tabs: FsTab[] = program
-    ? (['overview', 'programs', 'lessons', 'tasks', 'mentors'] as FsTab[]).filter((t) => (t === 'lessons' || t === 'tasks' ? canUse(t) : true))
+    ? (['overview', 'programs', 'lessons', 'tasks', counselor ? 'counselor' : 'mentors'] as FsTab[]).filter((t) => (t === 'lessons' || t === 'tasks' ? canUse(t) : true))
     : [];
-  const asked = params.get('tab') as FsTab | null;
+  const requestedTab = params.get('tab') as FsTab | null;
+  // Old bookmarks to the team tab should open the student's current contact.
+  const asked = requestedTab === 'mentors' && counselor ? 'counselor' : requestedTab;
   const tab: FsTab = asked && tabs.includes(asked) ? asked : 'overview';
   const goTab = (t: FsTab) => {
     const next = new URLSearchParams(params);
@@ -76,7 +81,9 @@ export default function MyProgramsStudentPage() {
   };
 
   const baseTitle = legacy ? 'Full Support' : 'My Programs';
-  if (q.isLoading || (!data && q.isFetching))
+  const resolvingContact = school.loading && !school.counselor &&
+    (program && tab !== 'programs' ? canShowSchoolCounselor(program) : all.some(canShowSchoolCounselor));
+  if (q.isLoading || (!data && q.isFetching) || resolvingContact)
     return (
       <FsShell title={baseTitle} trail={baseTitle}>
         <p role="status" className="satx-state">
@@ -98,7 +105,7 @@ export default function MyProgramsStudentPage() {
     );
 
   // Full Support route, not enrolled in Full Support: sales and payment.
-  if (legacy && !program) return <FullSupportGatePage programs={all} now={now} />;
+  if (legacy && !program) return <FullSupportGatePage programs={all} now={now} counselor={school.counselor} />;
 
   const shared = !!(data.unscopedSessions.length || data.unscopedTasks.length || data.unscopedMilestones?.length);
   const sharedSection = shared && <SharedHistory data={data} now={now} />;
@@ -123,7 +130,7 @@ export default function MyProgramsStudentPage() {
               You don’t have an enrollment for that program. Your available programs are below.
             </p>
           )}
-          <ProgramsTab programs={all} now={now} />
+          <ProgramsTab programs={all} now={now} counselor={school.counselor} />
           {sharedSection}
         </div>
       </FsShell>
@@ -132,7 +139,7 @@ export default function MyProgramsStudentPage() {
   const name = programDisplayName(program);
   const mentor = primaryMentor(program, now);
   const contact = salesMailto(undefined);
-  const tabProps: TabProps = { program, now, canUse, onMessage: chat.open, goTab, contact };
+  const tabProps: TabProps = { program, now, canUse, onMessage: chat.open, goTab, contact, counselor };
   const [stateLabel, stateTone] = STATE[program.state];
   const download = async () => {
     setDownloading(true);
@@ -175,6 +182,11 @@ export default function MyProgramsStudentPage() {
               <MessageCircle size={16} aria-hidden /> Message mentor
             </button>
           )}
+          {counselorChat && tab !== 'counselor' && tab !== 'overview' && (
+            <button type="button" className="satx-btn satx-btn--primary" onClick={() => chat.openExisting(counselorChat)}>
+              <MessageCircle size={16} aria-hidden /> Message counselor
+            </button>
+          )}
         </>
       }
       tabs={tabs}
@@ -184,7 +196,7 @@ export default function MyProgramsStudentPage() {
         <ProgramPayments />
         {paymentNotice}
         {program.state === 'scheduled' && (
-          <p className="satx-card fs-notice">Your program starts {date(program.startsAt)}. Your mentors and schedule are below.</p>
+          <p className="satx-card fs-notice">Your program starts {date(program.startsAt)}. {!counselor && 'Your mentors and schedule are below.'}</p>
         )}
         {(program.state === 'expired' || program.state === 'revoked') && (
           <p className="satx-card fs-notice">
@@ -198,7 +210,8 @@ export default function MyProgramsStudentPage() {
         {tab === 'lessons' && <LessonsTab {...tabProps} />}
         {tab === 'tasks' && <TasksTab {...tabProps} />}
         {tab === 'mentors' && <MentorsTab {...tabProps} />}
-        {tab === 'programs' && <ProgramsTab programs={all} now={now} currentId={program.id} />}
+        {tab === 'counselor' && counselor && <SchoolCounselorCard counselor={counselor} />}
+        {tab === 'programs' && <ProgramsTab programs={all} now={now} currentId={program.id} counselor={school.counselor} />}
         {tab === 'overview' && sharedSection}
       </div>
       {chat.modal}
@@ -214,8 +227,8 @@ function SharedHistory({ data, now }: { data: StudentPrograms; now: number }) {
     <section className="satx-card" aria-labelledby="fs-shared-title">
       <div className="satx-card-head">
         <div>
-          <h2 id="fs-shared-title">Other mentoring work</h2>
-          <p className="satx-muted">Earlier lessons and tasks that aren’t linked to a program. They stay together here.</p>
+          <h2 id="fs-shared-title">Other lessons and tasks</h2>
+          <p className="satx-muted">These items aren’t linked to a specific program.</p>
         </div>
       </div>
       <ul className="fs-list">

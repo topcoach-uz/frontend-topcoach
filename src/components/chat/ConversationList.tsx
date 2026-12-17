@@ -5,8 +5,10 @@ import { User, Search } from 'lucide-react';
 import { useGetConversationsQuery, chatApi } from 'src/app/services/chat/chatApi';
 import {
   Conversation,
+  ConversationKind,
   isConversationArray,
 } from 'src/app/services/chat/types';
+import { otherParticipantRole } from './conversationRole';
 import { useTypedSelector, useAppDispatch } from 'src/app/store';
 import { useSocket } from 'src/lib/socket';
 import { getLatestCreatedImg } from 'src/utils';
@@ -32,7 +34,7 @@ const ConversationList: React.FC<ConversationListProps> = ({
   selectedConversationId = null,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [segment, setSegment] = useState<'all' | 'mentors' | 'peers' | 'team'>('all');
+  const [segment, setSegment] = useState<'all' | ConversationKind>('all');
   const dispatch = useAppDispatch();
   const { data: conversationsData, isLoading } = useGetConversationsQuery(
     undefined,
@@ -116,21 +118,25 @@ const ConversationList: React.FC<ConversationListProps> = ({
     return conversation.mentor;
   };
 
-  // One glass thumb that springs between filters (iOS segmented control).
-  const segmentLens = useSegmentLens<HTMLDivElement>('[aria-selected="true"]', [segment]);
-  const segments = [
+  const kinds = new Set(conversations.map((c) => c.conversationType ?? 'MENTOR_STUDENT'));
+  const hasSchool = kinds.has('COUNSELOR_STUDENT');
+  const schoolStaff = conversations.some((c) => c.conversationType === 'COUNSELOR_STUDENT' && c.mentorId === currentUser?.id);
+  const segments = ([
     { label: 'All', value: 'all' },
-    { label: 'Mentors', value: 'mentors' },
-    { label: 'Peers', value: 'peers' },
-    { label: 'Team', value: 'team' },
-  ] as const;
+    { label: schoolStaff || kinds.size === 4 ? 'School' : 'Counselors', value: 'COUNSELOR_STUDENT' },
+    { label: 'Mentors', value: 'MENTOR_STUDENT' },
+    { label: 'Peers', value: 'PEER' },
+    { label: 'Team', value: 'ADMIN_MENTOR' },
+  ] as const).filter(({ value }) =>
+    value === 'all' || (hasSchool ? kinds.has(value) : value !== 'COUNSELOR_STUDENT'),
+  );
+  const activeSegment = segments.some(({ value }) => value === segment) ? segment : 'all';
+  const segmentLens = useSegmentLens<HTMLDivElement>('[aria-selected="true"]', [activeSegment, segments.length, schoolStaff]);
 
   const roleFiltered = useMemo(() => {
-    if (segment === 'all') return conversations;
-    if (segment === 'team') return conversations.filter((c) => c.conversationType === 'ADMIN_MENTOR');
-    if (segment === 'peers') return conversations.filter((c) => c.conversationType === 'PEER');
-    return conversations.filter((c) => c.conversationType !== 'PEER' && c.conversationType !== 'ADMIN_MENTOR');
-  }, [conversations, segment]);
+    if (activeSegment === 'all') return conversations;
+    return conversations.filter((c) => (c.conversationType ?? 'MENTOR_STUDENT') === activeSegment);
+  }, [conversations, activeSegment]);
 
   const filteredConversations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -197,7 +203,7 @@ const ConversationList: React.FC<ConversationListProps> = ({
             key={item.value}
             type="button"
             role="tab"
-            aria-selected={segment === item.value}
+            aria-selected={activeSegment === item.value}
             className={styles.segment}
             onClick={() => setSegment(item.value)}
           >
@@ -294,9 +300,9 @@ const ConversationList: React.FC<ConversationListProps> = ({
                       {conversation.mentorId === currentUser?.id ? 'Mentor · Team chat' : 'TopCoach Admin'}
                     </Text>
                   )}
-                  {conversation.conversationType === 'PEER' && (
+                  {(conversation.conversationType === 'PEER' || conversation.conversationType === 'COUNSELOR_STUDENT') && (
                     <Text type="secondary" style={{ display: 'block', fontSize: 11, marginBottom: 2 }}>
-                      Peer · Study Buddy
+                      {otherParticipantRole(conversation, currentUser?.id)}
                     </Text>
                   )}
                   <Text type="secondary" className={styles.lastMessage}>
@@ -320,7 +326,7 @@ const ConversationList: React.FC<ConversationListProps> = ({
             <Empty description={emptyText} image={Empty.PRESENTED_IMAGE_SIMPLE} />
           </div>
         ) : (
-          <div key={segment} className={styles.messengerListBody}>
+          <div key={activeSegment} className={styles.messengerListBody}>
             {list}
           </div>
         )}

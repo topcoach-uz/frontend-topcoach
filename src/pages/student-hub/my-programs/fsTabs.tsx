@@ -1,4 +1,4 @@
-/** The five views of a program: Overview, Lessons, Tasks, Mentors, Programs. */
+/** Program overview, lessons, tasks, mentors and the enrollment list. */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, CalendarDays, Check, Circle, GraduationCap, Heart, Layers, MessageCircle, Video } from 'lucide-react';
@@ -7,7 +7,9 @@ import type { SessionLogDto } from 'src/app/services/fullSupportApi';
 import { Meter } from 'src/components/sat-prep/satx/primitives';
 import { ViewTabs } from 'src/components/student-hub/ui';
 import { nextLesson, plannedMinutes } from '../full-support/fullSupportOverviewModel';
-import { programDisplayName, programUrl, safeWebUrl } from './programModel';
+import { SchoolCounselorCard } from '../applicant/SchoolCounselor';
+import type { SchoolContact } from '../applicant/schoolContact';
+import { canShowSchoolCounselor, programDisplayName, programUrl, safeWebUrl } from './programModel';
 import { ProgramsEmpty } from '../full-support/FullSupportPaymentGate';
 import {
   Avatar,
@@ -47,7 +49,7 @@ import {
 } from './fsModel';
 
 type Mentor = StudentProgram['mentors'][number];
-export type FsTab = 'overview' | 'lessons' | 'tasks' | 'mentors' | 'programs';
+export type FsTab = 'overview' | 'lessons' | 'tasks' | 'mentors' | 'counselor' | 'programs';
 
 export interface TabProps {
   program: StudentProgram;
@@ -56,6 +58,7 @@ export interface TabProps {
   onMessage: (m: Mentor) => void;
   goTab: (tab: FsTab) => void;
   contact: string;
+  counselor?: SchoolContact | null;
 }
 
 const mentorRole = (p: StudentProgram, mentorUserId?: string) => {
@@ -65,10 +68,11 @@ const mentorRole = (p: StudentProgram, mentorUserId?: string) => {
 
 // ─── Next lesson banner ──────────────────────────────────────────────
 
-function NextLessonBanner({ program, now, onMessage, goTab }: TabProps) {
+function NextLessonBanner({ program, now, onMessage, goTab, counselor }: TabProps) {
   const next = nextLesson(program.sessions, now);
   const link = next && program.state === 'active' ? safeWebUrl(next.meetingLink) : undefined;
   if (!next) {
+    if (counselor) return null;
     const m = program.mentors[0];
     return (
       <section className="satx-card fs-banner" aria-label="Next lesson">
@@ -90,7 +94,7 @@ function NextLessonBanner({ program, now, onMessage, goTab }: TabProps) {
     <section className="satx-card fs-banner" aria-label="Next lesson">
       <Tile icon={Video} />
       <div className="fs-banner__text">
-        <h2>Next lesson · {next.description || 'Mentoring session'}</h2>
+        <h2>Next lesson · {next.description || 'Program lesson'}</h2>
         <p>
           {shortDate(next.dateTime)} · {timeRange(next)} Tashkent{next.mentorName ? ` · with ${next.mentorName}` : ''}
         </p>
@@ -112,7 +116,7 @@ function NextLessonBanner({ program, now, onMessage, goTab }: TabProps) {
 // ─── Overview ────────────────────────────────────────────────────────
 
 export function OverviewTab(props: TabProps) {
-  const { program, now, canUse, onMessage, goTab } = props;
+  const { program, now, canUse, onMessage, goTab, counselor } = props;
   const ls = lessonStats(program.sessions, now);
   const tc = taskCounts(program.tasks);
   const goals = orderGoals(program.milestones);
@@ -144,7 +148,7 @@ export function OverviewTab(props: TabProps) {
           <div className="fs-progress__body">
             <figure className="fs-progress__ring">
               <HoursRing used={program.usedMinutes} allocated={program.allocatedMinutes} />
-              <figcaption>Mentoring hours used</figcaption>
+              <figcaption>{counselor ? 'Lesson hours' : 'Mentoring hours used'}</figcaption>
             </figure>
             <div className="fs-progress__side">
               <dl className="fs-stats">
@@ -183,42 +187,44 @@ export function OverviewTab(props: TabProps) {
           </div>
         </section>
 
-        <section className="satx-card fs-team" aria-labelledby="fs-team-title" style={{ ['--satx-i' as string]: 2 }}>
-          <div className="satx-card-head">
-            <h2 id="fs-team-title">Your mentor team</h2>
-            <span className="satx-count">
-              {assigned} of {slots.length} assigned
-            </span>
-          </div>
-          <ul className="fs-list">
-            {slots.map(({ role, mentor }) => (
-              <li className="fs-row" key={role + (mentor?.id ?? '')}>
-                <Avatar name={mentor?.name} role={role} />
-                <div className="fs-row__main">
-                  <span className={mentor ? 'fs-row__title' : 'fs-row__title is-muted'}>{mentor?.name || 'Not assigned yet'}</span>
-                  <span className="fs-row__meta">{roleLabel(role)} mentor</span>
-                </div>
-                <div className="fs-row__end">
-                  {mentor ? (
-                    <button type="button" className="satx-mini-btn" onClick={() => onMessage(mentor)} aria-label={`Message ${mentor.name}`}>
-                      <MessageCircle size={14} aria-hidden /> <span className="fs-hide-phone">Message</span>
-                    </button>
-                  ) : (
-                    <Pill tone="neutral">Pending</Pill>
-                  )}
-                </div>
-              </li>
-            ))}
-            {!slots.length && <li className="satx-empty">Your mentors appear here once they’re assigned.</li>}
-          </ul>
-        </section>
+        {counselor ? <SchoolCounselorCard counselor={counselor} /> : (
+          <section className="satx-card fs-team" aria-labelledby="fs-team-title" style={{ ['--satx-i' as string]: 2 }}>
+            <div className="satx-card-head">
+              <h2 id="fs-team-title">Your mentor team</h2>
+              <span className="satx-count">
+                {assigned} of {slots.length} assigned
+              </span>
+            </div>
+            <ul className="fs-list">
+              {slots.map(({ role, mentor }) => (
+                <li className="fs-row" key={role + (mentor?.id ?? '')}>
+                  <Avatar name={mentor?.name} role={role} />
+                  <div className="fs-row__main">
+                    <span className={mentor ? 'fs-row__title' : 'fs-row__title is-muted'}>{mentor?.name || 'Not assigned yet'}</span>
+                    <span className="fs-row__meta">{roleLabel(role)} mentor</span>
+                  </div>
+                  <div className="fs-row__end">
+                    {mentor ? (
+                      <button type="button" className="satx-mini-btn" onClick={() => onMessage(mentor)} aria-label={`Message ${mentor.name}`}>
+                        <MessageCircle size={14} aria-hidden /> <span className="fs-hide-phone">Message</span>
+                      </button>
+                    ) : (
+                      <Pill tone="neutral">Pending</Pill>
+                    )}
+                  </div>
+                </li>
+              ))}
+              {!slots.length && <li className="satx-empty">Your mentors appear here once they’re assigned.</li>}
+            </ul>
+          </section>
+        )}
 
         {canUse('tasks') && (
           <section className="satx-card" aria-labelledby="fs-steps-title" style={{ ['--satx-i' as string]: 3 }}>
             <div className="satx-card-head">
               <div>
                 <h2 id="fs-steps-title">Your next steps</h2>
-                <p className="satx-muted">Open a task to submit work or read your mentor’s feedback.</p>
+                <p className="satx-muted">Open a task to submit work or read {counselor ? 'feedback' : 'your mentor’s feedback'}.</p>
               </div>
               <button type="button" className="satx-link" onClick={() => goTab('tasks')}>
                 View all tasks <ArrowRight size={15} aria-hidden />
@@ -231,7 +237,7 @@ export function OverviewTab(props: TabProps) {
                 ))}
               </ul>
             ) : (
-              <p className="satx-empty">You’re all caught up. New tasks from your mentors will appear here.</p>
+              <p className="satx-empty">{counselor ? 'You’re caught up on program tasks.' : 'You’re all caught up. New tasks from your mentors will appear here.'}</p>
             )}
           </section>
         )}
@@ -239,7 +245,7 @@ export function OverviewTab(props: TabProps) {
         {canUse('milestones') && (
           <section className="satx-card fs-goals" aria-labelledby="fs-goals-title" style={{ ['--satx-i' as string]: 4 }}>
             <div className="satx-card-head">
-              <h2 id="fs-goals-title">Mentoring goals</h2>
+              <h2 id="fs-goals-title">{counselor ? 'Program goals' : 'Mentoring goals'}</h2>
               {goals.length > 0 && (
                 <span className="satx-count">
                   {goalsDone} of {goals.length} done
@@ -269,7 +275,7 @@ export function OverviewTab(props: TabProps) {
                 })}
               </ul>
             ) : (
-              <p className="satx-empty">Your mentor hasn’t added goals yet.</p>
+              <p className="satx-empty">{counselor ? 'No goals yet.' : 'Your mentor hasn’t added goals yet.'}</p>
             )}
           </section>
         )}
@@ -282,7 +288,7 @@ export function OverviewTab(props: TabProps) {
 
 type LessonFilter = 'upcoming' | 'past' | 'all';
 
-export function LessonsTab({ program, now, onMessage }: TabProps) {
+export function LessonsTab({ program, now, onMessage, counselor }: TabProps) {
   const groups = useMemo(() => orderLessons(program.sessions, now), [program.sessions, now]);
   const [filter, setFilter] = useState<LessonFilter>('all');
   const [open, setOpen] = useState<string | null>(null);
@@ -297,7 +303,7 @@ export function LessonsTab({ program, now, onMessage }: TabProps) {
         <div className="satx-card-head fs-head-wrap">
           <div>
             <h2 id="fs-lessons-title">Lessons &amp; shared notes</h2>
-            <p className="satx-muted">Attendance, teaching time and your mentor’s notes stay with each lesson.</p>
+            <p className="satx-muted">Attendance, teaching time and {counselor ? 'shared notes' : 'your mentor’s notes'} stay with each lesson.</p>
           </div>
           <ViewTabs
             className="satx-seg"
@@ -322,7 +328,7 @@ export function LessonsTab({ program, now, onMessage }: TabProps) {
           </ul>
         ) : (
           <p className="satx-empty">
-            {filter === 'upcoming' ? 'No lessons are scheduled yet. Your mentor books them here.' : filter === 'past' ? 'Lessons you’ve had will appear here.' : 'No lessons recorded for this program yet.'}
+            {filter === 'upcoming' ? 'No lessons are scheduled yet.' : filter === 'past' ? 'Lessons you’ve had will appear here.' : 'No lessons recorded for this program yet.'}
           </p>
         )}
       </section>
@@ -338,7 +344,7 @@ export function LessonsTab({ program, now, onMessage }: TabProps) {
               <div className="fs-row">
                 <DateTile iso={next.dateTime} hot />
                 <div className="fs-row__main">
-                  <span className="fs-row__title">{next.description || 'Mentoring session'}</span>
+                  <span className="fs-row__title">{next.description || 'Program lesson'}</span>
                   <span className="fs-row__meta">
                     {shortDate(next.dateTime)} · {timeRange(next)} Tashkent
                   </span>
@@ -363,9 +369,11 @@ export function LessonsTab({ program, now, onMessage }: TabProps) {
                   <Video size={17} aria-hidden /> Join lesson
                 </a>
               ) : (
-                <p className="satx-muted">{program.state === 'active' ? 'Your mentor will add the meeting link before the lesson.' : 'Meeting links are available while your program is active.'}</p>
+                <p className="satx-muted">{program.state === 'active' ? 'The meeting link will appear here before the lesson.' : 'Meeting links are available while your program is active.'}</p>
               )}
             </div>
+          ) : counselor ? (
+            <Link className="satx-link" to="/student-hub/sessions">View counselor sessions <ArrowRight size={15} aria-hidden /></Link>
           ) : (
             <p className="satx-empty">Nothing scheduled yet. Your next lesson will appear here when your mentor books it.</p>
           )}
@@ -403,7 +411,7 @@ export function LessonsTab({ program, now, onMessage }: TabProps) {
 
 // ─── Tasks ───────────────────────────────────────────────────────────
 
-export function TasksTab({ program, now }: TabProps) {
+export function TasksTab({ program, now, counselor }: TabProps) {
   const [filter, setFilter] = useState<TaskFilter>('all');
   const c = taskCounts(program.tasks);
   const ordered = orderTasks(program.tasks);
@@ -441,14 +449,14 @@ export function TasksTab({ program, now }: TabProps) {
             {filter === 'todo'
               ? 'Nothing to do right now.'
               : filter === 'review'
-                ? 'Nothing is waiting for your mentor’s review.'
+                ? 'Nothing is waiting for review.'
                 : filter === 'approved'
                   ? 'Approved work will collect here.'
-                  : 'No assignments yet. Your mentor’s tasks and feedback will appear here.'}
+                  : 'No program assignments yet.'}
           </p>
         )}
         <Link className="satx-link fs-foot-link" to="/student-hub/tasks?source=assigned">
-          Open all mentor tasks in Tasks <ArrowRight size={15} aria-hidden />
+          {counselor ? 'View all assigned tasks' : 'Open all mentor tasks in Tasks'} <ArrowRight size={15} aria-hidden />
         </Link>
       </section>
 
@@ -558,7 +566,7 @@ export function MentorsTab({ program, now, onMessage, goTab, contact }: TabProps
 
 const programIcon = (key: string) => (key === 'full_support' ? Heart : key === 'admissions' ? GraduationCap : Layers);
 
-export function ProgramCard({ p, now, current, index }: { p: StudentProgram; now: number; current?: boolean; index: number }) {
+export function ProgramCard({ p, now, current, index, counselor }: { p: StudentProgram; now: number; current?: boolean; index: number; counselor?: SchoolContact | null }) {
   const next = nextLesson(p.sessions, now);
   const todo = p.tasks.filter(isOpenTask).length;
   const assigned = mentorSlots(p).filter((s) => s.mentor).length;
@@ -583,10 +591,8 @@ export function ProgramCard({ p, now, current, index }: { p: StudentProgram; now
         <HoursRing used={p.usedMinutes} allocated={p.allocatedMinutes} size={96} />
         <dl className="fs-stats fs-stats--sm">
           <div>
-            <dt>Mentors</dt>
-            <dd>
-              {assigned} of {p.roles.length || assigned}
-            </dd>
+            <dt>{counselor ? 'Counselor' : 'Mentors'}</dt>
+            <dd>{counselor ? counselor.name || counselor.school : `${assigned} of ${p.roles.length || assigned}`}</dd>
           </div>
           <div>
             <dt>To do</dt>
@@ -610,7 +616,7 @@ export function ProgramCard({ p, now, current, index }: { p: StudentProgram; now
   );
 }
 
-export function ProgramsTab({ programs, now, currentId }: { programs: StudentProgram[]; now: number; currentId?: string }) {
+export function ProgramsTab({ programs, now, currentId, counselor }: { programs: StudentProgram[]; now: number; currentId?: string; counselor?: SchoolContact | null }) {
   const current = programs.filter((p) => p.state === 'active' || p.state === 'scheduled');
   const lessons = current
     .flatMap((p) => p.sessions.filter((s) => nextLesson([s], now)).map((s) => ({ p, s })))
@@ -631,7 +637,7 @@ export function ProgramsTab({ programs, now, currentId }: { programs: StudentPro
       {programs.length ? (
         <div className="fs-programs">
           {programs.map((p, i) => (
-            <ProgramCard key={p.id} p={p} now={now} current={p.id === currentId} index={i} />
+            <ProgramCard key={p.id} p={p} now={now} current={p.id === currentId} index={i} counselor={canShowSchoolCounselor(p) ? counselor : null} />
           ))}
         </div>
       ) : (
@@ -682,7 +688,7 @@ function ProgramLessonRow({ p, s, hot }: { p: StudentProgram; s: SessionLogDto; 
       <DateTile iso={s.dateTime} hot={hot} />
       <div className="fs-row__main">
         <Link className="fs-row__title" to={programUrl(p.program) + '&enrollment=' + encodeURIComponent(p.id) + '&tab=lessons'}>
-          {s.description || 'Mentoring session'}
+          {s.description || 'Program lesson'}
         </Link>
         <span className="fs-row__meta">
           {weekday(s.dateTime)} · {time(s.dateTime)} · {plannedMinutes(s.duration)} min{s.mentorName ? ` · ${s.mentorName}` : ''}

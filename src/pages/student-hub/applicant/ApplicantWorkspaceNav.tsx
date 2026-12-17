@@ -46,7 +46,8 @@ import { useGetMyMentoringProgramsQuery } from 'src/app/services/studentPrograms
 import { ACCOUNT_SETTINGS_PATH, MEMBERSHIP_BILLING_PATH } from 'src/lib/accountNavigation';
 import { applicantLinks, isOverviewLocation } from 'src/lib/applicantWorkspace';
 import { useJourneyExperience } from 'src/contexts/JourneyExperienceContext';
-import { programNavigation } from '../my-programs/programModel';
+import { useSchoolCounselor } from './SchoolCounselor';
+import { canShowSchoolCounselor, programNavigation } from '../my-programs/programModel';
 import OrgMembershipSidebar from '../components/OrgMembershipSidebar';
 import { applicantDegree } from './applicantOverviewModel';
 import { useApplicantOverview } from './ApplicantOverviewContext';
@@ -156,13 +157,15 @@ function useNavSections() {
   const fullSupportActive = pathname === '/student-hub/full-support' || current.get('target') === 'full-support';
   const programsActive = pathname === '/student-hub/my-programs';
   const fullSupportEnrolled = (programs.currentData?.data.programs ?? []).some((p) => p.program === 'full_support' && (p.state === 'active' || p.state === 'scheduled'));
+  const { counselor } = useSchoolCounselor();
+  const schoolSupport = counselor && programs.currentData?.data.programs.some(p => p.program === 'full_support' && canShowSchoolCounselor(p));
   const fullSupportTab = current.get('tab') || 'overview';
   const fullSupportTabs = [
     { key: 'overview', label: t('applicant.overview'), Icon: Compass },
     { key: 'programs', label: t('applicant.nav.programs', 'Programs'), Icon: Layers },
     { key: 'lessons', label: t('applicant.nav.lessons', 'Lessons'), Icon: CalendarDays },
     { key: 'tasks', label: t('applicant.nav.fsTasks', 'Tasks'), Icon: ListChecks },
-    { key: 'mentors', label: t('applicant.nav.mentors', 'Mentors'), Icon: Users },
+    schoolSupport ? { key: 'counselor', label: 'Counselor', Icon: Users } : { key: 'mentors', label: t('applicant.nav.mentors', 'Mentors'), Icon: Users },
   ];
 
   const sections: NavSection[] = [
@@ -240,7 +243,7 @@ function useNavSections() {
       phoneHidden: true,
       label: t('applicant.nav.fullSupport', 'Full Support'),
       railLabel: t('applicant.nav.fullSupport', 'Full Support'),
-      subtitle: t('applicant.nav.fullSupportSubtitle', '1:1 mentorship program'),
+      subtitle: schoolSupport ? 'School counseling' : t('applicant.nav.fullSupportSubtitle', '1:1 mentorship program'),
       RailIcon: Heart,
       to: applicantLinks.fullSupport,
       groupLabels: true,

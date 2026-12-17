@@ -1,3 +1,4 @@
+import { useCounselorOnly, SchoolCounselorCard } from './SchoolCounselor';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Skeleton } from 'antd';
 import { ArrowRight, ChevronRight, GraduationCap, Heart, ListChecks, RefreshCw, Sparkles } from 'lucide-react';
@@ -64,6 +65,7 @@ export default function ApplicantOverviewPage() {
     };
   }, [t]);
   const authUserId = useTypedSelector((state) => state.auth.profile?.id);
+  const counselor = useCounselorOnly();
   const mySessions = useGetMySessionsQuery(undefined, {
     skip: !authUserId,
     refetchOnMountOrArgChange: true,
@@ -418,7 +420,7 @@ export default function ApplicantOverviewPage() {
         <Heart size={18} strokeWidth={1.75} aria-hidden />
         <span className="ov-fs-link__text">
           <strong>{t('applicant.nav.fullSupport', 'Full Support')}</strong>
-          <span>{t('applicant.nav.fullSupportSubtitle', '1:1 mentorship program')}</span>
+          <span>{counselor ? 'School counselor · ' + (counselor.name || counselor.school) : t('applicant.nav.fullSupportSubtitle', '1:1 mentorship program')}</span>
         </span>
         <ArrowRight size={16} aria-hidden />
       </Link>
@@ -684,6 +686,7 @@ export default function ApplicantOverviewPage() {
         </div>
 
         <aside className="ov-col" aria-label={t('applicant.studyContext')}>
+          {counselor && <SchoolCounselorCard counselor={counselor} />}
           <section className="ov-card">
             <div className="ov-card__head">
               <h2>{t(next && !nextSlot ? 'applicant.nextSession' : 'applicant.yourSessions')}</h2>
@@ -727,9 +730,9 @@ export default function ApplicantOverviewPage() {
             ) : (
               <div className="ov-empty">
                 <p>{t('applicant.noSessions')}</p>
-                <Link className="ov-link" to="/mentors">
+                {counselor ? <Link className="ov-link" to={applicantLinks.sessions}>View school sessions <ArrowRight size={14} aria-hidden /></Link> : <Link className="ov-link" to="/mentors">
                   {t('applicant.findMentor')} <ArrowRight size={14} aria-hidden />
-                </Link>
+                </Link>}
               </div>
             )}
             {unratedSession && (

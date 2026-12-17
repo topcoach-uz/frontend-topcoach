@@ -181,7 +181,7 @@ export function HoursRing({ used, allocated, size }: { used: number; allocated: 
       value={allocated ? used / allocated : 0}
       label={hours(used)}
       caption={allocated ? `of ${hours(allocated)}` : 'taught'}
-      ariaLabel={allocated ? `${hours(used)} of ${hours(allocated)} mentoring hours used` : `${hours(used)} of mentoring taught`}
+      ariaLabel={allocated ? `${hours(used)} of ${hours(allocated)} used` : `${hours(used)} taught`}
     />
   );
 }
@@ -204,6 +204,8 @@ const taskAction: Record<ProgramTask['status'], string> = {
 export function TaskRow({ task, extra, compact }: { task: ProgramTask; extra?: string; compact?: boolean }) {
   const [Icon, tone] = taskIcon[task.status];
   const when = shortDate(task.deadline);
+  // The API labels unassigned template tasks “Mentor” even without an author.
+  const author = !task.mentorUserId && task.mentorName === 'Mentor' ? null : task.mentorName;
   return (
     <li className="fs-row fs-task">
       <Tile icon={Icon} tone={tone} />
@@ -211,7 +213,7 @@ export function TaskRow({ task, extra, compact }: { task: ProgramTask; extra?: s
         <Link className="fs-row__title" to={mentorTaskLink(task.id)}>
           {task.task}
         </Link>
-        <p className="fs-row__meta">{[when && `Due ${when}`, task.mentorName, extra].filter(Boolean).join(' · ')}</p>
+        <p className="fs-row__meta">{[when && `Due ${when}`, author, extra].filter(Boolean).join(' · ')}</p>
       </div>
       <div className="fs-row__end">
         <TaskPill status={task.status} />
@@ -264,7 +266,7 @@ export function LessonRow({
       <button type="button" className="fs-row fs-lesson__head" aria-expanded={open} aria-controls={panel} onClick={onToggle}>
         <DateTile iso={s.dateTime} hot={up} />
         <span className="fs-row__main">
-          <span className="fs-row__title">{s.description || 'Mentoring session'}</span>
+          <span className="fs-row__title">{s.description || 'Program lesson'}</span>
           <span className="fs-row__meta">{[shortDate(s.dateTime), time(s.dateTime), s.mentorName, length].filter(Boolean).join(' · ')}</span>
         </span>
         <span className="fs-row__end">

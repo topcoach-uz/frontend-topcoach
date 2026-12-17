@@ -5,6 +5,7 @@ import { ConversationThread } from 'src/app/services/chat/types';
 import { useTypedSelector } from 'src/app/store';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
+import { otherParticipantRole } from './conversationRole';
 import styles from './ThreadSelector.module.scss';
 
 dayjs.extend(relativeTime);
@@ -23,8 +24,8 @@ const ThreadSelector: React.FC<ThreadSelectorProps> = ({
   selectedThreadId,
 }) => {
   const currentUser = useTypedSelector((state) => state.auth.profile);
-  const { data: threadsData, isLoading: threadsLoading } = useGetThreadsQuery(conversationId);
-  const { data: conversation, isLoading: conversationLoading } = useGetConversationQuery(conversationId);
+  const { currentData: threadsData, isLoading: threadsLoading } = useGetThreadsQuery(conversationId);
+  const { currentData: conversation, isLoading: conversationLoading } = useGetConversationQuery(conversationId);
 
   const threads = threadsData?.threads || [];
 
@@ -38,8 +39,7 @@ const ThreadSelector: React.FC<ThreadSelectorProps> = ({
 
   const otherUser = getOtherUser();
   const otherUserName = otherUser?.profile?.name || otherUser?.email || 'User';
-  const isCurrentUserMentor = conversation?.mentorId === currentUser?.id;
-  const otherUserRole = isCurrentUserMentor ? 'Student' : 'Mentor';
+  const otherUserRole = otherParticipantRole(conversation, currentUser?.id);
 
   const getUnreadCount = (thread: ConversationThread) => {
     if (!currentUser?.id) return 0;

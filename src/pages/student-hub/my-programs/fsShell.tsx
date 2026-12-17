@@ -21,6 +21,7 @@ export const TAB_META: Record<FsTab, { label: string; Icon: LucideIcon }> = {
   lessons: { label: 'Lessons', Icon: CalendarDays },
   tasks: { label: 'Tasks', Icon: ListChecks },
   mentors: { label: 'Mentors', Icon: Users },
+  counselor: { label: 'Counselor', Icon: Users },
   programs: { label: 'Programs', Icon: Layers },
 };
 
@@ -233,8 +234,8 @@ export function ProgramSwitcher({
   );
 }
 
-/** Opens (or creates) the chat with a mentor in the chat modal. */
-export function useMentorChat() {
+/** Counselor threads are supplied by the school. Only mentors use find-or-create. */
+export function useProgramChat() {
   const me = useTypedSelector((state) => state.auth.profile);
   const [find, { isLoading }] = useFindOrCreateConversationMutation();
   const [conversation, setConversation] = useState<string | null>(null);
@@ -254,7 +255,7 @@ export function useMentorChat() {
   const modal = conversation ? (
     <ChatModal conversationId={conversation} open onClose={() => setConversation(null)} openToGeneralConversation onConversationChange={setConversation} />
   ) : null;
-  return { open, opening: isLoading, modal };
+  return { open, openExisting: setConversation, opening: isLoading, modal };
 }
 
 /** "Now", refreshed every minute so "Starts in…" and "In progress" stay right on an open page. */

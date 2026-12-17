@@ -35,6 +35,7 @@ import {
 } from "./ApplicantPage";
 import MentorAssignedTasks from "./MentorAssignedTasks";
 import { SchoolEssayTasks } from "./SchoolEssayFeedback";
+import { useCounselorOnly, SchoolCounselorCard } from "./SchoolCounselor";
 import YourMentors from "./YourMentors";
 import "./taskWorkspace.scss";
 import { useSegmentLens } from "src/hooks/useSegmentLens";
@@ -44,6 +45,7 @@ type TaskForm = Omit<CreateApplicationTaskRequest, "dueDate"> & {
 };
 
 export default function ApplicantTasksPage() {
+  const counselor = useCounselorOnly();
   const [params, setParams] = useSearchParams();
   const page = Math.max(1, Number(params.get("page")) || 1);
   const tasksQuery = useGetApplicationTasksQuery({ page, limit: 100 });
@@ -220,7 +222,7 @@ export default function ApplicantTasksPage() {
   return (
     <ApplicantPage
       title="Your tasks"
-      subtitle="Personal reminders and work from your mentors and school counselors."
+      subtitle={counselor ? "Personal reminders and assignments from your school counselor." : "Personal reminders and work from your mentors and school counselors."}
       actions={
         <Button type="primary" icon={<Plus size={16} />} onClick={() => open()}>
           Add task
@@ -266,7 +268,7 @@ export default function ApplicantTasksPage() {
           ))}
         </div>
         {source !== "personal" && <SchoolEssayTasks />}
-        {source !== "personal" && <YourMentors />}
+        {source !== "personal" && (counselor ? <SchoolCounselorCard counselor={counselor} /> : <YourMentors />)}
         {source !== "personal" && (
           <MentorAssignedTasks selectedTaskId={params.get("mentorTask")} />
         )}
