@@ -101,6 +101,10 @@ const ProfileDetailTab = lazy(
 );
 
 // ── status → pill variant maps ──────────────────────────────────────────────
+const hiddenDemoBadgeUserIds = new Set(
+  import.meta.env.VITE_COUNSELOR_HIDE_DEMO_BADGE_FOR_USER_IDS?.toLowerCase().split(',').map(id => id.trim()),
+);
+
 const PROFILE_STATUS_PILL: Record<string, CcPillVariant> = {
   complete: 'success',
   reviewed: 'accent',
@@ -252,7 +256,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
   const meetingProps = { ...scope, studentName };
   const demo = (profile?.settings?.demo === true && profile?.preferences?.demo === true) ||
     profile?.settings?.demoWalkthrough?.sample === true;
-  const showDemoBadge = demo && userId.toLowerCase() !== import.meta.env.VITE_COUNSELOR_HIDE_DEMO_BADGE_FOR_USER_ID;
+  const showDemoBadge = demo && !hiddenDemoBadgeUserIds.has(userId.toLowerCase());
   const rows = useMemo(() => studentProgramRows(summary, assignments.currentData?.data.programs ?? [],
     assignments.isError, ielts.currentData), [summary, assignments.currentData, assignments.isError, ielts.currentData]);
 

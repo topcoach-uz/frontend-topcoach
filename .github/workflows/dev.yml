@@ -100,8 +100,8 @@ jobs:
           # Same-origin API: caddy on the dev server proxies /api → dev backend
           VITE_API_HOST: ""
           VITE_ADMIN_PANEL_URL: https://admin.dev.topcoachuni.com/panel
-          # Suppress the profile header badge for one synthetic walkthrough account only.
-          VITE_COUNSELOR_HIDE_DEMO_BADGE_FOR_USER_ID: "4c57deb4-6d40-42b5-a5fd-c9f032612048"
+          # Only hide the counselor header badge on the selected dev walkthrough profiles.
+          VITE_COUNSELOR_HIDE_DEMO_BADGE_FOR_USER_IDS: "4c57deb4-6d40-42b5-a5fd-c9f032612048,3e0cdc37-6da7-4281-b44b-4bc135f82bdc"
           NODE_OPTIONS: --max-old-space-size=4096
         run: yarn build
 
