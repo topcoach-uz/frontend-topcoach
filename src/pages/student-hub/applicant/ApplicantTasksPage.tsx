@@ -270,7 +270,7 @@ export default function ApplicantTasksPage() {
         {source !== "personal" && <SchoolEssayTasks />}
         {source !== "personal" && (counselor ? <SchoolCounselorCard counselor={counselor} /> : <YourMentors />)}
         {source !== "personal" && (
-          <MentorAssignedTasks selectedTaskId={params.get("mentorTask")} />
+          <MentorAssignedTasks schoolName={counselor?.school} selectedTaskId={params.get("mentorTask")} />
         )}
         {showPersonal && (
           <section className="task-card" aria-label="Personal tasks">

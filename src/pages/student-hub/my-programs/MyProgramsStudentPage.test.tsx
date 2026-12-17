@@ -68,6 +68,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Student program contact', () => {
+  it('shortens the TopCoach school card without losing the scheduled session or private thread', () => {
+    school = { currentData: [{ ...seat, organization: { ...seat.organization, name: 'TopCoach Demo School' } }], isLoading: false };
+    visit();
+    const card = screen.getByRole('region', { name: 'Your school counselor' });
+    expect(card.textContent).not.toMatch(/demo/i);
+    expect(card.querySelector('h3')?.textContent).toBe('Counselor');
+    expect(card.textContent).toContain('TopCoach School');
+    expect(screen.getByRole('link', { name: 'View sessions' }).getAttribute('href')).toBe('/student-hub/sessions?meeting=visit');
+    fireEvent.click(screen.getByRole('button', { name: 'Message counselor' }));
+    expect(screen.getByRole('dialog').textContent).toBe('school-chat');
+  });
+
   it('displays a school contact and opens the existing counselor thread across program tabs', () => {
     programs[0].tasks = [{ id: 'task', task: 'Essay outline', deadline: '2099-11-10', status: 'assigned', mentorUserId: '', mentorName: 'Mentor' }];
     const { container } = visit();

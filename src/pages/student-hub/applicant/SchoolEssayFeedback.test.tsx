@@ -52,6 +52,18 @@ afterEach(() => {
 });
 
 describe("School counselor feedback in the student workspace", () => {
+  it("displays clean revision labels without changing the saved title, due date or review link", () => {
+    const review = { ...row, schoolName: "TopCoach Demo School", counselorName: "Demo Counselor",
+      snapshotTitle: "DEMO · The map that left out the stairs", dueDate: "2026-12-22" };
+    setup([review]);
+    render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><SchoolEssayTasks /></MemoryRouter>);
+    const link = screen.getByRole("link");
+    expect(link.textContent).not.toMatch(/demo/i);
+    expect(screen.getByText("The map that left out the stairs")).toBeTruthy();
+    expect(screen.getByText("Counselor · TopCoach School · Due 22 Dec 2026")).toBeTruthy();
+    expect(link.getAttribute("href")).toBe("/student-hub/essays/essay?feedback=counselor&reviewId=review");
+    expect(review.snapshotTitle).toBe("DEMO · The map that left out the stairs");
+  });
   it("shows only this student's active revision tasks with direct review links", () => {
     setup([row, { ...row, id: "old", status: "returned" }, { ...row, studentUserId: "someone", id: "private" }]);
     render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><SchoolEssayTasks /></MemoryRouter>);

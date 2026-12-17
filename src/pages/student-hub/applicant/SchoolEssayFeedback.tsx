@@ -11,6 +11,7 @@ import {
 import { useSchoolReviewList, useSchoolReviews } from "./useSchoolReviews";
 import { displayApplicantDate as date } from "./applicantDate";
 import { countWords } from "./essayWriting";
+import { schoolTaskLabels } from "./schoolTaskLabels";
 import "./schoolEssayFeedback.scss";
 
 type Review = SchoolEssayReview;
@@ -47,12 +48,15 @@ export function SchoolEssayTasks() {
   if (!open.length) return null;
   return <section className="task-card" aria-label="School essay revisions">
     <header className="task-card__head"><h2>Essay revisions <span className="task-count">{open.length}</span></h2></header>
-    {open.map(row => <Link key={row.id} className="school-essay-task"
-      to={"/student-hub/essays/" + row.essayId + "?feedback=counselor&reviewId=" + row.id}>
-      <span><strong>{row.snapshotTitle || "Essay"}</strong>
-        <small>{row.counselorName} · {row.schoolName}{due(row)}</small></span>
-      <span>Revise draft</span>
-    </Link>)}
+    {open.map(row => {
+      const labels = schoolTaskLabels(row.schoolName, row.counselorName);
+      return <Link key={row.id} className="school-essay-task"
+        to={"/student-hub/essays/" + row.essayId + "?feedback=counselor&reviewId=" + row.id}>
+        <span><strong>{labels.text(row.snapshotTitle || "") || "Essay"}</strong>
+          <small>{labels.name} · {labels.school}{due(row)}</small></span>
+        <span>Revise draft</span>
+      </Link>;
+    })}
   </section>;
 }
 

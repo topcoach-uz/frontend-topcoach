@@ -39,6 +39,7 @@ import {
   pendingExtension,
   todayInTashkent,
 } from "src/lib/taskDeadline";
+import { schoolTaskLabels } from "./schoolTaskLabels";
 
 type FileLink = { fileName: string; url: string };
 /** A file in the submission: an already-uploaded link, or a new local file. */
@@ -57,6 +58,7 @@ const EMPTY_TASKS: TaskDto[] = [];
 type AssignedTaskListProps = {
   tasks: TaskDto[];
   selectedTaskId?: string | null;
+  schoolName?: string;
   isLoading?: boolean;
   isError?: boolean;
   refetch?: () => unknown;
@@ -102,8 +104,10 @@ const errorMessage = (error: unknown, fallback: string) => {
 
 export default function MentorAssignedTasks({
   selectedTaskId,
+  schoolName,
 }: {
   selectedTaskId?: string | null;
+  schoolName?: string;
 }) {
   const query = useGetMenteeTasksQuery(undefined, {
     pollingInterval: 10000,
@@ -143,6 +147,7 @@ export default function MentorAssignedTasks({
     <AssignedTaskList
       tasks={query.data?.data ?? EMPTY_TASKS}
       selectedTaskId={selectedTaskId}
+      schoolName={schoolName}
       isLoading={query.isLoading}
       isError={query.isError}
       refetch={query.refetch}
@@ -191,6 +196,7 @@ type SubmitMode = "submit" | "revision" | "edit";
 export function AssignedTaskList({
   tasks,
   selectedTaskId,
+  schoolName,
   isLoading,
   isError,
   refetch,
@@ -216,6 +222,7 @@ export function AssignedTaskList({
   const [extensionReason, setExtensionReason] = useState("");
   const [requesting, setRequesting] = useState(false);
 
+  const labelsFor = (task: TaskDto) => schoolTaskLabels(schoolName ?? "", task.mentorName ?? "");
   const matchesSearch = (task: TaskDto) =>
     `${task.task} ${task.description ?? ""} ${task.mentorName ?? ""}`
       .toLowerCase()
@@ -458,6 +465,7 @@ export function AssignedTaskList({
       ) : (
         <div className="task-assigned-list">
           {visible.map((task) => {
+            const labels = labelsFor(task);
             const overdue = isTaskOverdue(task);
             const pending = pendingExtension(task);
             const decided = latestDecidedExtension(task);
@@ -483,7 +491,7 @@ export function AssignedTaskList({
                 <div className="task-assigned__top">
                   <div className="task-assigned__heading">
                     <div className="task-assigned__title-row">
-                      <h3>{task.task}</h3>
+                      <h3>{labels.text(task.task)}</h3>
                       <span
                         className={`task-status task-status--${task.status}`}
                       >
@@ -501,7 +509,7 @@ export function AssignedTaskList({
                       )}
                     </div>
                     <p className="task-assigned__meta">
-                      From {task.mentorName || "your advisor"} ·{" "}
+                      From {labels.name || "your advisor"} ·{" "}
                       <span
                         className={
                           overdue
@@ -603,7 +611,7 @@ export function AssignedTaskList({
                     </div>
                     {task.submissionText && (
                       <p className="task-submission__text">
-                        {task.submissionText}
+                        {labels.text(task.submissionText)}
                       </p>
                     )}
                     <FileList files={task.submissionFileUrls} flagged={flags} />
@@ -623,7 +631,7 @@ export function AssignedTaskList({
                         ? "Previous advisor feedback:"
                         : "Advisor feedback:"}
                     </strong>{" "}
-                    {task.feedback}
+                    {labels.text(task.feedback)}
                     {flags.length > 0 && (
                       <span className="task-feedback__flags">
                         {flags.length === 1
@@ -659,13 +667,13 @@ export function AssignedTaskList({
                           </div>
                           {entry.feedback && (
                             <p className="task-previous__feedback">
-                              {entry.feedback}
+                              {labels.text(entry.feedback)}
                             </p>
                           )}
                           {entry.submissionText && (
                             <p className="task-previous__text">
                               <strong>You submitted:</strong>{" "}
-                              {entry.submissionText}
+                              {labels.text(entry.submissionText)}
                             </p>
                           )}
                           <FileList
@@ -701,9 +709,9 @@ export function AssignedTaskList({
                     aria-hidden
                   />
                   <div className="task-history__main">
-                    <strong>{task.task}</strong>
+                    <strong>{labelsFor(task).text(task.task)}</strong>
                     <small>
-                      From {task.mentorName || "your advisor"} · Due{" "}
+                      From {labelsFor(task).name || "your advisor"} · Due{" "}
                       {readableDeadline(task.deadline)}
                     </small>
                   </div>
@@ -719,13 +727,13 @@ export function AssignedTaskList({
                     <summary>View submission &amp; feedback</summary>
                     {task.submissionText && (
                       <p>
-                        <strong>Your submission:</strong> {task.submissionText}
+                        <strong>Your submission:</strong> {labelsFor(task).text(task.submissionText)}
                       </p>
                     )}
                     <FileList files={task.submissionFileUrls} />
                     {task.feedback && (
                       <p className="task-history__feedback">
-                        <strong>Feedback:</strong> {task.feedback}
+                        <strong>Feedback:</strong> {labelsFor(task).text(task.feedback)}
                       </p>
                     )}
                     <FileList
@@ -754,7 +762,7 @@ export function AssignedTaskList({
         {active && (
           <div className="task-submit">
             <div className="task-submit__task">
-              <strong>{active.task.task}</strong>
+              <strong>{labelsFor(active.task).text(active.task.task)}</strong>
               <span>Due {readableDeadline(active.task.deadline)}</span>
             </div>
             {active.task.description &&
@@ -767,7 +775,7 @@ export function AssignedTaskList({
             {active.mode === "revision" && active.task.feedback && (
               <div className="task-submit__instructions is-feedback">
                 <span>Advisor feedback</span>
-                <p>{active.task.feedback}</p>
+                <p>{labelsFor(active.task).text(active.task.feedback)}</p>
               </div>
             )}
 
@@ -874,7 +882,7 @@ export function AssignedTaskList({
         {extensionTask && (
           <div className="task-submit">
             <div className="task-submit__task">
-              <strong>{extensionTask.task}</strong>
+              <strong>{labelsFor(extensionTask).text(extensionTask.task)}</strong>
               <span
                 className={
                   isTaskOverdue(extensionTask) ? "is-overdue" : undefined

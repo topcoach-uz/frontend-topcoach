@@ -9,6 +9,7 @@ import { applicantLinks } from 'src/lib/applicantWorkspace';
 import { confirmedSlot, slotLabel } from 'src/lib/orgMeetings';
 import ChatModal from 'src/components/chat/ChatModal';
 import { schoolContact, type SchoolContact } from './schoolContact';
+import { schoolTaskLabels } from './schoolTaskLabels';
 import './schoolCounselor.scss';
 
 export function useSchoolCounselor() {
@@ -29,7 +30,8 @@ export function useCounselorOnly() {
 export function SchoolCounselorCard({ counselor }: { counselor: SchoolContact }) {
   const [chat, setChat] = useState<string | null>(null);
   const { pathname } = useLocation();
-  const { school, name, meeting, conversationId } = counselor;
+  const { meeting, conversationId } = counselor;
+  const { school, name } = schoolTaskLabels(counselor.school, counselor.name);
   const slot = meeting && confirmedSlot(meeting);
   const link = applicantLinks.sessions + (meeting ? '?meeting=' + encodeURIComponent(meeting.id) : '');
   return (
