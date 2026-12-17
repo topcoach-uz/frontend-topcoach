@@ -15,9 +15,10 @@ interface Props {
   userId: string;
   school: string;
   studentName: string;
+  demo?: boolean;
 }
 
-export default function StudentReport({ orgId, userId, school, studentName }: Props) {
+export default function StudentReport({ orgId, userId, school, studentName, demo }: Props) {
   const [lang, setLang] = useState<Language>('en');
   const [saving, setSaving] = useState(false);
   const refresh = { refetchOnMountOrArgChange: 30 };
@@ -37,8 +38,9 @@ export default function StudentReport({ orgId, userId, school, studentName }: Pr
   if (queries.some(q => q.isFetching) || !data || !programs.currentData || !tasks.currentData ||
     !activity.currentData || !ielts.currentData) return <Skeleton active paragraph={{ rows: 8 }} />;
 
+  const sample = { en: 'Fictional sample data', ru: 'Демонстрационные данные', uz: 'Namunaviy ma’lumotlar' };
   const report = progressReport({
-    student: studentName, school, generatedAt: new Date(),
+    student: demo ? studentName + ' · ' + sample[lang] : studentName, school, generatedAt: new Date(),
     profile: data.profile?.completionPercentage ?? null,
     colleges: data.stats.totalApplications,
     submitted: data.stats.submittedApplications,

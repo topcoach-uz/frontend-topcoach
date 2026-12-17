@@ -177,6 +177,21 @@
   margin-top: 7px;
 }
 
+.cc-fs-task {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+
+  summary {
+    cursor: pointer;
+    color: var(--cc-accent);
+    font-weight: 600;
+  }
+
+  dl, dd { margin: 0; }
+  dt { margin-top: 8px; font-weight: 600; color: var(--cc-text); }
+  dd { white-space: pre-wrap; }
+}
+
 /* ── 6. Pipeline ───────────────────────────────────────────────────────────── */
 
 /* Aid is a fact about the application, drawn in the program's hue and always

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   Button,
@@ -46,7 +46,6 @@ import ChatModal from 'src/components/chat/ChatModal';
 import {
   useGetStudentJourneyDashboardQuery,
   useGetStudentJourneyMentorsQuery,
-  type MentorAssignments,
   useGetStudentJourneyMentorBookingsQuery,
   useGetStudentJourneyTasksQuery,
 } from 'src/app/services/student-hub/studentJourneyReadonlyApi';
@@ -54,11 +53,14 @@ import CounselorTasksPanel from '../_journey/CounselorTasksPanel';
 import { useAssignStudentTaskMutation } from 'src/app/services/orgStudentActionsApi';
 import {
   useGetStudentProgramsQuery,
+  useGetStudentIeltsDetailQuery,
   useGetStudentFullSupportDetailQuery,
   useGetStudentSatDetailQuery,
   useGetStudentResearchDetailQuery,
   type StudentProgramsResponse,
 } from 'src/app/services/counselorConsoleApi';
+import { isProgramView, studentProgramRows } from '../_programs/programRows';
+import { AcademicDetails, CommunityDetails } from '../_programs/EnrollmentDetails';
 import './StudentProfilePage.scss';
 
 const StudentReport = lazy(() => import('../_report/StudentReport'));
@@ -165,7 +167,7 @@ const sections = [
 
 // Keep existing roster links and browser history useful after regrouping the page.
 function sectionFor(view: string) {
-  if (['admissions', 'full-support', 'research', 'major-match', 'overview'].includes(view)) return 'programs';
+  if (view === 'overview' || isProgramView(view)) return 'programs';
   if (['sat', 'ielts'].includes(view)) return 'tests';
   if (view === 'sessions') return 'mentor';
   return sections.find(([key]) => key === view)?.[0] ?? 'profile';
@@ -184,6 +186,17 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
   const [params, setParams] = useSearchParams();
   const view = params.get('tab') ?? params.get('section') ?? 'profile';
   const active = sectionFor(view);
+  const navigation = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (active !== 'programs' || !navigation.current) return;
+    const frame = requestAnimationFrame(() => {
+      const nav = navigation.current;
+      if (nav && (nav.getBoundingClientRect().top < 80 || window.innerWidth <= 680)) {
+        nav.scrollIntoView({ block: 'start' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active, view]);
   const navigate = (tab: string) => {
     const next = new URLSearchParams(params);
     next.delete('section');
@@ -196,6 +209,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
   const dashboard = useGetStudentJourneyDashboardQuery(userId);
   const tasks = useGetStudentJourneyTasksQuery(userId);
   const assignments = useGetStudentJourneyMentorsQuery(userId, { skip: active !== 'mentor' && active !== 'programs' });
+  const ielts = useGetStudentIeltsDetailQuery(scope, { skip: active !== 'programs', refetchOnMountOrArgChange: 60 });
   const data = dashboard.currentData?.data;
   const profile = data?.profile;
   const summary = programs.currentData;
@@ -204,6 +218,9 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
   const { curriculum, graduationYear } = profile?.academicProfile ?? {};
   const profileStatus = profile?.profileStatus;
   const meetingProps = { ...scope, studentName };
+  const demo = profile?.settings?.demo === true && profile?.preferences?.demo === true;
+  const rows = useMemo(() => studentProgramRows(summary, assignments.currentData?.data.programs ?? [],
+    assignments.isError, ielts.currentData), [summary, assignments.currentData, assignments.isError, ielts.currentData]);
 
   if (dashboard.isError || programs.isError) {
     const denied = [programs.error, dashboard.error].some(error =>
@@ -219,14 +236,17 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
     return <div className="cc-profile"><BackLink /><Skeleton active paragraph={{ rows: 6 }} /></div>;
   }
 
+  const selected = rows.find(row => row.tab === view);
   const programDetail = view === 'admissions' ? <AdmissionsTab {...scope} />
-    : view === 'research' ? <ResearchPrepTab {...scope} />
-    : view === 'major-match' && summary?.majorMatch ? <MajorMatchTab userId={userId} />
+    : view === 'research' && summary?.research ? <ResearchPrepTab {...scope} />
+    : view === 'major-match' && summary?.majorMatch ? <MajorMatchTab userId={userId} onExit={() => navigate('programs')} />
+    : view === 'program-sat' && summary?.sat ? <SatPrepTab {...scope} />
+    : view === 'program-ielts' && ielts.currentData?.recent.length ? <IeltsPrepTab {...scope} demo={demo} />
+    : view === 'community' && summary?.community.active ? <CommunityDetails {...scope} />
     : view === 'full-support' && summary?.fullSupport ? <FullSupportTab {...scope} /> : null;
   const openTasks = tasks.currentData?.data.filter(t => t.status !== 'approved').length;
   const taskCount = tasks.currentData?.total;
   const assignmentsData = assignments.currentData?.data;
-  const activePrograms = assignmentsData?.programs ?? [];
   const back = (tab: string, title: string) => <button type="button" className="cc-detail-link" onClick={() => navigate(tab)}>
     <ArrowLeft size={15} /> {title}
   </button>;
@@ -241,13 +261,30 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
       case 'colleges':
         return <CollegeList userId={userId} />;
       case 'programs':
-        return programDetail ? <>
-          {back('programs', 'All programs')}
-          {programDetail}
-        </> : programs.isError ? <Button onClick={() => programs.refetch()}>Retry loading programs</Button> :
-          <OverviewTab {...scope} profile={profile} programs={summary}
-            programsLoading={programs.isLoading || assignments.isLoading} academicPrograms={activePrograms}
-            assignmentsError={assignments.isError} onOpenTab={navigate} />;
+        if (programs.isError) return <Button onClick={() => programs.refetch()}>Retry loading programs</Button>;
+        if (assignments.isLoading || ielts.isLoading) return <Skeleton active />;
+        return <>
+          {assignments.isError && <Button onClick={() => assignments.refetch()}>Retry loading academic enrollments</Button>}
+          {ielts.isError && <Button onClick={() => ielts.refetch()}>Retry loading IELTS activity</Button>}
+          {isProgramView(view) ? <>
+            {back('programs', 'All programs')}
+            {selected ? <>
+              <div className="cc-program-heading">
+                <h2>{selected.name}</h2>
+                <CcPill variant={selected.status === 'Involved' ? 'success' : selected.status === 'Available' ? 'info' : 'neutral'}>
+                  {selected.status}
+                </CcPill>
+              </div>
+              {selected.academicCode && <AcademicDetails {...scope} program={selected.academicCode}
+                summaryOnly={view === 'full-support' && !!summary?.fullSupport} />}
+              {programDetail}
+              {!programDetail && !selected.academicCode && selected.status !== 'Unknown' &&
+                <EmptyState>{selected.status === 'Available' ? selected.name + ' is available through this school. No coursework has started yet.'
+                  : studentName + ' has no active ' + selected.name + ' enrollment.'}</EmptyState>}
+            </> : !assignments.isError && !ielts.isError && <EmptyState>No current activity for this program</EmptyState>}
+          </> : <OverviewTab {...scope} profile={profile} programs={summary} displayRows={rows}
+            assignmentsError={assignments.isError || ielts.isError} onOpenTab={navigate} />}
+        </>;
       case 'mentor':
         return <>
           <Section title="Assigned mentors">
@@ -277,14 +314,14 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
               aria-pressed={(view === 'ielts' ? 'ielts' : 'sat') === exam}
               onClick={() => navigate(exam)}>{exam.toUpperCase()}</button>)}
           </div>
-          {view === 'ielts' ? <IeltsPrepTab {...scope} /> : <SatPrepTab {...scope} />}
+          {view === 'ielts' ? <IeltsPrepTab {...scope} demo={demo} /> : <SatPrepTab {...scope} />}
         </>;
       case 'essays':
         return <Essays userId={userId} />;
       case 'documents':
         return <Documents userId={userId} />;
       case 'report':
-        return <StudentReport {...meetingProps} school={school} />;
+        return <StudentReport {...meetingProps} school={school} demo={demo} />;
     }
   }
 
@@ -307,6 +344,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
           {graduationYear && <span className="cc-profile-headmeta-item">
             <GraduationCap size={13} /> Class of {graduationYear}{curriculum ? ` · ${curriculum}` : ''}
           </span>}
+          {demo && <CcPill variant="warning">Demo student · Fictional sample data</CcPill>}
           {profileStatus && <CcPill variant={PROFILE_STATUS_PILL[profileStatus] ?? 'neutral'}>
             {prettify(profileStatus)}
           </CcPill>}
@@ -322,7 +360,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
         <CcStat icon={<Files size={15} />} label="Documents" value={data.stats.totalDocuments}
           onClick={() => navigate('documents')} />
       </div>
-      <nav className="cc-detail-nav" aria-label="Student details">
+      <nav ref={navigation} className="cc-detail-nav" aria-label="Student details">
         <select aria-label="Student section" value={view === 'tasks' ? 'tasks' : active}
           onChange={event => navigate(event.target.value)}>
           {sections.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -364,22 +402,14 @@ function bestProgramProgress(
 const INACTIVE_DAYS_THRESHOLD = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Program → tab key. Programs with no drill-down tab map to null. */
-const PROGRAM_TAB: Record<string, string | null> = {
-  'Full Support': 'full-support',
-  Admissions: 'admissions',
-  SAT: 'sat',
-  'Research Prep': 'research',
-  'Major Match': 'major-match',
-  Community: null,
-};
-
 function programIcon(program: string, size = 15) {
   switch (program) {
     case 'Full Support':
       return <LifeBuoy size={size} />;
+    case 'Early Admissions':
     case 'Admissions':
       return <GraduationCap size={size} />;
+    case 'IELTS':
     case 'SAT':
       return <Target size={size} />;
     case 'Research Prep':
@@ -438,8 +468,7 @@ interface OverviewTabProps {
   userId: string;
   profile?: StudentProfile | null;
   programs?: StudentProgramsResponse;
-  programsLoading: boolean;
-  academicPrograms: MentorAssignments["programs"];
+  displayRows: ReturnType<typeof studentProgramRows>;
   assignmentsError: boolean;
   onOpenTab: (key: string) => void;
 }
@@ -449,8 +478,7 @@ function OverviewTab({
   userId,
   profile,
   programs,
-  programsLoading,
-  academicPrograms,
+  displayRows,
   assignmentsError,
   onOpenTab,
 }: OverviewTabProps) {
@@ -562,70 +590,6 @@ function OverviewTab({
     return out.sort((a, b) => b.date.getTime() - a.date.getTime());
   }, [fullSupport, bookingsRes, research, satDetail]);
 
-  // ── Program snapshot rows ─────────────────────────────────────────────────
-  const programRows = useMemo(() => {
-    if (!programs) return [];
-    const rows: {
-      name: string;
-      progress: number | null;
-      meta: string;
-    }[] = [];
-
-    if (programs.fullSupport) {
-      const fs = programs.fullSupport;
-      const pending = fs.tasks.pending;
-      rows.push({
-        name: 'Full Support',
-        progress: fs.milestones.progress,
-        meta: `${fs.milestones.done}/${fs.milestones.total} milestones${
-          pending > 0 ? ` · ${pending} task${pending > 1 ? 's' : ''} open` : ''
-        }`,
-      });
-    }
-    if (programs.admissions) {
-      const a = programs.admissions;
-      rows.push({
-        name: 'Admissions',
-        progress: a.progress,
-        meta: `${a.lessons.completed}/${a.lessons.total} lessons`,
-      });
-    }
-    if (programs.sat) {
-      const s = programs.sat;
-      rows.push({
-        name: 'SAT',
-        progress: s.lessonsProgress,
-        // bestScore is a 200–800 per-section score, never "/1600".
-        meta: s.bestScore
-          ? `Best section score ${s.bestScore}`
-          : `${s.questionsAttempted} questions attempted`,
-      });
-    }
-    if (programs.research) {
-      const r = programs.research;
-      rows.push({
-        name: 'Research Prep',
-        progress: r.progress,
-        // Progress counts weeks with a submission — videos/quizzes don't move it.
-        meta: `${r.weeksCompleted}/${r.totalWeeks} weeks submitted`,
-      });
-    }
-    if (programs.majorMatch) {
-      const m = programs.majorMatch;
-      rows.push({
-        name: 'Major Match',
-        progress: null,
-        meta: `${m.assessments} assessment${m.assessments === 1 ? '' : 's'}${
-          m.latestRiasecCode ? ` · ${m.latestRiasecCode}` : ''
-        }`,
-      });
-    }
-    if (programs.community?.active) {
-      rows.push({ name: 'Community', progress: null, meta: 'Active member' });
-    }
-    return rows;
-  }, [programs]);
-
   // ── Attention signals ─────────────────────────────────────────────────────
   // Mirrors the org dashboard's needs-attention rules, derived for this one
   // student from the data already on the page.
@@ -658,7 +622,6 @@ function OverviewTab({
   }, [profile, feed]);
 
   const signalsLoading =
-    (programsLoading && !programs) ||
     (tasksLoading && !tasksRes) ||
     (fsLoading && !fullSupport) ||
     (satLoading && !satDetail) ||
@@ -670,7 +633,7 @@ function OverviewTab({
     const inactiveDays = lastActive
       ? Math.floor((Date.now() - lastActive.getTime()) / DAY_MS)
       : null;
-    const enrolled = programRows.length > 0 || academicPrograms.length > 0;
+    const enrolled = displayRows.some(row => row.status === 'Involved');
 
     // NEVER claim "Never signed in" here. This page has no sign-in signal at
     // all: it infers activity from `user_daily_activity` and
@@ -680,13 +643,13 @@ function OverviewTab({
     // org-students.service.ts), which is the one trustworthy signal, and this
     // page does not have it. Inferring it from missing rows told counselors a
     // signed-in student had never logged in.
-    if (!enrolled) {
+    if (!enrolled && !assignmentsError) {
       out.push({
         reason: 'Not enrolled in a program',
         detail:
           'Nothing to track yet. Enrol them in a program to see progress here.',
       });
-    } else if (progress === 0) {
+    } else if (progress === 0 && !programs?.sat?.questionsAttempted && !displayRows.some(row => row.tab === 'program-ielts')) {
       out.push({
         reason: 'Hasn’t started any coursework',
         detail: 'Enrolled, but no program shows any progress yet.',
@@ -705,7 +668,7 @@ function OverviewTab({
       });
     }
     return out;
-  }, [lastActive, progress, programRows, academicPrograms, overdueTasks]);
+  }, [lastActive, progress, displayRows, assignmentsError, programs?.sat?.questionsAttempted, overdueTasks]);
 
   // ── Support: assigned mentor + next session ───────────────────────────────
   const nextSession = useMemo<FeedItem | null>(() => {
@@ -737,28 +700,6 @@ function OverviewTab({
     upcoming.sort((a, b) => a.date.getTime() - b.date.getTime());
     return upcoming[0] ?? null;
   }, [fullSupport, bookingsRes]);
-
-  const schoolPrograms = [
-    { code: 'admissions', name: 'Admissions', available: true },
-    { code: 'research', name: 'Research Prep', available: true },
-    { code: 'full_support', name: 'Full Support', available: false },
-    { code: 'early_admissions', name: 'Early Admissions', available: false },
-  ];
-  const displayRows = [
-    ...schoolPrograms.map(({ code, name, available }) => {
-      const active = programRows.find(row => row.name === name);
-      const involved = active || academicPrograms.some(p => p.code === code);
-      return {
-        name, progress: active?.progress ?? null, meta: active?.meta,
-        status: involved ? 'Involved' : assignmentsError ? 'Unknown' : available ? 'Available' : 'Not involved',
-        tab: active || available ? PROGRAM_TAB[name] : null,
-      };
-    }),
-    ...academicPrograms.filter(p => !schoolPrograms.some(item => item.code === p.code))
-      .map(p => ({ name: p.name || prettify(p.code), progress: null, meta: '', status: 'Involved', tab: null })),
-    ...programRows.filter(row => !schoolPrograms.some(item => item.name === row.name))
-      .map(row => ({ ...row, status: 'Involved', tab: PROGRAM_TAB[row.name] })),
-  ];
 
   const feedError = fsError || satError || researchError || bookingsError;
   const feedLoading =
@@ -812,18 +753,16 @@ function OverviewTab({
 
       {/* Program snapshot */}
       <Section title="Programs involved">
-        {assignmentsError && <p role="alert">Some academic enrollments could not be loaded.</p>}
-        {programsLoading ? <Skeleton active /> : <ul className="cc-snapshot">
+        <ul className="cc-snapshot">
             {displayRows.map((row) => {
               const tab = row.tab;
               const color = CC_PROGRAM_COLOR[row.name] ?? CC_OTHER;
               return (
-                <li key={row.name}>
+                <li key={tab}>
                   <button
                     type="button"
                     className="cc-snapshot-row"
-                    disabled={!tab}
-                    onClick={tab ? () => onOpenTab(tab) : undefined}
+                    onClick={() => onOpenTab(tab)}
                   >
                     <span
                       className="cc-snapshot-ico"
@@ -857,16 +796,12 @@ function OverviewTab({
                         {row.status}
                       </CcPill>
                     )}
-                    {tab ? (
-                      <ChevronRight size={15} className="cc-snapshot-chev" />
-                    ) : (
-                      <span className="cc-snapshot-chev" />
-                    )}
+                    <ChevronRight size={15} className="cc-snapshot-chev" />
                   </button>
                 </li>
               );
             })}
-          </ul>}
+          </ul>
       </Section>
 
       <div className="cc-profile-overview-cols">

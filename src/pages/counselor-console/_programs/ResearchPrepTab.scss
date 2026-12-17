@@ -265,6 +265,25 @@
   gap: 5px;
 }
 
+.cc-rp-details {
+  margin-top: 10px;
+  color: var(--cc-text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+
+  summary {
+    cursor: pointer;
+    color: var(--cc-accent);
+    font-weight: 600;
+  }
+
+  ol { margin: 8px 0 0; padding-left: 20px; }
+  p { margin: 6px 0 0; }
+  strong { margin-right: 5px; color: var(--cc-text); }
+  .cc-rp-instructions { white-space: pre-wrap; }
+}
+
 /* Current week — maroon, restrained. */
 .cc-rp-rung--current {
   background: var(--cc-accent-soft);

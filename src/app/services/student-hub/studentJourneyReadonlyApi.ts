@@ -2,6 +2,7 @@
  * API service for counselors/admins to view student "My Journey" data in read-only mode
  */
 import { RtkApi } from '../api';
+import type { AdmissionsProfileDto } from '../admissionsProfileApi';
 import type { StudentMentor } from '../fullSupportApi';
 import { 
   StudentProfile,
@@ -75,9 +76,15 @@ interface DashboardStats {
   totalScholarships: number;
 }
 
+export type AdmissionsFacts = Pick<AdmissionsProfileDto,
+  | 'country' | 'currentSchool' | 'gradeLevel' | 'targetDegree' | 'educationStatus'
+  | 'satScore' | 'academicInterests' | 'targetUniversities' | 'goals' | 'extracurriculars'
+>;
+
 interface StudentDashboard {
   student?: { name?: string; email?: string };
   profile: StudentProfile | null;
+  admissions?: AdmissionsFacts | null;
   stats: DashboardStats;
 }
 
