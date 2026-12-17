@@ -1,6 +1,9 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
+  /** Optional synthetic student whose counselor header omits the demo badge. */
+  readonly VITE_COUNSELOR_HIDE_DEMO_BADGE_FOR_USER_ID?: string;
+
   /** PostHog project API key (`phc_…`). Public, client-side token. Analytics is disabled when unset. */
   readonly VITE_PUBLIC_POSTHOG_KEY?: string;
   /** PostHog API host. Defaults to https://us.i.posthog.com (use https://eu.i.posthog.com for EU). */

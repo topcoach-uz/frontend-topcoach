@@ -230,6 +230,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
   const profileStatus = profile?.profileStatus;
   const meetingProps = { ...scope, studentName };
   const demo = profile?.settings?.demo === true && profile?.preferences?.demo === true;
+  const showDemoBadge = demo && userId.toLowerCase() !== import.meta.env.VITE_COUNSELOR_HIDE_DEMO_BADGE_FOR_USER_ID;
   const rows = useMemo(() => studentProgramRows(summary, assignments.currentData?.data.programs ?? [],
     assignments.isError, ielts.currentData), [summary, assignments.currentData, assignments.isError, ielts.currentData]);
 
@@ -374,7 +375,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
           {graduationYear && <span className="cc-profile-headmeta-item">
             <GraduationCap size={13} /> Class of {graduationYear}{curriculum ? ` · ${curriculum}` : ''}
           </span>}
-          {demo && <CcPill variant="warning">Demo student · Fictional sample data</CcPill>}
+          {showDemoBadge && <CcPill variant="warning">Demo student · Fictional sample data</CcPill>}
           {profileStatus && <CcPill variant={PROFILE_STATUS_PILL[profileStatus] ?? 'neutral'}>
             {prettify(profileStatus)}
           </CcPill>}
