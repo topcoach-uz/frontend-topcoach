@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { StudentProgram } from 'src/app/services/studentProgramsApi';
 import MyProgramsStudentPage from './MyProgramsStudentPage';
@@ -46,7 +46,7 @@ vi.mock('src/app/services/programReports', () => ({ downloadProgramReport: vi.fn
 vi.mock('src/app/services/fullSupportCheckoutApi', () => ({}));
 vi.mock('./ProgramPayments', () => ({ ProgramPayments: () => null }));
 
-function visit(url = '/student-hub?section=others&target=full-support') {
+function visit(url = '/student-hub?section=others&target=full-support&program=full_support') {
   return render(
     <MemoryRouter initialEntries={[url]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <MyProgramsStudentPage />
@@ -86,10 +86,8 @@ describe('Student program contact', () => {
     expect(container.textContent).toContain('2099');
     expect(container.textContent).not.toMatch(/no lessons|teaching time/i);
     expect(container.textContent).not.toMatch(/mentor/i);
-    fireEvent.click(screen.getByRole('link', { name: 'Tasks' }));
-    expect(screen.getByRole('link', { name: 'View assigned tasks' }).getAttribute('href')).toBe('/student-hub/tasks?source=assigned');
-    expect(screen.getByRole('link', { name: 'Open task: Essay outline' }).getAttribute('href')).toContain('mentorTask=task');
-    expect(container.textContent).not.toMatch(/mentor/i);
+    // Program tasks live on the shared Tasks page (no Tasks tab here).
+    expect(screen.queryByRole('link', { name: 'Tasks' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Message counselor' }));
     expect(screen.getByRole('dialog').textContent).toBe(contact.conversationId);
     expect(createMentorChat).not.toHaveBeenCalled();
@@ -112,9 +110,8 @@ describe('Student program contact', () => {
     const { container } = visit();
     expect(screen.getByRole('link', { name: 'View assigned tasks' }).getAttribute('href')).toBe('/student-hub/tasks?source=assigned');
     expect(container.textContent).not.toMatch(/caught up/i);
-    fireEvent.click(screen.getByRole('link', { name: 'Tasks' }));
-    expect(screen.getByRole('link', { name: 'View assigned tasks' }).getAttribute('href')).toBe('/student-hub/tasks?source=assigned');
-    expect(container.textContent).not.toMatch(/no program assignments|no open deadlines|0 assigned/i);
+    // No Tasks tab: assigned work opens on the shared Tasks page (link above).
+    expect(screen.queryByRole('link', { name: 'Tasks' })).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Lessons' }));
     expect(screen.getByRole('link', { name: 'View counselor sessions' }).getAttribute('href')).toBe('/student-hub/sessions');
     expect(container.textContent).not.toMatch(/no lessons|nothing scheduled/i);
@@ -141,8 +138,6 @@ describe('Student program contact', () => {
     expect(screen.getByText('Essay Instructor')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Message mentor' })).toBeTruthy();
     expect(screen.queryByText(contact.name)).toBeNull();
-    fireEvent.click(screen.getByRole('link', { name: 'Tasks' }));
-    expect(screen.getByText('No program assignments yet.')).toBeTruthy();
     expect(screen.queryByText('School assignments')).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Lessons' }));
     expect(screen.getByText('No lessons recorded for this program yet.')).toBeTruthy();
@@ -166,7 +161,7 @@ describe('Student program contact', () => {
   it('avoids flashing unassigned mentors while a school link is loading', () => {
     school = { currentData: [], isLoading: true };
     visit();
-    expect(screen.getByRole('status').textContent).toContain('Loading your programs');
+    expect(screen.getByText(/Loading your programs/)).toBeTruthy();
     expect(screen.queryByText('Your mentor team')).toBeNull();
   });
 
@@ -175,5 +170,19 @@ describe('Student program contact', () => {
     visit('/student-hub/my-programs?program=full_support&tab=programs');
     expect(screen.getByRole('article', { name: 'Full Support' }).textContent).toContain(contact.school);
     expect(screen.queryByRole('button', { name: 'Message counselor' })).toBeNull();
+  });
+});
+
+describe('Full Support navigation', () => {
+  it('opens on the program list and a card opens that program with a way back', () => {
+    visit('/student-hub?section=others&target=full-support');
+    // The list comes first: no program tabs yet.
+    expect(screen.queryByRole('navigation', { name: 'Program sections' })).toBeNull();
+    const card = screen.getByRole('article', { name: 'Full Support' });
+    fireEvent.click(within(card).getByRole('link', { name: 'Open program' }));
+    expect(screen.getByRole('navigation', { name: 'Program sections' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Tasks' })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: /All programs/ }));
+    expect(screen.queryByRole('navigation', { name: 'Program sections' })).toBeNull();
   });
 });

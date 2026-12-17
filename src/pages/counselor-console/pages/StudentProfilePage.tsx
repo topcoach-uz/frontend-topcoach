@@ -7,7 +7,6 @@ import {
   Input,
   InputNumber,
   Modal,
-  Skeleton,
   Spin,
   message,
 } from 'antd';
@@ -69,6 +68,7 @@ import {
 } from 'src/app/services/counselorConsoleApi';
 import { isProgramView, studentProgramRows } from '../_programs/programRows';
 import { AcademicDetails, CommunityDetails } from '../_programs/EnrollmentDetails';
+import { LoaderBlock } from 'src/components/loader';
 import './StudentProfilePage.scss';
 
 const StudentReport = lazy(() => import('../_report/StudentReport'));
@@ -267,7 +267,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
     }
   }
   if (!data || programs.isLoading) {
-    return <div className="cc-profile"><BackLink /><Skeleton active paragraph={{ rows: 6 }} /></div>;
+    return <div className="cc-profile"><BackLink /><LoaderBlock minHeight={420} /></div>;
   }
 
   const selected = rows.find(row => row.tab === view);
@@ -303,7 +303,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
         })} />;
       case 'programs':
         if (programs.isError) return <Button onClick={() => programs.refetch()}>Retry loading programs</Button>;
-        if (assignments.isLoading || ielts.isLoading) return <Skeleton active />;
+        if (assignments.isLoading || ielts.isLoading) return <LoaderBlock minHeight={160} />;
         return <>
           {assignments.isError && <Button onClick={() => assignments.refetch()}>Retry loading academic enrollments</Button>}
           {ielts.isError && <Button onClick={() => ielts.refetch()}>Retry loading IELTS activity</Button>}
@@ -333,7 +333,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
         return <>
           {!schoolOnly && <Section title="Assigned mentors">
             {assignments.isError ? <Button onClick={() => assignments.refetch()}>Retry loading mentors</Button>
-              : !assignmentsData ? <Skeleton active paragraph={{ rows: 1 }} />
+              : !assignmentsData ? <LoaderBlock minHeight={56} size={32} />
               : assignmentsData.mentors.length === 0 ? <EmptyState icon={<UserRound size={20} />}>No mentor assigned yet</EmptyState>
               : assignmentsData.mentors.map(mentor => (
                 <div className="cc-detail-row" key={mentor.id}>
@@ -781,7 +781,7 @@ function OverviewTab({
       {/* 1. Needs-attention banner */}
       {signalsLoading ? (
         <div className="cc-attention cc-attention--loading">
-          <Skeleton active title={false} paragraph={{ rows: 2 }} />
+          <LoaderBlock minHeight={56} size={32} />
         </div>
       ) : (tasksError || assignmentsError || feedError) && signals.length === 0 ? (
         <div className="cc-attention cc-attention--unknown">
@@ -876,7 +876,7 @@ function OverviewTab({
         {/* 2. Activity feed */}
         <Section title="Recent activity">
           {feedLoading ? (
-            <Skeleton active title={false} paragraph={{ rows: 4 }} />
+            <LoaderBlock minHeight={140} size={40} />
           ) : feedError && feed.length === 0 ? (
             <CcEmpty tone="danger"
               title="Couldn’t load activity"
@@ -929,7 +929,7 @@ function OverviewTab({
         {/* Support: assigned mentor + next session */}
         <Section title="Support">
           {feedLoading ? (
-            <Skeleton active title={false} paragraph={{ rows: 3 }} />
+            <LoaderBlock minHeight={110} size={40} />
           ) : (
             <div className="cc-support">
               <button className="cc-detail-link" onClick={() => onOpenTab('mentor')}>

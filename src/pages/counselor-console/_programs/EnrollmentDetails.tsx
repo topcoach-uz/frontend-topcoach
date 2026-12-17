@@ -1,4 +1,4 @@
-import { Alert, Button, Skeleton } from 'antd';
+import { Alert, Button } from 'antd';
 import dayjs from 'dayjs';
 import type { GetStudentProgramsArgs } from 'src/app/services/counselorConsoleApi';
 import {
@@ -6,6 +6,7 @@ import {
   useGetStudentCommunityDetailQuery,
 } from 'src/app/services/studentProgramDetailsApi';
 import { ProgramCard, ProgramTab } from './programChrome';
+import { LoaderBlock } from 'src/components/loader';
 
 const date = (value: string | null) => value ? dayjs(value).format('D MMM YYYY') : '—';
 const label = (value: string) => value.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
@@ -24,7 +25,7 @@ function Retry({ retry }: { retry: () => void }) {
 export function CommunityDetails(scope: GetStudentProgramsArgs) {
   const { currentData: data, isError, refetch } = useGetStudentCommunityDetailQuery(scope);
   if (isError) return <Retry retry={refetch} />;
-  if (!data) return <Skeleton active />;
+  if (!data) return <LoaderBlock minHeight={160} />;
 
   return <ProgramTab program="Community">
     <ProgramCard eyebrow="Community" title="Participation">
@@ -49,7 +50,7 @@ type Props = GetStudentProgramsArgs & { program: string; summaryOnly: boolean };
 export function AcademicDetails({ summaryOnly, ...scope }: Props) {
   const { currentData: data, isError, refetch } = useGetStudentAcademicDetailQuery(scope);
   if (isError) return <Retry retry={refetch} />;
-  if (!data) return <Skeleton active />;
+  if (!data) return <LoaderBlock minHeight={160} />;
   const facts: [string, string | number][] = [['Start date', date(data.startsAt)]];
   if (data.teachingEndsAt) facts.push(['Teaching ends', date(data.teachingEndsAt)]);
   if (data.accessEndsAt) facts.push(['Access ends', date(data.accessEndsAt)]);

@@ -1,4 +1,4 @@
-import { Card, Button, Table, Tag, Typography, message, Skeleton } from 'antd';
+import { Card, Button, Table, Tag, Typography, message } from 'antd';
 import { Copy, Gift, Send, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -8,6 +8,7 @@ import {
   useGetReferralHistoryQuery,
   type ReferralHistoryItem,
 } from 'src/app/services/referralApi';
+import { LoaderBlock } from 'src/components/loader';
 import { REFERRAL_DEFAULT_PERCENT } from 'src/constants/referral';
 
 import styles from './ReferralsPanel.module.scss';
@@ -118,7 +119,7 @@ export default function ReferralsPanel() {
         }
       >
         {codeLoading ? (
-          <Skeleton active paragraph={{ rows: 2 }} />
+          <LoaderBlock minHeight={120} />
         ) : (
           <>
             <div className={styles.codeRow}>
@@ -159,7 +160,7 @@ export default function ReferralsPanel() {
         title={t('settings.referrals.balanceTitle', 'Bonus earned')}
       >
         {balanceLoading ? (
-          <Skeleton active paragraph={{ rows: 1 }} />
+          <LoaderBlock minHeight={80} />
         ) : (
           <>
             <div className={styles.balance}>{usd(balance?.balanceUsd ?? 0)}</div>

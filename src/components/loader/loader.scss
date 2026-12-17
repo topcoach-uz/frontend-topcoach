@@ -1,7 +1,10 @@
-/* From Uiverse.io by Nawsome */
+/* From Uiverse.io by Nawsome — the app's single loader mark (see index.tsx). */
 .pl {
-  width: 6em;
-  height: 6em;
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+  width: 1em;
+  height: 1em;
   /* Flash guard: stay invisible for the first ~150ms. Loaders that
      resolve faster than that (cached chunks, warm queries) never paint,
      so rapid gate/Suspense transitions don't read as "flashing".
@@ -234,5 +237,55 @@
     stroke-dasharray: 0 440;
     stroke-width: 20;
     stroke-dashoffset: -440;
+  }
+}
+
+/* Section-level block */
+.pl-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  padding: 24px;
+}
+
+.pl-block__text {
+  font-size: 14px;
+  color: var(--tc-text-secondary, rgba(0, 0, 0, 0.55));
+}
+
+/* antd <Spin> renders this mark through ConfigProvider's spin.indicator
+   (src/lib/antd). antd's own dot sizes (14/20/32px) are tuned for its
+   four-dot spinner; the ring mark needs a little more room to read. */
+.ant-spin .ant-spin-dot.pl {
+  width: 1em;
+  height: 1em;
+  font-size: 32px;
+  animation: pl-appear 0.25s ease 0.15s forwards;
+}
+.ant-spin.ant-spin-sm .ant-spin-dot.pl {
+  font-size: 20px;
+}
+.ant-spin.ant-spin-lg .ant-spin-dot.pl {
+  font-size: 56px;
+}
+/* Nested spin (`<Spin spinning>children</Spin>`): antd centres the dot with
+   negative margins of half its own default size — re-centre for ours. */
+.ant-spin-nested-loading > div > .ant-spin .ant-spin-dot.pl {
+  margin: -16px;
+}
+.ant-spin-nested-loading > div > .ant-spin-sm .ant-spin-dot.pl {
+  margin: -10px;
+}
+.ant-spin-nested-loading > div > .ant-spin-lg .ant-spin-dot.pl {
+  margin: -28px;
+}
+
+/* Reduced motion: same mark, half the pace. */
+@media (prefers-reduced-motion: reduce) {
+  .pl__ring {
+    animation-duration: 4s;
   }
 }

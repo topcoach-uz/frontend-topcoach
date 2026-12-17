@@ -10,6 +10,7 @@ import {
   message,
 } from "antd";
 import type { UploadFile } from "antd";
+import { LoaderBlock } from "src/components/loader";
 import dayjs, { type Dayjs } from "dayjs";
 import {
   AlertCircle,
@@ -431,7 +432,7 @@ export function AssignedTaskList({
         />
       </div>
       {isLoading ? (
-        <p className="task-loading">Loading assigned tasks…</p>
+        <LoaderBlock minHeight={160} size={40} />
       ) : isError ? (
         <Alert
           type="error"

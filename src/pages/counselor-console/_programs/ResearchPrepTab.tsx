@@ -48,11 +48,10 @@ import {
   ProgramCard,
   ProgramMessage,
   ProgramRetry,
-  ProgramSkeletonCard,
-  ProgramSkeletonTiles,
   ProgramState,
   ProgramTab,
 } from './programChrome';
+import { LoaderBlock } from 'src/components/loader';
 import './ResearchPrepTab.scss';
 
 /* ------------------------------------------------------------------ *
@@ -189,9 +188,7 @@ export default function ResearchPrepTab({
   if (isFetching && data === undefined) {
     return (
       <ProgramTab program="Research Prep" className="cc-rp" busy>
-        <ProgramSkeletonTiles count={4} />
-        <ProgramSkeletonCard rows={3} />
-        <ProgramSkeletonCard rows={8} />
+        <LoaderBlock minHeight={720} />
       </ProgramTab>
     );
   }

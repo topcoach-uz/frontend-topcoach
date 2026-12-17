@@ -6,6 +6,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, ArrowLeft } from 'lucide-react';
 import s from './isc.module.scss';
+import { LoaderBlock, LoadingMark } from 'src/components/loader';
 import {
   useGetIscReviewerQueueQuery,
   useGetIscAdminReviewerQueueQuery,
@@ -80,7 +81,7 @@ export function ReviewerDashboard({
   ];
 
   if (isLoading) {
-    return <div className={s.emptyPanel}>Loading your queue…</div>;
+    return <LoaderBlock minHeight={320} />;
   }
 
   return (
@@ -268,7 +269,7 @@ export function FastReviewMode({
   }, [detail, seededFor]);
 
   if (queueLoading) {
-    return <div className={s.emptyPanel}>Loading your queue…</div>;
+    return <LoaderBlock minHeight={320} />;
   }
   if (queue.length === 0) {
     return <div className={s.emptyPanel}>No applications assigned to you yet.</div>;
@@ -364,7 +365,7 @@ export function FastReviewMode({
           </div>
 
           {detailLoading && (
-            <div style={{ fontSize: 12, color: '#94a3b8' }}>Loading application…</div>
+            <LoadingMark size={16} />
           )}
         </div>
 

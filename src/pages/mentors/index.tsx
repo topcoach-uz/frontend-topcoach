@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Input, Skeleton } from 'antd';
+import { Input } from 'antd';
 import { X, Search } from 'lucide-react';
 import { useTypedSelector } from 'src/app/store';
 import MainTitleDescription from 'src/components/mainTitleDesc';
+import { LoaderBlock } from 'src/components/loader';
 import { getLatestCreatedImg } from 'src/utils';
 import MentorCard from './_components/mentorCard';
 import styles from './mentors.module.scss';
@@ -330,24 +331,9 @@ export default function MentorsPage() {
           )}
 
           <div className={styles.cards}>
-            {/* Skeleton grid while mentors load — same footprint as the real
-                cards, so the grid doesn't render blank and then pop in. */}
-            {isLoading &&
-              Array.from({ length: 8 }, (_, i) => (
-                <div key={`sk-${i}`} className={styles.cardSkeleton}>
-                  <Skeleton.Image
-                    active
-                    style={{ width: '100%', height: 320 }}
-                  />
-                  <div className={styles.cardSkeletonBody}>
-                    <Skeleton
-                      active
-                      title={{ width: '60%' }}
-                      paragraph={{ rows: 2, width: ['90%', '40%'] }}
-                    />
-                  </div>
-                </div>
-              ))}
+            {/* Loader spans the whole grid at roughly one card row's height,
+                so the grid doesn't render blank and then pop in. */}
+            {isLoading && <LoaderBlock minHeight={480} style={{ gridColumn: '1 / -1' }} />}
             {!isLoading && isError && (
               <p className={styles.cardsError}>
                 {t(

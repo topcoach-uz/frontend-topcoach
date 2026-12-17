@@ -19,6 +19,7 @@ import {
 import { useGetUniversityDetailQuery } from 'src/app/services/universities';
 import { getTranslation } from 'src/lib/i18n/translationUtils';
 import { PageSkeleton } from '../../../components/loading';
+import { LoadingMark } from 'src/components/loader';
 import { useGetAllAssessmentsQuery, useGetRecommendationsQuery } from '../../../app/services/student-hub/psychometricApi';
 import { useGetMeQuery } from '../../../app/services/users';
 import NewApplicationPage from './NewApplicationPage';
@@ -75,7 +76,7 @@ const UniversityNameDisplay: React.FC<{ universityId?: string; universityName?: 
   const { t } = useTranslation();
   const { data: university, isLoading } = useGetUniversityDetailQuery(universityId || '', { skip: !universityId });
 
-  if (universityId && isLoading) return <span>Loading...</span>;
+  if (universityId && isLoading) return <LoadingMark size={14} />;
   if (universityId && university) {
     const displayName = getTranslation(university.name);
     return <>{displayName || universityName || t('studentHub.applications.unknownUniversity')}</>;

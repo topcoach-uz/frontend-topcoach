@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Button, Skeleton } from 'antd';
+import { Alert, Button } from 'antd';
 import dayjs from 'dayjs';
 import { CheckCircle2, MessageSquareText } from 'lucide-react';
 import type { StudentEssay } from 'src/app/services/student-hub/types';
@@ -10,6 +10,7 @@ import {
 } from 'src/app/services/schoolEssayReviewsApi';
 import { CcPill } from '../components/CcPill';
 import './CounselorEssayReview.scss';
+import { LoaderBlock } from 'src/components/loader';
 
 type Decision = Exclude<SchoolEssayReview['status'], 'returned'>;
 type Props = {
@@ -222,7 +223,7 @@ export function CounselorEssayReview({
 
       <aside className="cc-er-panel">
         <div className="cc-er-kicker">School counselor review</div>
-        {reason ? <p>{reason}</p> : !reviewAvailable ? (refreshing ? <Skeleton active paragraph={{ rows: 3 }} /> :
+        {reason ? <p>{reason}</p> : !reviewAvailable ? (refreshing ? <LoaderBlock minHeight={140} size={40} /> :
           <p>Reviewing is unavailable.</p>) : waiting ? <>
           <h3>Waiting for a revision</h3>
           {latest.dueDate && <p>Due {date(latest.dueDate)}</p>}

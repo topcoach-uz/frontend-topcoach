@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Button, Input, Form, Select, Row, Col, message, Skeleton } from 'antd';
+import { Button, Input, Form, Select, Row, Col, message } from 'antd';
 import { useForm } from 'antd/es/form/Form';
 import {
   ArrowLeft,
@@ -23,6 +23,7 @@ import { REFERRAL_INELIGIBLE_PAYMENT_TYPES } from 'src/constants/referral';
 import { PAYMENT_MERCHANT_RETURN_ORIGIN } from 'src/constants/paymentMerchantReturn';
 import useParamsHook from 'src/hooks/params';
 
+import { LoaderBlock } from 'src/components/loader';
 import styles from './payment.module.scss';
 
 const { Option } = Select;
@@ -271,7 +272,7 @@ function PaymentPage() {
   const summary = (
     <div className={styles.summaryInner}>
       {isQuoteLoading && !quote ? (
-        <Skeleton active paragraph={{ rows: 4 }} />
+        <LoaderBlock minHeight={180} />
       ) : quote ? (
         <>
           <div className={styles.product}>

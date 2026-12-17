@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { Alert, Button, Pagination, Skeleton } from 'antd';
+import { Alert, Button, Pagination } from 'antd';
 import { ChevronRight, Inbox } from 'lucide-react';
 import dayjs from 'dayjs';
 import {
@@ -10,6 +10,7 @@ import { CcPageHead } from '../components/CcPageHead';
 import { CcEmpty } from '../components/CcEmpty';
 import { CcPill } from '../components/CcPill';
 import './ReviewInboxPage.scss';
+import { LoaderBlock } from 'src/components/loader';
 
 const tabs = [
   ['review', 'Needs review'], ['available', 'Available drafts & files'],
@@ -72,7 +73,7 @@ function SchoolInbox({ orgId, school, branchId }: { orgId: string; school?: stri
     </div>
     {isError ? <Alert type="error" message="Couldn’t load reviews"
       action={<Button onClick={() => refetch()}>Try again</Button>} />
-      : !data ? <Skeleton active /> : !data.items.length ?
+      : !data ? <LoaderBlock minHeight={240} /> : !data.items.length ?
         <CcEmpty icon={<Inbox size={22} />} title={page > 1 ? 'No more items on this page' : queue === 'review' ? 'No work waiting for review' : 'No matching work'}
           action={page > 1 ? <Button onClick={() => navigate('page', '1')}>First page</Button> :
             queue === 'review' && data.counts.available > 0 ? <Button onClick={() => navigate('queue', 'available')}>Browse drafts and files</Button> : undefined} />

@@ -7,7 +7,6 @@
    checklist, which are Full Support's own forms. */
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Skeleton } from 'antd';
 import dayjs from 'dayjs';
 import {
   AlertTriangle,
@@ -40,10 +39,9 @@ import {
   ProgramCard,
   ProgramMessage,
   ProgramRetry,
-  ProgramSkeletonCard,
-  ProgramSkeletonTiles,
   ProgramTab,
 } from './programChrome';
+import { LoaderBlock } from 'src/components/loader';
 import './FullSupportTab.scss';
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -151,9 +149,7 @@ export default function FullSupportTab({
   if ((isFetching && detail === undefined) || (checkSchool && meetings.isFetching && !meetings.currentData)) {
     return (
       <ProgramTab program="Full Support" className="cc-fs" busy>
-        <ProgramSkeletonCard rows={1} />
-        <ProgramSkeletonTiles count={2} />
-        <ProgramSkeletonCard rows={5} />
+        <LoaderBlock minHeight={540} />
       </ProgramTab>
     );
   }
@@ -431,7 +427,7 @@ function TasksSection({
       }
     >
       {loading ? (
-        <Skeleton active paragraph={{ rows: 3 }} />
+        <LoaderBlock minHeight={160} />
       ) : error ? (
         <Quiet>Tasks didn’t load. Refresh the page to try again.</Quiet>
       ) : tasks.length === 0 ? (

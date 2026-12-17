@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button, Card, Input, Modal, Steps, Tag, message } from 'antd';
+import { LoaderBlock } from 'src/components/loader';
 import { RefreshCw, Bot, ShoppingCart, User, Boxes, Coffee, GraduationCap, PenLine, Shirt, type LucideIcon, Search } from 'lucide-react';
 import { RewardPointsBadge } from './RewardPointsBadge';
 import styles from './communityHubMock.module.scss';
@@ -186,7 +187,7 @@ export default function MyRewardsStoreView() {
 
         <div style={{ marginTop: 16 }}>
           {!selectedReward ? (
-            <div>Loading...</div>
+            <LoaderBlock minHeight={120} size={40} />
           ) : redeemStep === 0 ? (
             <div>
               <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>

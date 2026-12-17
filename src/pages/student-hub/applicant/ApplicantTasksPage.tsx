@@ -12,6 +12,7 @@ import {
 } from "antd";
 import dayjs from "dayjs";
 import { MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { LoaderBlock } from "src/components/loader";
 import { useSearchParams } from "react-router-dom";
 import {
   useCompleteTaskMutation,
@@ -466,9 +467,7 @@ export default function ApplicantTasksPage() {
         destroyOnClose
       >
         {action === "edit" && editingQuery.isLoading ? (
-          <div className="applicant-panel">
-            <p>Loading task…</p>
-          </div>
+          <LoaderBlock minHeight={240} />
         ) : action === "edit" && (editingQuery.isError || !editing) ? (
           <div className="applicant-empty">
             <h3>We couldn’t load this task.</h3>

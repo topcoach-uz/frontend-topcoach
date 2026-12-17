@@ -8,9 +8,9 @@ import {
   ProgramCard,
   ProgramMessage,
   ProgramRetry,
-  ProgramSkeletonCard,
   ProgramTab,
 } from './programChrome';
+import { LoaderBlock } from 'src/components/loader';
 
 const skills = {
   reading: 'Reading',
@@ -53,7 +53,7 @@ export default function IeltsPrepTab({ orgId, userId, demo }: GetStudentPrograms
       />
     );
   }
-  if (!data) return <ProgramSkeletonCard />;
+  if (!data) return <LoaderBlock minHeight={240} />;
   if (!data.recent.length) {
     return (
       <ProgramMessage

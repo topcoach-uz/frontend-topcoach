@@ -190,15 +190,15 @@ describe('Loading', () => {
   it('SkeletonBlock is busy and labelled for screen readers', () => {
     const out = html(<SkeletonBlock variant="list" lines={3} />);
     expect(out).toContain('aria-busy="true"');
-    expect(out).toContain('tc-visually-hidden');
-    expect(out.split('tc-skeleton__row').length - 1).toBe(3);
+    expect(out).toContain('role="status"');
+    expect(out).toContain('class="pl');
   });
 
   it('Spinner is a status with a label', () => {
     const out = html(<Spinner size={16} label="Saving" />);
     expect(out).toContain('role="status"');
     expect(out).toContain('Saving');
-    expect(out).toContain('--tc-spinner-size:16px');
+    expect(out).toContain('width:16px');
   });
 });
 

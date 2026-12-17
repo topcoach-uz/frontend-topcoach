@@ -303,21 +303,6 @@ $mm-serif: 'Iowan Old Style', 'Charter', 'Georgia', serif;
     margin: 0;
     max-width: 42ch;
   }
-
-  &__spinner {
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    border: 3px solid $mm-hairline;
-    border-top-color: $mm-brand;
-    animation: majormatch-quiz-spin 0.8s linear infinite;
-  }
-}
-
-@keyframes majormatch-quiz-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 /* ──────────────────────────────────────────────────────────────────

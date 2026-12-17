@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Alert, Button, Skeleton, message } from 'antd';
+import { Alert, Button, message } from 'antd';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Award, ChevronRight, Download, FileText, GraduationCap } from 'lucide-react';
 import {
@@ -19,6 +19,7 @@ import { isCssProfile } from 'src/lib/studentDocumentCategory';
 import { ACCESS_TOKEN } from 'src/constants/storage';
 import { CcEmpty } from '../components/CcEmpty';
 import { CcPill } from '../components/CcPill';
+import { LoaderBlock } from 'src/components/loader';
 
 const label = (s: string) => s.replace(/[_-]+/g, ' ').replace(/^./, c => c.toUpperCase());
 const date = (value: string) => new Date(value).toLocaleDateString('en', { dateStyle: 'medium' });
@@ -39,7 +40,7 @@ function MaterialCard({ title, children, query }: {
     <div className="cc-profile-card-head"><h2 className="cc-profile-card-title">{title}</h2></div>
     {query.isError ? <CcEmpty title="Couldn’t load this section" tone="danger"
       action={<Button onClick={() => query.refetch()}>Try again</Button>} />
-      : query.isLoading ? <Skeleton active paragraph={{ rows: 3 }} /> : children}
+      : query.isLoading ? <LoaderBlock minHeight={140} size={40} /> : children}
   </section>;
 }
 
@@ -234,7 +235,7 @@ export function Essays({ userId, orgId, studentName }: {
     {warning}
     {essays.isError ? <CcEmpty tone="danger" title="Couldn’t load this essay"
       action={<Button onClick={refresh}>Try again</Button>} />
-      : !essays.currentData ? <Skeleton active />
+      : !essays.currentData ? <LoaderBlock minHeight={160} />
       : !selected ? <CcEmpty title="This essay is unavailable" />
       : <CounselorEssayReview key={selected.id} orgId={orgId} userId={userId} studentName={studentName}
           essay={selected} reviews={history.filter(review => review.essayId === selected.id)}

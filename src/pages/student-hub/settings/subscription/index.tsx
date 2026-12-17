@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, Skeleton, message } from 'antd';
+import { Alert, Modal, message } from 'antd';
+import { LoaderBlock } from 'src/components/loader';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useGetMyOrgMembershipQuery } from 'src/app/services/student-hub/orgMembershipApi';
@@ -258,18 +259,7 @@ export default function SubscriptionTab() {
   if (isLoading) {
     return (
       <div className={styles.page}>
-        <div className={styles.section}>
-          <Skeleton active paragraph={{ rows: 3 }} />
-        </div>
-        <div className={styles.section}>
-          <Skeleton active paragraph={{ rows: 4 }} />
-        </div>
-        <div className={styles.section}>
-          <Skeleton active paragraph={{ rows: 2 }} />
-        </div>
-        <div className={styles.section}>
-          <Skeleton active paragraph={{ rows: 4 }} />
-        </div>
+        <LoaderBlock minHeight={480} />
       </div>
     );
   }

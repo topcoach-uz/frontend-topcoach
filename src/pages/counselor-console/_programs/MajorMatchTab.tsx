@@ -1,5 +1,6 @@
 import { Suspense, lazy } from 'react';
-import { ProgramSkeletonCard, ProgramTab } from './programChrome';
+import { ProgramTab } from './programChrome';
+import { LoaderBlock } from 'src/components/loader';
 
 const MajorMatchV2Page = lazy(() => import('../../student-hub/major-match-v2/MajorMatchV2Page'));
 
@@ -12,12 +13,7 @@ export default function MajorMatchTab({ userId, onExit }: { userId: string; onEx
   return (
     <ProgramTab program="Admissions" className="cc-mm">
       <Suspense
-        fallback={
-          <>
-            <ProgramSkeletonCard rows={2} />
-            <ProgramSkeletonCard rows={6} />
-          </>
-        }
+        fallback={<LoaderBlock minHeight={500} />}
       >
         <MajorMatchV2Page readOnly studentId={userId} onExit={onExit} />
       </Suspense>

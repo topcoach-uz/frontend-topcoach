@@ -12,7 +12,6 @@ import {
   FileText,
   GraduationCap,
   Inbox,
-  Loader2,
   Table as TableIcon,
   Users,
 } from 'lucide-react';
@@ -27,6 +26,7 @@ import {
   counselorConsoleApi,
   type OrgStudent,
 } from 'src/app/services/counselorConsoleApi';
+import { LoadingMark } from 'src/components/loader';
 import './ReportsPage.scss';
 
 type ReportKey = 'roster' | 'programs' | 'engagement';
@@ -433,7 +433,7 @@ export default function CounselorConsoleReportsPage() {
     if (!previewState || previewState.status === 'loading') {
       return (
         <div className="cc-preview-state">
-          <Loader2 size={20} className="cc-preview-spin" />
+          <LoadingMark size={24} />
           <div className="cc-preview-state-text">Loading a sample…</div>
         </div>
       );

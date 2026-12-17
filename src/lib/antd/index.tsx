@@ -1,7 +1,11 @@
-import { ConfigProvider, App } from 'antd';
+import { ConfigProvider, App, Spin } from 'antd';
+import { LoadingMark } from 'src/components/loader';
 import { PropsWithChildren } from 'react';
 import { useTypedSelector } from 'src/app/store';
 import useAntdProvider from './useAntdProvider';
+
+// Every antd <Spin> (and Table/List `loading`) draws the app's one loader mark.
+Spin.setDefaultIndicator(<LoadingMark label={null} />);
 
 function AntdProvider({ children }: PropsWithChildren) {
   const { colors, darkMode } = useTypedSelector((state) => state.layout);

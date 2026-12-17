@@ -7,6 +7,7 @@ vi.mock('react', async (importOriginal) => {
 });
 vi.mock('../CounselorConsoleContext', () => ({ useCounselorConsole: () => ({ org: { name: 'School' }, orgId: 'school', branchId: 'all' }) }));
 vi.mock('src/app/services/counselorConsoleApi', () => ({ useGetOrgAnalyticsQuery: () => ({ data: state.analytics }), useGetOrgDashboardQuery: () => ({ data: state.dashboard }) }));
+// The shared loader reads theme colours from the redux store (localStorage at import time); not under test here.
 vi.mock('../charts/ccEcharts', async (importOriginal) => ({ ...await importOriginal<any>(), CcChart: ({ option }: any) => { state.charts.push(option); return null; } }));
 import AnalyticsPage from './AnalyticsPage';
 

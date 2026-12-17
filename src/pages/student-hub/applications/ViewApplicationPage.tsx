@@ -3,6 +3,7 @@ import { Card, Button, Row, Col, Tag, Badge, Descriptions, Divider, Space, messa
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import FontAwesomeIcon from '../../../components/common/icons/FontAwesomeIcon';
+import Loader from 'src/components/loader';
 import { useGetCollegeApplicationQuery } from '../../../app/services/student-hub/applicationTrackingApi';
 import ApplicationTimeline from './components/ApplicationTimeline';
 import './ViewApplicationPage.scss';
@@ -62,14 +63,7 @@ const ViewApplicationPage: React.FC = () => {
   };
 
   if (isLoading) {
-    return (
-      <div className="view-application-loading">
-        <div className="loading-spinner">
-          <div className="spinner"></div>
-          <p>{t('studentHub.applications.loadingCollegeDetails', 'Loading college details...')}</p>
-        </div>
-      </div>
-    );
+    return <Loader height="70vh" />;
   }
 
   if (error || !application) {

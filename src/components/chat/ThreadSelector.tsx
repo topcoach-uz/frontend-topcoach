@@ -6,6 +6,7 @@ import { useTypedSelector } from 'src/app/store';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { otherParticipantRole } from './conversationRole';
+import { LoaderBlock } from 'src/components/loader';
 import styles from './ThreadSelector.module.scss';
 
 dayjs.extend(relativeTime);
@@ -56,7 +57,7 @@ const ThreadSelector: React.FC<ThreadSelectorProps> = ({
   };
 
   if (threadsLoading || conversationLoading) {
-    return <div className={styles.loading}>Loading threads...</div>;
+    return <LoaderBlock minHeight={56} size={28} />;
   }
 
   if (threads.length === 0) {

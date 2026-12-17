@@ -18,6 +18,7 @@ import {
 } from 'src/app/services/student-hub/studentJourneyReadonlyApi';
 import { CcAvatar } from '../components/CcAvatar';
 import { CcPill, type CcPillVariant } from '../components/CcPill';
+import { LoaderBlock } from 'src/components/loader';
 import './sessions-readonly.scss';
 
 interface Props {
@@ -175,7 +176,7 @@ export default function StudentSessionsReadonly({ studentUserId }: Props) {
   if (activeTab === 'upcoming') visible.reverse();
 
   if (isLoading) {
-    return <div className="cc-sess-loading">Loading sessions…</div>;
+    return <LoaderBlock minHeight={120} size={40} />;
   }
 
   return (

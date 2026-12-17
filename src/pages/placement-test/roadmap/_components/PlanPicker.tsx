@@ -1,6 +1,8 @@
 import { useGetSubscriptionPlansQuery } from 'src/app/services/subscription';
 import AvailablePlans from 'src/pages/student-hub/settings/subscription/_components/AvailablePlans';
 
+import { LoaderBlock } from 'src/components/loader';
+
 import styles from '../Roadmap.module.scss';
 
 type Props = {
@@ -31,7 +33,7 @@ export function PlanPicker({ onChoose }: Props) {
       </div>
 
       {isLoading || orderedPlans.length === 0 ? (
-        <div className={styles.plansSkeleton} aria-hidden />
+        <LoaderBlock minHeight={320} style={{ marginTop: 12 }} />
       ) : (
         <div className={styles.plansShell}>
           <AvailablePlans plans={orderedPlans} onSelectPlan={onChoose} />

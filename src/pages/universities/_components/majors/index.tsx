@@ -1,7 +1,7 @@
 import { MajorsSchema } from 'src/app/api/Api';
 import styles from './majors.module.scss';
 import { CustomText } from 'src/components/common';
-import { Skeleton } from 'antd';
+import { LoaderBlock } from 'src/components/loader';
 
 interface Props {
   majors: MajorsSchema[] | undefined;
@@ -9,92 +9,8 @@ interface Props {
 }
 
 export default function UniversityMajorSection({ majors, isLoading = false }: Props) {
-  // Show skeleton loading state when data is loading
   if (isLoading) {
-    return (
-      <div className={styles.majors}>
-        <div className={`${styles.under} ${styles.skeletonMode}`}>
-          <div className={styles.title}>
-            <Skeleton.Input 
-              active 
-              size="small" 
-              style={{ 
-                width: 120, 
-                height: 24,
-                border: 'none',
-                borderRadius: '4px'
-              }} 
-            />
-          </div>
-          <div className={styles.scrool}>
-            <div style={{ padding: '16px', paddingBottom: 0 }}>
-              <Skeleton 
-                active 
-                paragraph={{ rows: 1 }} 
-                title={false}
-                className={styles.skeletonNoBorder}
-              />
-            </div>
-            <div className={styles.content}>
-              {Array.from(Array(5)).map((_, index) => (
-                <div key={index} className={styles.major}>
-                  <Skeleton.Input 
-                    active 
-                    size="small" 
-                    style={{ 
-                      width: '80%', 
-                      height: 16,
-                      border: 'none',
-                      borderRadius: '4px'
-                    }} 
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className={`${styles.under} ${styles.skeletonMode}`}>
-          <div className={styles.title}>
-            <Skeleton.Input 
-              active 
-              size="small" 
-              style={{ 
-                width: 100, 
-                height: 24,
-                border: 'none',
-                borderRadius: '4px'
-              }} 
-            />
-          </div>
-          <div className={styles.scrool}>
-            <div style={{ padding: '16px', paddingBottom: 0 }}>
-              <Skeleton 
-                active 
-                paragraph={{ rows: 1 }} 
-                title={false}
-                className={styles.skeletonNoBorder}
-              />
-            </div>
-            <div className={styles.content}>
-              {Array.from(Array(3)).map((_, index) => (
-                <div key={index} className={styles.major}>
-                  <Skeleton.Input 
-                    active 
-                    size="small" 
-                    style={{ 
-                      width: '70%', 
-                      height: 16,
-                      border: 'none',
-                      borderRadius: '4px'
-                    }} 
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
+    return <LoaderBlock minHeight={280} />;
   }
   const underGraduateMajors = majors?.filter(
     (major) => major.type === 'undergraduate'

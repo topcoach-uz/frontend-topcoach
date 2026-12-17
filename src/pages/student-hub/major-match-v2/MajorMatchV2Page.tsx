@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { message } from 'antd';
+import { LoadingMark } from 'src/components/loader';
 import { useTranslation } from 'react-i18next';
 
 import { useStudentProfile } from '../../../hooks/useStudentHub';
@@ -284,7 +285,7 @@ const MajorMatchV2Page: React.FC<MajorMatchV2PageProps> = ({
   if (profileLoading || (readOnly && (reportLoading || statusLoading)) || (!readOnly && draftProfileKey && hydratedKey !== draftProfileKey)) {
     return (
       <div className="applicant-page applicant-specialist-page mm2__state">
-        <span className="mm2__spinner" />
+        <LoadingMark size={34} />
       </div>
     );
   }
@@ -323,7 +324,7 @@ const MajorMatchV2Page: React.FC<MajorMatchV2PageProps> = ({
       )}
       {(statusLoading || statusFetching) && step === 'intro' && !status ? (
         <div className="mm2__state">
-          <span className="mm2__spinner" />
+          <LoadingMark size={34} />
         </div>
       ) : (
         <>
@@ -370,7 +371,7 @@ const MajorMatchV2Page: React.FC<MajorMatchV2PageProps> = ({
 
           {step === 'results' && !report && !legacyResult && (
             <div className="mm2__state">
-              {reportLoading || statusLoading ? <span className="mm2__spinner" /> : <>
+              {reportLoading || statusLoading ? <LoadingMark size={34} /> : <>
                 <p className="mm2__state-title">{t('majorMatch3.results.notReady', 'Your report is not ready yet')}</p>
                 <button className="mm2__btn mm2__btn--primary" onClick={backToIntro}>{t('common.back', 'Back')}</button>
               </>}

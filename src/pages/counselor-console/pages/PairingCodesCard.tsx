@@ -6,7 +6,6 @@ import {
   InputNumber,
   Popconfirm,
   Select,
-  Skeleton,
   Tag,
   Typography,
   message,
@@ -18,6 +17,7 @@ import {
   useCreateSchoolPairingCodeMutation,
   useDisableSchoolPairingCodeMutation,
 } from "src/app/services/schoolPairingApi";
+import { LoaderBlock } from 'src/components/loader';
 import "./PairingCodesCard.scss";
 
 export function PairingCodesCard({ orgId }: { orgId: string }) {
@@ -114,7 +114,7 @@ export function PairingCodesCard({ orgId }: { orgId: string }) {
         student can use it once. Disabling it stops new connections.
       </p>
       {isLoading ? (
-        <Skeleton active paragraph={{ rows: 2 }} />
+        <LoaderBlock minHeight={100} size={40} />
       ) : isError ? (
         <Alert
           type="error"

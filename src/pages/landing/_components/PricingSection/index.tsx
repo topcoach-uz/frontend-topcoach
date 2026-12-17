@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { useGetSubscriptionPlansQuery } from 'src/app/services/subscription';
 import { useTypedSelector } from 'src/app/store';
 import { CustomText } from 'src/components/common';
+import { LoaderBlock } from 'src/components/loader';
 import { themeFontSize, themeFontWeight } from 'src/constants/theme';
 import useColors from 'src/hooks/useColors';
 import { useScreenSize } from 'src/hooks/useScreenSize';
@@ -111,10 +112,7 @@ export default function PricingSection() {
         </header>
 
         {isLoading ? (
-          <div className={styles.skeletonGrid} aria-hidden>
-            <div className={styles.skeletonCard} />
-            <div className={styles.skeletonCard} />
-          </div>
+          <LoaderBlock minHeight={440} />
         ) : (
           <div className={styles.cards}>
             {orderedPlans.map((plan) => {

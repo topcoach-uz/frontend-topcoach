@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Form, Input, Modal, Popconfirm, Upload, message } from "antd";
 import type { UploadFile } from "antd";
 import { Download, FileText, UploadCloud } from "lucide-react";
+import { LoaderBlock } from "src/components/loader";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
@@ -231,13 +232,13 @@ export default function ApplicantDocumentReviewPage() {
           <div className="applicant-section-heading"><h2>{record.fileName}</h2><Button onClick={getCurrent} icon={<Download size={16} />}>Download</Button></div>
           {previewError ? <Alert type="error" message="Preview unavailable" description="Try downloading the file." />
             : previewKind === "docx" ? <div className="applicant-document-review__docx">
-                {!docxBlob && <p>Loading document preview…</p>}
+                {!docxBlob && <LoaderBlock minHeight={320} />}
                 <div ref={docxContainerRef} />
               </div>
             : previewUrl && previewKind === "image" ? <img className="applicant-document-review__image" src={previewUrl} alt={`Preview of ${record.fileName}`} onError={() => setPreviewError(true)} />
             : previewUrl && previewKind === "pdf" ? <div className="applicant-document-review__pdf" ref={pdfContainerRef}>
-                <Document file={previewUrl} loading={<p>Loading PDF preview…</p>} error={<Alert type="error" message="Preview unavailable" description="Try downloading the file." />} onLoadSuccess={({ numPages }) => setPdfPages(numPages)}>
-                  <Page pageNumber={pdfPage} width={pdfWidth} renderTextLayer={false} renderAnnotationLayer={false} loading={<p>Loading page…</p>} />
+                <Document file={previewUrl} loading={<LoaderBlock minHeight={320} />} error={<Alert type="error" message="Preview unavailable" description="Try downloading the file." />} onLoadSuccess={({ numPages }) => setPdfPages(numPages)}>
+                  <Page pageNumber={pdfPage} width={pdfWidth} renderTextLayer={false} renderAnnotationLayer={false} loading={<LoaderBlock minHeight={320} />} />
                 </Document>
                 {pdfPages > 1 && <div className="applicant-document-review__pager">
                   <Button disabled={pdfPage === 1} onClick={() => setPdfPage((page) => page - 1)}>Previous</Button>
@@ -247,7 +248,7 @@ export default function ApplicantDocumentReviewPage() {
               </div>
             : previewKind === "doc" ? <div className="applicant-empty"><FileText size={36} /><p>Older Word (.doc) files can’t be previewed in the browser. Download it, or save it as .docx or PDF and upload a new version.</p></div>
             : previewKind === "none" ? <div className="applicant-empty"><FileText size={36} /><p>Preview is available for PDF, Word (.docx) and image files. Download this file to review it.</p></div>
-            : <p>Loading preview…</p>}
+            : <LoaderBlock minHeight={320} />}
         </div>}
         {tab === "feedback" && <div className="applicant-panel applicant-document-review">
           {school.isError && <Alert type="warning" message="Couldn’t load school feedback"

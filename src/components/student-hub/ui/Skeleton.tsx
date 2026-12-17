@@ -1,52 +1,22 @@
-import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoaderBlock, LoadingMark } from 'src/components/loader';
 
 export interface SkeletonBlockProps {
-  /** panel: a title and text lines; list: rows with an avatar dot; tiles: a grid of stat-sized blocks. */
+  /** Shape hint, used only to reserve roughly the height the content will take. */
   variant?: 'panel' | 'list' | 'tiles';
   lines?: number;
 }
 
-/** Loading placeholder that keeps the page's shape. The shimmer rests under reduced motion. */
+/**
+ * Section loading state. Renders the app's single loader mark (see
+ * src/components/loader) in a block sized like the content it stands in for,
+ * so the page doesn't jump when data arrives.
+ */
 export function SkeletonBlock({ variant = 'panel', lines = 4 }: SkeletonBlockProps) {
-  const { t } = useTranslation();
-  const label = <span className="tc-visually-hidden">{t('studentUi.loading', 'Loading…')}</span>;
   const count = Math.max(1, lines);
-
-  if (variant === 'list') {
-    return (
-      <div className="tc-skeleton" aria-busy="true">
-        {label}
-        {Array.from({ length: count }, (_, i) => (
-          <div className="tc-skeleton__row" key={i} aria-hidden>
-            <span className="tc-skeleton__dot" />
-            <span className={`tc-skeleton__line${i % 2 ? ' tc-skeleton__line--short' : ''}`} />
-          </div>
-        ))}
-      </div>
-    );
-  }
-  if (variant === 'tiles') {
-    return (
-      <div className="tc-skeleton" aria-busy="true">
-        {label}
-        <div className="tc-skeleton__tiles" aria-hidden>
-          {Array.from({ length: count }, (_, i) => (
-            <span className="tc-skeleton__tile" key={i} />
-          ))}
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="tc-skeleton" aria-busy="true">
-      {label}
-      <span className="tc-skeleton__line tc-skeleton__line--title" aria-hidden />
-      {Array.from({ length: count }, (_, i) => (
-        <span className={`tc-skeleton__line${i === count - 1 ? ' tc-skeleton__line--short' : ''}`} key={i} aria-hidden />
-      ))}
-    </div>
-  );
+  const perLine = variant === 'list' ? 44 : variant === 'tiles' ? 28 : 24;
+  const minHeight = Math.max(160, Math.min(420, 48 + count * perLine));
+  return <LoaderBlock minHeight={minHeight} className="tc-loading-block" />;
 }
 
 export interface SpinnerProps {
@@ -55,13 +25,8 @@ export interface SpinnerProps {
   label?: string;
 }
 
-/** Inline spinner for buttons and small areas. Stops under reduced motion. */
+/** Inline loader for buttons and small areas — the same mark, small. */
 export function Spinner({ size = 24, label }: SpinnerProps) {
   const { t } = useTranslation();
-  return (
-    <span role="status">
-      <span className="tc-spinner" style={{ '--tc-spinner-size': `${size}px` } as CSSProperties} aria-hidden />
-      <span className="tc-visually-hidden">{label ?? t('studentUi.loading', 'Loading…')}</span>
-    </span>
-  );
+  return <LoadingMark size={size} label={label ?? t('studentUi.loading', 'Loading…')} />;
 }

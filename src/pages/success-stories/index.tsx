@@ -6,6 +6,7 @@ import { CustomText } from 'src/components/common';
 import { themeFontWeight } from 'src/constants/theme';
 import useApi from 'src/hooks/useApi';
 import useColors from 'src/hooks/useColors';
+import { LoaderBlock } from 'src/components/loader';
 import styles from './SuccessStories.module.scss';
 import MyCard from './_components/MyCard';
 import { MediaSchema } from 'src/app/api/Api';
@@ -49,10 +50,7 @@ export default function SuccessStoriesPage() {
               ))}
             </ul>
           ) : (
-            <div className={styles.loadingState}>
-              <div className={styles.loadingSpinner}></div>
-              <div>Loading inspiring success stories...</div>
-            </div>
+            <LoaderBlock minHeight={400} text="Loading inspiring success stories..." />
           )}
           
           <div className={styles.paginationWrapper}>

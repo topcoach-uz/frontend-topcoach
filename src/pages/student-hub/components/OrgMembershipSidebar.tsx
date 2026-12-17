@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { SCHOOL_SETTINGS_PATH } from 'src/lib/accountNavigation';
 import { Building2, Eye } from 'lucide-react';
+import { LoaderBlock } from 'src/components/loader';
 import { useGetMyOrgMembershipQuery } from '../../../app/services/student-hub/orgMembershipApi';
 import './OrgMembershipSidebar.scss';
 
@@ -59,7 +60,7 @@ const OrgMembershipSidebar: React.FC<OrgMembershipSidebarProps> = ({
   }, [memberships, skip, refetch, now]);
 
   if (skip) return null;
-  if (isLoading) return details ? <p role="status">{t('studentHub.orgMembership.loading', 'Loading school details…')}</p> : null;
+  if (isLoading) return details ? <LoaderBlock minHeight={96} size={32} /> : null;
 
   // A student with no organization is the common case and gets nothing. An
   // error is different: we do not know whether they have one, so say that

@@ -1,4 +1,4 @@
-import { Breadcrumb, Flex, Skeleton } from 'antd';
+import { Breadcrumb, Flex } from 'antd';
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 import React, { useMemo } from 'react';
@@ -9,6 +9,7 @@ import {
 } from 'src/app/api/Api';
 import { useTypedSelector } from 'src/app/store';
 import { CustomButton, CustomText } from 'src/components/common';
+import { LoaderBlock } from 'src/components/loader';
 import styles from './overview.module.scss';
 import RichTextRenderer from '../detail/richText';
 import { LikeIcon } from 'src/components/icons';
@@ -68,131 +69,7 @@ const UnivercityDetailOverview = React.memo(function UnivercityDetailOverview({
   if (isLoading) {
     return (
       <div className={styles.overview}>
-        <Skeleton.Button 
-          active 
-          size="default" 
-          style={{ 
-            width: 80, 
-            height: 32, 
-            marginBottom: 24,
-            border: 'none',
-            borderRadius: '8px'
-          }} 
-        />
-        <Flex gap={16} vertical>
-          <Skeleton.Input 
-            active 
-            size="default" 
-            style={{ 
-              width: 200, 
-              height: 24, 
-              marginBottom: 8,
-              border: 'none',
-              borderRadius: '4px'
-            }} 
-          />
-          <Skeleton 
-            active 
-            paragraph={{ rows: 2, width: ['100%', '80%'] }} 
-            title={false}
-            className={styles.skeletonNoBorder}
-          />
-          
-          <Skeleton.Input 
-            active 
-            size="default" 
-            style={{ 
-              width: 200, 
-              height: 24, 
-              marginTop: 16, 
-              marginBottom: 8,
-              border: 'none',
-              borderRadius: '4px'
-            }} 
-          />
-          <Skeleton 
-            active 
-            paragraph={{ rows: 1, width: '60%' }} 
-            title={false}
-            className={styles.skeletonNoBorder}
-          />
-          
-          <Skeleton.Input 
-            active 
-            size="default" 
-            style={{ 
-              width: 200, 
-              height: 24, 
-              marginTop: 16, 
-              marginBottom: 8,
-              border: 'none',
-              borderRadius: '4px'
-            }} 
-          />
-          <Skeleton 
-            active 
-            paragraph={{ rows: 1, width: '40%' }} 
-            title={false}
-            className={styles.skeletonNoBorder}
-          />
-          
-          <Skeleton.Input 
-            active 
-            size="default" 
-            style={{ 
-              width: 200, 
-              height: 24, 
-              marginTop: 16, 
-              marginBottom: 8,
-              border: 'none',
-              borderRadius: '4px'
-            }} 
-          />
-          <Skeleton 
-            active 
-            paragraph={{ rows: 1, width: '30%' }} 
-            title={false}
-            className={styles.skeletonNoBorder}
-          />
-          
-          <Skeleton.Input 
-            active 
-            size="default" 
-            style={{ 
-              width: 200, 
-              height: 24, 
-              marginTop: 16, 
-              marginBottom: 8,
-              border: 'none',
-              borderRadius: '4px'
-            }} 
-          />
-          <Skeleton 
-            active 
-            paragraph={{ rows: 3, width: ['100%', '90%', '70%'] }} 
-            title={false}
-            className={styles.skeletonNoBorder}
-          />
-          
-          <Skeleton.Input 
-            active 
-            size="default" 
-            style={{ 
-              width: 200, 
-              height: 24, 
-              marginTop: 16, 
-              marginBottom: 8,
-              border: 'none',
-              borderRadius: '4px'
-            }} 
-          />
-          <Skeleton 
-            active 
-            paragraph={{ rows: 2, width: ['100%', '80%'] }} 
-            title={false}
-            className={styles.skeletonNoBorder}
-          />
-        </Flex>
+        <LoaderBlock minHeight={480} />
       </div>
     );
   }

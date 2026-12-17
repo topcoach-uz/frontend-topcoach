@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert, Button, Form, Input, Modal, Skeleton, message } from "antd";
+import { Alert, Button, Form, Input, Modal, message } from "antd";
 import { useGetMeQuery } from "src/app/services/users";
 import {
   useGetStudentJourneyTasksQuery,
@@ -7,6 +7,7 @@ import {
 } from "src/app/services/student-hub/studentJourneyReadonlyApi";
 import { useReviewStudentTaskMutation } from "src/app/services/orgStudentActionsApi";
 import { CcPill } from "../components/CcPill";
+import { LoaderBlock } from 'src/components/loader';
 import "./CounselorTasksPanel.scss";
 import { hostName } from "src/app/services/api/const";
 
@@ -75,7 +76,7 @@ export default function CounselorTasksPanel({
     }
   }
 
-  if (isLoading) return <Skeleton active />;
+  if (isLoading) return <LoaderBlock minHeight={160} />;
   if (isError)
     return (
       <Alert

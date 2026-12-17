@@ -1,6 +1,5 @@
 import { useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Skeleton } from 'antd';
 import {
   Users,
   UserCheck,
@@ -38,6 +37,7 @@ import {
   type EChartsCoreOption,
 } from '../charts/ccEcharts';
 import { ccRampFor } from '../colors';
+import { LoaderBlock } from 'src/components/loader';
 import './DashboardPage.scss';
 
 /* One chart system — the dashboard's enrollment trend renders through the same
@@ -344,32 +344,12 @@ export default function CounselorConsoleDashboardPage() {
     );
   }
 
-  // ── Loading: AntD skeletons for the stat row + panels ──
+  // ── Loading: the shared loader, holding the stat row + panels' height ──
   if (isLoading) {
     return (
       <div className="cc-dash">
         {header}
-        {/* Band-shaped, matching the real KPI row it replaces — and 5 cells,
-            not 6, so the count doesn't change when data lands. */}
-        <div className="cc-dash-skel-band" aria-hidden>
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="cc-dash-skel-stat">
-              <Skeleton
-                active
-                title={{ width: '52%' }}
-                paragraph={{ rows: 2, width: ['80%', '40%'] }}
-              />
-            </div>
-          ))}
-        </div>
-        <div className="cc-dash-panels">
-          <div className="cc-dash-card">
-            <Skeleton active title paragraph={{ rows: 6 }} />
-          </div>
-          <div className="cc-dash-card">
-            <Skeleton active title paragraph={{ rows: 6 }} />
-          </div>
-        </div>
+        <LoaderBlock minHeight={440} />
       </div>
     );
   }
@@ -529,18 +509,7 @@ export default function CounselorConsoleDashboardPage() {
 
   /* Named rows: bar length IS the printed percentage. */
   const namedBlock = studentsLoading ? (
-    <div className="cc-dash-prog-list" aria-hidden>
-      {Array.from({ length: Math.min(totalStudents, 4) || 3 }).map((_, i) => (
-        <div key={i} className="cc-dash-prog-skel">
-          <Skeleton
-            active
-            avatar={{ size: 34 }}
-            title={{ width: '38%' }}
-            paragraph={{ rows: 1, width: ['70%'] }}
-          />
-        </div>
-      ))}
-    </div>
+    <LoaderBlock minHeight={180} size={40} />
   ) : (
     <>
       {studentsError || students.length === 0 ? (
@@ -764,9 +733,7 @@ export default function CounselorConsoleDashboardPage() {
             </div>
 
             {!useNamedList && analyticsLoading ? (
-              <div className="cc-dash-prog-list" aria-hidden>
-                <Skeleton active title={{ width: '30%' }} paragraph={{ rows: 3 }} />
-              </div>
+              <LoaderBlock minHeight={140} size={40} />
             ) : totalStudents === 0 || (!useNamedList && bandTotal === 0) ? (
               <CcEmpty
                 icon={<GraduationCap size={20} />}
@@ -848,13 +815,7 @@ export default function CounselorConsoleDashboardPage() {
                 </span>
 
                 {useNamedList && studentsLoading ? (
-                  <div className="cc-dash-prog-list" aria-hidden>
-                    <Skeleton
-                      active
-                      title={{ width: '35%' }}
-                      paragraph={{ rows: 3 }}
-                    />
-                  </div>
+                  <LoaderBlock minHeight={140} size={40} />
                 ) : useNamedList && !studentsError && completionRows.length ? (
                   <>
                     {/* Least-complete first, so the next action is the top row.

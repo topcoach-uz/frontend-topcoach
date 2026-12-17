@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { Select } from "antd";
 import { X } from "lucide-react";
+import { LoaderBlock } from "src/components/loader";
 import { useGetReviewedUniversitiesQuery, useGetUniversityDetailQuery } from "src/app/services/universities";
 import { getTranslation } from "src/lib/i18n/translationUtils";
 import { buildComparableFacts, buildKeyFactRows, qsRankOf, type ComparableFacts } from "./universityKeyFactsModel";
@@ -63,7 +64,7 @@ export function UniversityCompare({ currentId, currentName, currentFacts, list, 
       showSearch allowClear filterOption={false} placeholder="Search a university to compare…" value={otherId}
       searchValue={typed} onSearch={setTyped} onChange={(value) => { setOtherId(value); setTyped(""); }} onClear={() => setOtherId(undefined)}
       loading={!!search && results.isFetching} options={options} notFoundContent={search && results.isFetching ? "Searching…" : "No universities found"} />
-    {otherId && (query.isLoading || query.isFetching && !other ? <div className="applicant-university-detail__compare-skeleton" aria-busy="true">{[0, 1, 2, 3, 4].map((i) => <span key={i} className="applicant-university-detail__skel-bar" />)}</div>
+    {otherId && (query.isLoading || query.isFetching && !other ? <LoaderBlock minHeight={160} size={40} />
       : query.isError || !otherFacts ? <p role="alert">Couldn’t load this university.</p> :
         <table className="applicant-university-detail__compare-table">
           <caption className="applicant-sr-only">Comparison of {currentName} and {otherName}</caption>
