@@ -57,6 +57,7 @@ import {
   ProgramState,
   ProgramTab,
 } from './programChrome';
+import { mockDayLabel, satMockAxis } from './satMockAxis';
 import './SatPrepTab.scss';
 
 /* ── Local ECharts registration ──────────────────────────────────────────────
@@ -132,13 +133,6 @@ function formatDate(value: string | null | undefined): string {
     day: 'numeric',
     year: 'numeric',
   });
-}
-
-/** ISO → "Mmm d" (chart axis / dense rows). */
-function formatDayShort(value: string | number): string {
-  const d = new Date(String(value));
-  if (Number.isNaN(d.getTime())) return String(value);
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 function formatDuration(sec: number): string {
@@ -394,14 +388,11 @@ export default function SatPrepTab({
       tooltip: {
         trigger: 'axis',
         formatter: ccTooltipFormatter({
-          heading: (raw) => formatDayShort(raw),
+          heading: mockDayLabel,
           valueSuffix: ` / ${SECTION_MAX}`,
         }),
       },
-      xAxis: {
-        type: 'time',
-        axisLabel: { formatter: (v: number) => formatDayShort(v), hideOverlap: true },
-      },
+      xAxis: satMockAxis(rows.map(s => s.completedAt)),
       yAxis: {
         type: 'value',
         min: SECTION_MIN,

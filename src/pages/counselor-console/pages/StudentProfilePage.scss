@@ -291,6 +291,10 @@
       time { order: 3; flex-basis: 100%; font-size: .8rem; }
       .ant-btn { height: 40px; padding-inline: 9px; }
     }
+    .cc-detail-body[data-section='colleges'] .cc-detail-row {
+      .cc-detail-copy { flex: 1 1 100%; }
+      .ant-btn { margin-inline-start: auto; }
+    }
     .cc-sess-tabs { overflow-x: auto; }
     .cc-sess-tab { padding-inline: 6px; gap: 4px; }
   }
