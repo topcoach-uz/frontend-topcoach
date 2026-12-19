@@ -213,6 +213,7 @@ const UniversityDetailSection = React.memo(({
                     major={transformedMentor?.mentorProfile?.major}
                     university={(transformedMentor as any).displayUniversity || transformedMentor?.mentorProfile?.university || ''}
                     level={transformedMentor.mentorProfile?.level}
+                    academicDegree={transformedMentor.mentorProfile?.academicDegree}
                     mentorshipType={transformedMentor.mentorProfile?.mentorshipType}
                     showPrice={transformedMentor.mentorProfile?.showPrice}
                     email={transformedMentor.email}

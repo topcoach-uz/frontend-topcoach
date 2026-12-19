@@ -414,6 +414,7 @@ export default function CommunityMentorsView() {
           major={mentor?.mentorProfile?.major}
           university={(mentor as any).displayUniversity || mentor?.mentorProfile?.university || ''}
           level={mentor.mentorProfile?.level}
+          academicDegree={mentor.mentorProfile?.academicDegree}
           mentorshipType={mentor.mentorProfile?.mentorshipType}
           showPrice={mentor.mentorProfile?.showPrice}
           availableSessions={mentor.sessionStats?.availableSessions || 0}
