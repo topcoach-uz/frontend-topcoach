@@ -12,7 +12,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Breadcrumb } from '../applicant/ApplicantPage';
 import { useJourneyExperience } from 'src/contexts/JourneyExperienceContext';
 import UnifiedIcon from '../../../components/common/icons/UnifiedIcon';
-import MyProgressEditorialView from '../MyProgressEditorialView';
+import MyLearningPage from '../MyLearningPage';
 import styles from './communityHubMock.module.scss';
 import { useFitToViewport } from 'src/hooks/useFitToViewport';
 import { ENABLE_COMMUNITY_FEED } from './communityFeedFlags';
@@ -650,7 +650,7 @@ export default function CommunityHubMockPage() {
 
           {activeSection === 'myLearning' && (
             <div className={styles.hubDashEmbed}>
-              <MyProgressEditorialView />
+              <MyLearningPage />
             </div>
           )}
 

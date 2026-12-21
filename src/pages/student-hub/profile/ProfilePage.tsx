@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Button, Alert } from 'antd';
 import { Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +25,8 @@ import { ApplicantPage } from '../applicant/ApplicantPage';
 // import SettingsPage from '../settings/SettingsPage'; // Settings tab hidden
 import './ProfilePage.scss';
 import { useSegmentLens } from 'src/hooks/useSegmentLens';
+import { useEnsureMyProfileMutation } from 'src/app/services/student-hub/studentProfileApi';
+import { profileDegreeDraft } from 'src/lib/profileSetup';
 
 // How long the card is allowed to show a loading skeleton before it just
 // renders its best-effort state off whatever data has landed. Guards
@@ -54,7 +56,26 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ readOnly = false, studentId }
   
   // Pass studentId to hook when in read-only mode to fetch correct student data
   const hookOptions = isReadOnly && studentId ? { studentId } : undefined;
-  const { profile, isLoading, error } = useStudentProfile(hookOptions);
+  const { profile, isLoading, error, refetchProfile } = useStudentProfile(hookOptions);
+  const [ensureProfile] = useEnsureMyProfileMutation();
+  const attemptedSetup = useRef(false);
+  const [startingProfile, setStartingProfile] = useState(false);
+  const missingProfile = !!error && typeof error === 'object' &&
+    'status' in error && error.status === 404;
+  const requestedSetup = searchParams.get('start') === '1' ||
+    !!profileDegreeDraft(searchParams.get('degree'));
+  const shouldStartProfile = !isReadOnly && missingProfile && requestedSetup;
+  useEffect(() => {
+    if (!shouldStartProfile || attemptedSetup.current) return;
+    attemptedSetup.current = true;
+    setStartingProfile(true);
+    void ensureProfile().unwrap()
+      .then(async () => {
+        await refetchProfile();
+      })
+      .catch(() => {})
+      .finally(() => setStartingProfile(false));
+  }, [shouldStartProfile, ensureProfile, refetchProfile]);
   const isMasters = profile?.academicProfile?.targetDegree === 'master';
   const useSeparateWorkspaces = !isReadOnly;
 
@@ -160,7 +181,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ readOnly = false, studentId }
   };
 
   // Show loading state with unified skeleton
-  if (isLoading) {
+  if (isLoading || startingProfile || (shouldStartProfile && !attemptedSetup.current)) {
     return (
       <div className="applicant-page applicant-profile-page profile-loading-content">
         <PageSkeleton 

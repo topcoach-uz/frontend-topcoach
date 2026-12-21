@@ -9,6 +9,8 @@ import { AcademicProfile as AcademicProfileType } from '../../../app/services/st
 import './AcademicProfile.scss';
 import DegreeChoice from './DegreeChoice';
 import { usesSchoolAliases } from 'src/lib/schoolDisplay';
+import { useSearchParams } from 'react-router-dom';
+import { profileDegreeDraft } from 'src/lib/profileSetup';
 
 const { Option } = Select;
 
@@ -54,13 +56,15 @@ const hasAnyValue = (subtree: unknown): boolean => {
 const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = false, studentId }) => {
   const { t } = useTranslation();
   const [form] = Form.useForm();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [updateLoading, setUpdateLoading] = useState(false);
   const isReadOnly = readOnly === true;
   const hookOptions = isReadOnly && studentId ? { studentId } : undefined;
   const { profile, updateStudentProfile, refetchProfile } = useStudentProfile(hookOptions);
-  // Layout follows the *saved* degree. Picking a degree only selects the
-  // button; the page doesn't re-shape until the choice is saved.
-  const targetDegree = profile?.academicProfile?.targetDegree ?? 'bachelor';
+  const draftDegree = profileDegreeDraft(
+    searchParams.get('degree'), profile?.academicProfile?.targetDegree, isReadOnly,
+  );
+  const targetDegree = profile?.academicProfile?.targetDegree ?? draftDegree ?? 'bachelor';
   const gpa = profile?.academicProfile?.gpa;
   const sampleGpa = gpa && typeof gpa === 'object' && 'demo' in gpa && gpa.demo === true;
   const sampleLabel = usesSchoolAliases(profile?.userId ?? studentId) ? 'Sample' : 'Demo';
@@ -157,7 +161,7 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
         gapYear: academicData.gapYear,
         firstGeneration: academicData.firstGeneration,
         financialAid: academicData.financialAid,
-        targetDegree: academicData.targetDegree || 'bachelor',
+        targetDegree: academicData.targetDegree || draftDegree || 'bachelor',
         educationStatus: academicData.educationStatus,
         previousInstitution: academicData.previousInstitution,
         previousDegree: academicData.previousDegree,
@@ -193,8 +197,10 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
       if (hydrated.length > 0) {
         setVisibleTests((prev) => TEST_ORDER.filter((key) => prev.includes(key) || hydrated.includes(key)));
       }
+    } else if (profile && draftDegree) {
+      form.setFieldValue('targetDegree', draftDegree);
     }
-  }, [profile?.academicProfile, form]);
+  }, [profile?.academicProfile, profile?.id, form, draftDegree]);
 
   // Keep the SAT total field derived from math + reading&writing at all
   // times — it's disabled/read-only for the student, so this is the only
@@ -337,6 +343,14 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
 
       // Refetch the profile data to update the UI
       await refetchProfile();
+      if (searchParams.has('degree') || searchParams.get('start') === '1') {
+        setSearchParams(previous => {
+          const params = new URLSearchParams(previous);
+          params.delete('degree');
+          params.delete('start');
+          return params;
+        }, { replace: true });
+      }
       setEditingMasterTests((prev) => prev.filter((key) => !hasAnyValue(form.getFieldValue(`${key}Score`))));
     } catch (error: any) {
       message.error(`Failed to save academic profile: ${error?.message || 'Unknown error'}`);
@@ -375,7 +389,11 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
         disabled={isReadOnly}
         className="academic-form"
       >
-        <Card title={t('studentHub.profile.applicationGoal', 'Application goal')} className="section-card">
+        <Card
+          title={t('studentHub.profile.applicationGoal', 'Application goal')}
+          className="section-card"
+          extra={draftDegree && <span className="academic-goal-draft" role="status">{t('applicant.overviewNext.degreeDraft', 'Not saved yet')}</span>}
+        >
           <Form.Item name="targetDegree" label={t('studentHub.profile.targetDegree', 'Degree you plan to pursue')} rules={[{ required: true }]}>
             <DegreeChoice disabled={isReadOnly} />
           </Form.Item>

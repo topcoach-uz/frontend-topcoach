@@ -1,763 +1,987 @@
-import { useCounselorOnly, SchoolCounselorCard } from './SchoolCounselor';
-import { useEffect, useState } from 'react';
-import { Alert, Button } from 'antd';
-import Loader, { LoaderBlock } from 'src/components/loader';
-import { ArrowRight, ChevronRight, GraduationCap, Heart, ListChecks, RefreshCw, Sparkles } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
+import { useEffect, useState } from "react";
+import { Alert, Button, Input, Skeleton } from "antd";
 import {
-  useGetLatestMm3ReportQuery,
-  useGetMajorMatchStatusQuery,
-} from 'src/app/services/student-hub/majorMatchApi';
-import type {
-  ApplicantOverview,
-  OverviewApplication,
-} from 'src/app/services/student-hub/applicantOverviewApi';
+  ArrowRight,
+  BookOpen,
+  CalendarDays,
+  ChevronRight,
+  FileText,
+  GraduationCap,
+  ListChecks,
+  RefreshCw,
+  Search,
+} from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import type { ApplicantOverview } from "src/app/services/student-hub/applicantOverviewApi";
 import {
   applicantLinks,
   applicationWorkspaceLink,
-} from 'src/lib/applicantWorkspace';
-import { useApplicantOverview } from './ApplicantOverviewContext';
-import './applicantOverview.scss';
-import {
-  applicantDegreeOrNull,
-  assessmentState,
-  displayName,
-  hasAssessmentDraft,
-  overviewVisit,
-  safeMeetingLink,
-} from './applicantOverviewModel';
-import { getTranslation } from 'src/lib/i18n/translationUtils';
-import { useGetMyCounselorMeetingsQuery } from 'src/app/services/orgMeetingsApi';
-import { confirmedSlot, meetingTimeZone, slotLabel, splitMeetings } from 'src/lib/orgMeetings';
-import { useGetMySessionsQuery } from 'src/app/services/sessions';
-import { useTypedSelector } from 'src/app/store';
-import { schoolLabelFor } from './schoolTaskLabels';
-import {
-  mentorName,
-  needsRating,
-  splitSessions,
-  unwrapSessions,
-} from './studentSessionsModel';
+} from "src/lib/applicantWorkspace";
+import { getTranslation } from "src/lib/i18n/translationUtils";
+import { useApplicantOverview } from "./ApplicantOverviewContext";
+import { useApplicantNextAction } from "./useApplicantNextAction";
+import { applicantDegreeOrNull, displayName } from "./applicantOverviewModel";
+import { parseApplicantDate } from "./applicantDate";
+import { calendarDaysUntil } from "./overviewNextAction";
+import { overviewActionCopy } from "./overviewActionCopy";
+import { useCounselorOnly, SchoolCounselorCard } from "./SchoolCounselor";
+import { mentorName } from "./studentSessionsModel";
+import { EmptyState } from "src/components/student-hub/ui/EmptyState";
+import { CommunityIntroVideo } from "../components/CommunityIntroVideo";
+import { profileSetupLink } from "src/lib/profileSetup";
+import "./applicantOverview.scss";
 
 export default function ApplicantOverviewPage() {
-  const {
-    currentData: data,
-    isLoading,
-    isFetching,
-    isError,
-    refetch,
-  } = useApplicantOverview();
+  const navigate = useNavigate();
+  const [universitySearch, setUniversitySearch] = useState("");
+  const overview = useApplicantOverview();
+  const data = overview.currentData;
+  const next = useApplicantNextAction();
+  const counselor = useCounselorOnly();
   const { t, i18n } = useTranslation();
   const [online, setOnline] = useState(() => navigator.onLine);
+  const [selectedTab, setSelectedTab] = useState<
+    "shortlist" | "applications" | null
+  >(null);
+  const text = (
+    key: string,
+    fallback: string,
+    values: Record<string, string | number> = {},
+  ) =>
+    t("applicant.overviewNext." + key, { defaultValue: fallback, ...values });
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
-    window.addEventListener('online', update);
-    window.addEventListener('offline', update);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
     return () => {
-      window.removeEventListener('online', update);
-      window.removeEventListener('offline', update);
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
     };
   }, []);
   useEffect(() => {
     const previous = document.title;
-    document.title = t('applicant.pageTitle', 'Overview · TopCoach');
+    document.title = t("applicant.pageTitle", "Overview · TopCoach");
     return () => {
       document.title = previous;
     };
   }, [t]);
-  const authUserId = useTypedSelector((state) => state.auth.profile?.id);
-  const schoolName = schoolLabelFor(authUserId);
-  const counselor = useCounselorOnly();
-  const mySessions = useGetMySessionsQuery(undefined, {
-    skip: !authUserId,
-    refetchOnMountOrArgChange: true,
-  });
-  const counselorMeetings = useGetMyCounselorMeetingsQuery(authUserId ?? '', {
-    skip: !authUserId,
-    refetchOnMountOrArgChange: true,
-    pollingInterval: 60_000,
-  });
-  const { pending, upcoming } = splitMeetings(counselorMeetings.currentData ?? []);
-  const invitation = pending[0];
-  const nextMeeting = upcoming[0];
-  const nextSlot = nextMeeting && confirmedSlot(nextMeeting);
-  const unratedSession = splitSessions(unwrapSessions(mySessions.data)).past.find((session) =>
-    needsRating(session, authUserId),
-  );
-  const profile = data?.profile;
-  const degree = applicantDegreeOrNull(profile?.targetDegree);
-  const needsAssessment = degree === 'bachelor' && !!profile?.id;
-  const status = useGetMajorMatchStatusQuery(profile?.id ?? '', {
-    skip: !needsAssessment,
-    refetchOnMountOrArgChange: true,
-  });
-  const latest = useGetLatestMm3ReportQuery(profile?.id ?? '', {
-    skip: !needsAssessment,
-    refetchOnMountOrArgChange: true,
-  });
-  let draft = false;
-  try {
-    draft =
-      needsAssessment &&
-      hasAssessmentDraft(
-        localStorage.getItem(`topcoach_mm3_draft_${profile?.id}`),
-      );
-  } catch {
-    /* Storage may be unavailable. */
-  }
-  const assessment = assessmentState({
-    loading:
-      status.isLoading ||
-      (status.isFetching && !status.currentData) ||
-      (status.currentData?.hasCompletedMm3 !== true &&
-        (latest.isLoading ||
-          (latest.isFetching && latest.currentData === undefined))),
-    error:
-      status.isError ||
-      (status.currentData?.hasCompletedMm3 !== true && latest.isError),
-    status: status.currentData,
-    hasReport: !!latest.currentData,
-    hasDraft: draft,
-  });
-  const retry = () => {
-    void refetch();
-    if (authUserId) void counselorMeetings.refetch();
-    if (needsAssessment) {
-      void status.refetch();
-      void latest.refetch();
-    }
-  };
-  const retryAssessment = () => {
-    void status.refetch();
-    void latest.refetch();
+  useEffect(() => {
+    setSelectedTab(null);
+  }, [data?.profile?.id]);
+
+  const date = (value?: string | null, withTime = false) => {
+    if (!value) return t("applicant.noDate");
+    const parsed = parseApplicantDate(value);
+    if (!Number.isFinite(parsed.getTime())) return t("applicant.noDate");
+    return new Intl.DateTimeFormat(i18n.language, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      ...(withTime
+        ? {
+            hour: "2-digit" as const,
+            minute: "2-digit" as const,
+            timeZone: "Asia/Tashkent",
+            timeZoneName: "short" as const,
+          }
+        : {}),
+    }).format(parsed);
   };
   const sectionError = () => (
-    <div className="applicant-section-error" role="status">
-      <p>{t('applicant.sectionError')}</p>
-      <Button onClick={retry} loading={isFetching}>
-        {t('applicant.retry')}
+    <div className="ov-status" role="status">
+      <p>{t("applicant.sectionError")}</p>
+      <Button onClick={next.retry} loading={next.fetching}>
+        {t("applicant.retry")}
       </Button>
     </div>
   );
-  const date = (value: string | null, withTime = false) => {
-    if (!value || !Number.isFinite(new Date(value).getTime()))
-      return t('applicant.noDate');
-    return new Intl.DateTimeFormat(i18n.language, {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      ...(withTime ? ({ hour: '2-digit', minute: '2-digit' } as const) : {}),
-    }).format(new Date(value));
-  };
 
-  if (isLoading || (!data && !isError))
-    return <Loader height="70vh" />;
+  if (!data && (overview.isLoading || !overview.isError))
+    return (
+      <div
+        className="ov ov-loading"
+        role="status"
+        aria-busy="true"
+        aria-label={t("applicant.loading")}
+      >
+        <Skeleton active title={{ width: "25%" }} paragraph={{ rows: 1 }} />
+        <div className="ov-next">
+          <Skeleton active paragraph={{ rows: 3 }} />
+        </div>
+        <div className="ov-layout">
+          <div className="ov-panel">
+            <Skeleton active paragraph={{ rows: 5 }} />
+          </div>
+          <div className="ov-panel">
+            <Skeleton active paragraph={{ rows: 3 }} />
+          </div>
+        </div>
+      </div>
+    );
   if (!data)
     return (
-      <div className="applicant-card applicant-page-error" role="alert">
+      <div className="ov ov-panel ov-status" role="alert">
         <h1>
-          {t(online ? 'applicant.loadErrorTitle' : 'applicant.offlineTitle')}
+          {t(online ? "applicant.loadErrorTitle" : "applicant.offlineTitle")}
         </h1>
-        <p>{t(online ? 'applicant.loadErrorBody' : 'applicant.offlineBody')}</p>
-        <Button type="primary" onClick={retry} loading={isFetching}>
-          {t('applicant.retry')}
+        <p>{t(online ? "applicant.loadErrorBody" : "applicant.offlineBody")}</p>
+        <Button type="primary" onClick={next.retry} loading={next.fetching}>
+          {t("applicant.retry")}
         </Button>
       </div>
     );
 
-  const visit = overviewVisit(data);
-  const returning =
-    visit === 'returning' ||
-    (needsAssessment && (assessment === 'complete' || assessment === 'draft'));
-  const firstName = displayName(profile?.name).split(' ')[0];
-  const welcomeKey = returning ? 'applicant.welcomeBack' : 'applicant.welcome';
-  const greeting = firstName
-    ? t(`${welcomeKey}Name`, { name: firstName })
-    : t(welcomeKey);
-  const apps =
-    data.applications.state === 'ready' ? data.applications.data : null;
-  const tasks = data.tasks.state === 'ready' ? data.tasks.data : null;
-  const sessions = data.sessions.state === 'ready' ? data.sessions.data : null;
-  const next = sessions?.next;
-  const nextDeadline = apps?.nextDeadline;
-  const completion = profile
-    ? Math.max(0, Math.min(100, profile.completionPercentage))
-    : null;
-  const intake = profile?.intakeYear
-    ? [
-        profile.intakeTerm &&
-          t(`applicant.term.${profile.intakeTerm}`, profile.intakeTerm),
-        profile.intakeYear,
-      ]
-        .filter(Boolean)
-        .join(' ')
-    : t('applicant.notSet');
-  const studyFields =
-    degree === 'master'
-      ? [
-          ['previousDegree', profile?.previousDegree],
-          ['previousInstitution', profile?.previousInstitution],
-          ['previousField', profile?.previousField],
-        ]
-      : degree === 'bachelor'
-        ? [['currentSchool', profile?.currentSchool]]
-        : [];
-  const matchedMajors = latest.currentData?.majors
-    ?.map((major) => major.name?.trim())
-    .filter((name): name is string => !!name)
-    .slice(0, 3) ?? [];
-  const hasViewableReport = !!latest.currentData || !!status.currentData?.latest;
-  const topMajors = (latest.currentData?.majors ?? [])
-    .filter((major) => !!major.name?.trim())
-    .slice(0, 3)
-    .map((major) => {
-      const raw = Number(major.fitScore);
-      const fit = Number.isFinite(raw) ? Math.round(raw <= 1 ? raw * 100 : raw) : null;
-      return { name: major.name.trim(), fit: fit === null ? null : Math.max(0, Math.min(100, fit)) };
-    });
-  const today = new Intl.DateTimeFormat(i18n.language, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(new Date());
-  const overdue = (value: string | null) =>
-    !!value && new Date(value).getTime() < Date.now();
-  const listApplications = apps
-    ? (apps.active.items.length ? apps.active.items : apps.shortlist.items).slice(0, 4)
-    : [];
-  const ringLength = 2 * Math.PI * 20;
-  const ringOffset = ringLength * (1 - (completion ?? 0) / 100);
-
-  type Focus = {
-    eyebrow: string;
-    title?: string;
-    body?: string;
-    loading?: boolean;
-    retry?: boolean;
-    majors?: string[];
-    action?: { to: string; label: string };
-    secondary?: { to: string; label: string };
+  const profile = data.profile;
+  const degree = applicantDegreeOrNull(profile?.targetDegree);
+  const completion =
+    profile && Number.isFinite(profile.completionPercentage)
+      ? Math.max(0, Math.min(100, profile.completionPercentage))
+      : null;
+  const firstName = displayName(profile?.name).split(" ")[0];
+  const action = next.action;
+  const copy = overviewActionCopy(action, t, next.now);
+  const profileContext = ["goal", "profile"].includes(action.kind);
+  const showDegreeChoices = profileContext && !degree;
+  const activeTab =
+    selectedTab ||
+    ((next.applicationCount || 0) > 0 ? "applications" : "shortlist");
+  const list = next.applications.filter((app) =>
+    activeTab === "shortlist"
+      ? app.status === "researching"
+      : app.status !== "researching",
+  );
+  const listTotal =
+    activeTab === "shortlist" ? next.shortlistTotal : next.applicationCount;
+  const hasNoPlans = next.shortlistTotal === 0 && next.applicationCount === 0;
+  const nextSession = next.sessions[0];
+  const allSessionSourcesReady = next.sessionsReady;
+  const changeTab = (tab: "shortlist" | "applications", focus = false) => {
+    setSelectedTab(tab);
+    if (focus) document.getElementById("ov-tab-" + tab)?.focus();
   };
-  let focus: Focus | null = null;
-  if (!degree) {
-    focus = {
-      eyebrow: t('applicant.nextStep'),
-      title: t(profile ? 'applicant.chooseGoal' : 'applicant.profileMissing'),
-      body: t(profile ? 'applicant.chooseGoalBody' : 'applicant.profileMissingBody'),
-      action: { to: applicantLinks.profile, label: t('applicant.reviewProfile') },
-    };
-  } else if (needsAssessment && assessment === 'loading') {
-    focus = { eyebrow: t('applicant.majorMatch'), loading: true };
-  } else if (needsAssessment && assessment === 'error') {
-    focus = {
-      eyebrow: t('applicant.majorMatch'),
-      title: t('applicant.assessmentError'),
-      body: t('applicant.sectionError'),
-      retry: true,
-    };
-  } else if (needsAssessment && assessment === 'complete') {
-    focus = {
-      eyebrow: t('applicant.majorMatch'),
-      title: t(hasViewableReport
-        ? 'applicant.assessment.complete.title'
-        : 'applicant.assessment.complete.noReportTitle'),
-      body: t(hasViewableReport
-        ? 'applicant.assessment.complete.body'
-        : 'applicant.assessment.complete.noReportBody'),
-      majors: matchedMajors,
-      action: { to: applicantLinks.universities, label: t('applicant.assessment.complete.nextAction') },
-      secondary: {
-        to: hasViewableReport ? `${applicantLinks.majorMatch}?step=results` : applicantLinks.personal,
-        label: hasViewableReport ? t('applicant.assessment.complete.reportAction') : t('applicant.reviewGoals'),
-      },
-    };
-  } else if (needsAssessment) {
-    focus = {
-      eyebrow: t('applicant.majorMatch'),
-      title: t(`applicant.assessment.${assessment}.title`),
-      body: t(`applicant.assessment.${assessment}.body`),
-      action: { to: applicantLinks.majorMatch, label: t(`applicant.assessment.${assessment}.action`) },
-    };
-  } else if (degree === 'master' && !!apps && apps.active.total === 0 && apps.shortlist.total === 0) {
-    focus = {
-      eyebrow: t('applicant.nextStep'),
-      title: t('applicant.masterStartTitle'),
-      body: t('applicant.masterStartBody'),
-      action: { to: applicantLinks.newApplication, label: t('applicant.startShortlist') },
-    };
+  const dueLabel = (value?: string | null) => {
+    const days = calendarDaysUntil(value, next.now);
+    return days !== null && days < 0
+      ? t("applicant.overdue")
+      : days === 0
+        ? text("dueToday", "Due today")
+        : date(value);
+  };
+  const actionClick = () => next.acknowledge(action.acknowledge);
+  const contextFacts: Array<[string, string]> = [];
+  if (action.date)
+    contextFacts.push([
+      action.kind === "task" || action.kind === "revision"
+        ? text("dueDateLabel", "Due date")
+        : action.kind === "application"
+          ? text("savedDeadline", "Saved deadline")
+          : action.kind === "planning"
+            ? text("planningLabel", "Your saved planning date")
+            : action.kind === "session"
+              ? text("sessionTime", "Session time")
+              : text("dateLabel", "Date"),
+      date(action.date, action.kind === "session" || action.kind === "program"),
+    ]);
+  if (action.detail)
+    contextFacts.push([text("programLabel", "Program"), action.detail]);
+  if (action.mentorName)
+    contextFacts.push([text("mentorLabel", "Mentor"), action.mentorName]);
+  if (action.durationMinutes)
+    contextFacts.push([
+      text("durationLabel", "Duration"),
+      t("applicant.sessionDuration", { minutes: action.durationMinutes }),
+    ]);
+  if (action.kind === "application")
+    contextFacts.push([
+      text("recordedStatus", "Recorded stage"),
+      t("applicant.status.applying"),
+    ]);
+  if (action.kind === "shortlist") {
+    contextFacts.push([
+      t("applicant.shortlist"),
+      String(next.shortlistTotal ?? "—"),
+    ]);
+    contextFacts.push([
+      t("applicant.applications"),
+      String(next.applicationCount ?? "—"),
+    ]);
   }
-
-  const stats = [
-    { key: 'applications', label: t('applicant.active'), value: apps?.active.total, to: applicantLinks.applications },
-    { key: 'shortlist', label: t('applicant.shortlist'), value: apps?.shortlist.total, to: applicantLinks.applications },
-    { key: 'tasks', label: t('applicant.nav.openTasks', 'Open tasks'), value: tasks?.open, to: applicantLinks.tasks },
-    {
-      key: 'documents',
-      label: t('applicant.documents'),
-      value: data.documents.state === 'ready' ? data.documents.data.total : undefined,
-      to: applicantLinks.documents,
-    },
-  ];
+  const contextTitle =
+    action.kind === "assessment-results"
+      ? t("applicant.assessment.complete.summaryTitle")
+      : action.kind === "learning"
+        ? text("courseProgress", "Your course progress")
+        : action.kind === "feedback"
+          ? text("mentorFeedback", "Mentor feedback")
+          : action.kind === "document"
+            ? action.title || t("applicant.documents")
+            : action.kind === "shortlist"
+              ? text("savedPrograms", "Saved for consideration")
+              : action.kind === "application" || action.kind === "planning"
+                ? action.title || t("applicant.application")
+                : action.kind === "session"
+                  ? t("applicant.nextSession")
+                  : action.kind === "program"
+                    ? text("yourProgram", "Your upcoming program")
+                    : action.kind === "revision"
+                      ? text("mentorTask", "Mentor task")
+                      : action.kind === "task"
+                        ? t("applicant.task")
+                        : t("applicant.studyProfile");
+  const hasContext =
+    (profileContext && completion !== null && completion > 0) ||
+    contextFacts.length > 0 ||
+    !!action.matches?.length ||
+    action.kind === "learning" ||
+    action.kind === "feedback" ||
+    action.kind === "document";
+  const showIntroVideo =
+    !hasContext &&
+    [
+      "profile",
+      "goal",
+      "assessment-new",
+      "assessment-draft",
+      "explore",
+    ].includes(action.kind);
+  const progress =
+    action.total && action.completed !== undefined
+      ? Math.max(0, Math.min(100, (action.completed / action.total) * 100))
+      : 0;
+  const renderActionLink = (className: string) =>
+    action.kind === "unavailable" ? (
+      <Button
+        className={className}
+        onClick={next.retry}
+        loading={next.fetching}
+      >
+        {copy.button}
+        <RefreshCw size={16} aria-hidden />
+      </Button>
+    ) : action.kind === "session" && action.meetingLink ? (
+      <a
+        className={className}
+        href={action.meetingLink}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {copy.button}
+        <ArrowRight size={17} aria-hidden />
+        <span className="applicant-sr-only">
+          {t("applicant.opensInNewTab")}
+        </span>
+      </a>
+    ) : (
+      <Link
+        className={className}
+        to={profileContext ? profileSetupLink() : action.to}
+        onClick={actionClick}
+      >
+        {copy.button}
+        <ArrowRight size={17} aria-hidden />
+      </Link>
+    );
 
   return (
-    <div className="ov" data-degree={degree ?? 'unknown'} data-visit={visit}>
+    <div className="ov" data-degree={degree || "unknown"}>
       {!online && (
-        <Alert type="warning" showIcon message={t('applicant.offlineTitle')} description={t('applicant.offlineBody')} />
-      )}
-      {isError && (
         <Alert
           type="warning"
           showIcon
-          message={t('applicant.refreshError')}
-          action={<Button onClick={retry} loading={isFetching}>{t('applicant.retry')}</Button>}
+          message={t("applicant.offlineTitle")}
+          description={t("applicant.offlineBody")}
         />
       )}
-
-      <header className="ov-hero">
-        <div className="ov-hero__text">
-          <p className="ov-eyebrow">{today}</p>
-          <h1>{greeting}</h1>
-          <p className="ov-hero__sub">
-            {t(
-              degree === 'bachelor'
-                ? 'applicant.bachelorWorkspaceLabel'
-                : degree
-                  ? `applicant.${degree}Workspace`
-                  : 'applicant.workspaceSubtitle',
+      {(overview.isError || next.failed) &&
+        action.kind !== "unavailable" &&
+        online && (
+          <Alert
+            type="warning"
+            showIcon
+            message={text(
+              "partialError",
+              "Some details are unavailable. Other sections remain accessible.",
             )}
-          </p>
+            action={
+              <Button onClick={next.retry} loading={next.fetching}>
+                {t("applicant.retry")}
+              </Button>
+            }
+          />
+        )}
+      <header className="ov-heading">
+        <div>
+          <h1>{t("applicant.overview")}</h1>
+          {firstName && (
+            <p>{text("greeting", "Hi, {{name}}.", { name: firstName })}</p>
+          )}
         </div>
-        <div className="ov-hero__aside">
-          {completion !== null && (
-            <Link
-              to={applicantLinks.profile}
-              className="ov-ring"
-              aria-label={t('applicant.profileCompletion', { percent: completion })}
-            >
-              <span className="ov-ring__dial" aria-hidden>
-                <svg viewBox="0 0 48 48" width="40" height="40">
-                  <circle cx="24" cy="24" r="20" className="ov-ring__track" />
-                  <circle
-                    cx="24"
-                    cy="24"
-                    r="20"
-                    className="ov-ring__value"
-                    strokeDasharray={ringLength}
-                    strokeDashoffset={ringOffset}
-                  />
-                </svg>
-                <strong>{completion}</strong>
-              </span>
-              <span className="ov-ring__label">{t('applicant.studyProfile')}</span>
+        <div className="ov-heading-actions">
+          {!profileContext && completion !== null && (
+            <Link className="ov-profile-shortcut" to={applicantLinks.profile}>
+              <span>{completion}%</span>
+              {t("applicant.studyProfile")}
+              <ChevronRight size={15} aria-hidden />
             </Link>
           )}
           <Button
             type="text"
             className="ov-refresh"
-            aria-label={t('applicant.refresh')}
-            title={t('applicant.refresh')}
-            loading={isFetching}
-            onClick={retry}
-            icon={<RefreshCw size={16} aria-hidden />}
+            onClick={next.retry}
+            loading={next.fetching}
+            aria-label={t("applicant.refresh")}
+            title={t("applicant.refresh")}
+            icon={<RefreshCw size={17} aria-hidden />}
           />
         </div>
       </header>
 
-      {invitation && (
+      {next.counselorInvitation && (
         <Alert
           type="info"
           showIcon
-          message={invitation.title}
+          message={next.counselorInvitation.title}
           description={
-            <>
-              {schoolName(invitation.counselorName)} invited you to a school counseling session.{' '}
-              <Link className="ov-link" to={`${applicantLinks.sessions}?meeting=${encodeURIComponent(invitation.id)}`}>
-                Choose a time <ArrowRight size={14} aria-hidden />
-              </Link>
-            </>
+            <Link
+              className="ov-text-link"
+              to={`${applicantLinks.sessions}?meeting=${encodeURIComponent(next.counselorInvitation.id)}`}
+            >
+              Review your counselor invitation{" "}
+              <ArrowRight size={15} aria-hidden />
+            </Link>
           }
         />
       )}
-
-      <Link className="ov-fs-link" to={applicantLinks.fullSupport}>
-        <Heart size={18} strokeWidth={1.75} aria-hidden />
-        <span className="ov-fs-link__text">
-          <strong>{t('applicant.nav.fullSupport', 'Full Support')}</strong>
-          <span>{counselor ? 'School counselor · ' + (counselor.name || counselor.school) : t('applicant.nav.fullSupportSubtitle', '1:1 mentorship program')}</span>
-        </span>
-        <ArrowRight size={16} aria-hidden />
-      </Link>
-
-      {focus && needsAssessment && (
-        <section
-          className={`ov-mm${assessment === 'complete' ? ' ov-mm--report' : ''}`}
-          aria-label={focus.eyebrow}
-        >
-          <header className="ov-mm__bar">
-            <span className="ov-mm__tag">
-              <Sparkles size={14} strokeWidth={2} aria-hidden />
-              {focus.eyebrow}
-            </span>
-            {assessment === 'complete' && latest.currentData?.meta?.generatedAt && (
-              <span className="ov-mm__date">
-                {t('applicant.assessment.complete.updated', {
-                  date: date(latest.currentData.meta.generatedAt),
-                })}
-              </span>
-            )}
-          </header>
-
-          <div className="ov-mm__body">
-            <div className="ov-mm__copy">
-              {focus.loading ? (
-                <LoaderBlock minHeight={120} size={40} text={t('applicant.assessmentLoading')} />
-              ) : (
-                <>
-                  <h2>{focus.title}</h2>
-                  <p>{focus.body}</p>
-                </>
-              )}
-              {(focus.retry || focus.action || focus.secondary) && (
-                <div className="ov-mm__actions">
-                  {focus.retry && (
-                    <Button onClick={retryAssessment} loading={status.isFetching || latest.isFetching}>
-                      {t('applicant.retry')}
-                    </Button>
-                  )}
-                  {focus.action && (
-                    <Link className="ov-button" to={focus.action.to}>
-                      {focus.action.label}
-                      <ArrowRight size={16} aria-hidden />
-                    </Link>
-                  )}
-                  {focus.secondary && (
-                    <Link className="ov-mm__link" to={focus.secondary.to}>
-                      {focus.secondary.label}
-                      <ArrowRight size={16} aria-hidden />
-                    </Link>
-                  )}
-                </div>
-              )}
+      <section
+        className={
+          "ov-next" +
+          (showDegreeChoices ? " ov-next--setup" : "") +
+          (action.compact
+            ? " ov-next--compact"
+            : showIntroVideo
+              ? " ov-next--video"
+              : !hasContext
+                ? " ov-next--single"
+                : "")
+        }
+        aria-labelledby="ov-next-title"
+        aria-busy={action.kind === "loading"}
+        data-action-kind={action.kind}
+      >
+        <div className="ov-next-copy">
+          <p className="ov-eyebrow">{copy.eyebrow}</p>
+          <h2 id="ov-next-title">
+            {showDegreeChoices ? t("applicant.chooseGoal") : copy.title}
+          </h2>
+          {action.kind === "loading" ? (
+            <div role="status">
+              <Skeleton active title={false} paragraph={{ rows: 2 }} />
             </div>
-
-            {assessment === 'complete' ? (
-              <div className="ov-mm__matches">
-                <p className="ov-mm__matches-title">{t('applicant.assessment.complete.summaryTitle')}</p>
-                {latest.isFetching && latest.currentData === undefined ? (
-                  <LoaderBlock minHeight={96} size={40} />
-                ) : topMajors.length > 0 ? (
-                  <ol>
-                    {topMajors.map((major, index) => (
-                      <li
-                        key={major.name}
-                        className={`ov-mm__match${index === 0 ? ' is-top' : ''}`}
-                        style={{ '--i': index } as React.CSSProperties}
+          ) : (
+            <>
+              {showDegreeChoices && (
+                <div className="ov-degree-choices">
+                  {(["bachelor", "master"] as const).map((option) => {
+                    return (
+                      <Link
+                        key={option}
+                        className="ov-degree-choice"
+                        to={profileSetupLink(option)}
                       >
-                        <span className="ov-mm__rank" aria-hidden>
-                          {String(index + 1).padStart(2, '0')}
-                        </span>
-                        <span className="ov-mm__name">
-                          <strong>{major.name}</strong>
-                          {index === 0 && (
-                            <em>{t('applicant.assessment.complete.bestFit', 'Best fit')}</em>
+                        <span
+                          className="ov-degree-choice__icon"
+                          aria-hidden="true"
+                        >
+                          {option === "bachelor" ? (
+                            <GraduationCap size={23} />
+                          ) : (
+                            <BookOpen size={23} />
                           )}
                         </span>
-                        {major.fit !== null && (
-                          <>
-                            <span className="ov-mm__meter" aria-hidden>
-                              <span style={{ '--fit': `${major.fit}%` } as React.CSSProperties} />
-                            </span>
-                            <span className="ov-mm__fit">
-                              {major.fit}
-                              <small>%</small>
-                            </span>
-                          </>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
+                        <span className="ov-degree-choice__copy">
+                          <strong>
+                            {t(
+                              option === "bachelor"
+                                ? "studentHub.applications.degreeBachelor"
+                                : "studentHub.applications.degreeMaster",
+                            )}
+                          </strong>
+                          <span>
+                            {t(
+                              option === "bachelor"
+                                ? "studentHub.profile.degreeBachelorHint"
+                                : "studentHub.profile.degreeMasterHint",
+                              option === "bachelor"
+                                ? "Undergraduate · your first degree"
+                                : "Graduate · after a bachelor’s degree",
+                            )}
+                          </span>
+                        </span>
+                        <ArrowRight
+                          size={17}
+                          className="ov-degree-choice__arrow"
+                          aria-hidden
+                        />
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+              {![
+                "profile",
+                "goal",
+                "explore",
+                "shortlist",
+                "caught-up",
+                "assessment-draft",
+                "application",
+                "task",
+              ].includes(action.kind) && (
+                <p className="ov-next-description">{copy.body}</p>
+              )}
+              <div className="ov-next-actions">
+                {showDegreeChoices ? (
+                  <Link className="ov-text-link" to={profileSetupLink()}>
+                    {text("viewProfile", "View profile")}
+                    <ChevronRight size={15} aria-hidden />
+                  </Link>
                 ) : (
-                  <p className="ov-mm__empty">{t('applicant.assessment.complete.summaryFallback')}</p>
+                  renderActionLink(
+                    "ov-action" +
+                      (action.compact ? " ov-action--secondary" : ""),
+                  )
+                )}
+                {[
+                  "assessment-new",
+                  "assessment-draft",
+                  "assessment-results",
+                ].includes(action.kind) && (
+                  <Link
+                    className="ov-text-link"
+                    to={applicantLinks.universities}
+                  >
+                    {text("explorePrograms", "Explore programs")}
+                    <ArrowRight size={15} aria-hidden />
+                  </Link>
                 )}
               </div>
-            ) : assessment !== 'loading' && assessment !== 'error' ? (
-              <div className="ov-mm__video">
-                <iframe
-                  src="https://www.youtube-nocookie.com/embed/0ntdgdT3JCs?rel=0"
-                  title={t('applicant.watchIntroduction')}
-                  loading="lazy"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  allowFullScreen
-                />
-              </div>
-            ) : null}
-          </div>
-        </section>
-      )}
-
-      {focus && !needsAssessment && (
-        <section className="ov-focus" aria-label={focus.eyebrow}>
-          <div className="ov-focus__body">
-            <p className="ov-eyebrow ov-eyebrow--light">{focus.eyebrow}</p>
-            {focus.loading ? (
-              <LoaderBlock minHeight={120} size={40} text={t('applicant.assessmentLoading')} />
+            </>
+          )}
+        </div>
+        {showIntroVideo && (
+          <CommunityIntroVideo className="ov-next-media" preview />
+        )}
+        {action.kind !== "loading" && hasContext && !action.compact && (
+          <aside
+            className={
+              "ov-next-context" +
+              (profileContext ? " ov-next-context--profile" : "")
+            }
+            aria-label={
+              profileContext ? t("applicant.studyProfile") : contextTitle
+            }
+          >
+            {profileContext ? (
+              <>
+                <div className="ov-context-heading">
+                  <h3>{t("applicant.studyProfile")}</h3>
+                  <Link className="ov-text-link" to={applicantLinks.profile}>
+                    {text("viewProfile", "View profile")}
+                    <ChevronRight size={15} aria-hidden />
+                  </Link>
+                </div>
+                {completion !== null ? (
+                  <>
+                    <div className="ov-completion">
+                      {completion}
+                      <span>{text("percentComplete", "% complete")}</span>
+                    </div>
+                    <div
+                      className="ov-progress"
+                      role="progressbar"
+                      aria-label={t("applicant.profileCompletion", {
+                        percent: completion,
+                      })}
+                      aria-valuenow={completion}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                    >
+                      <span style={{ width: completion + "%" }} />
+                    </div>
+                    <dl className="ov-facts">
+                      <div>
+                        <dt>{t("applicant.degree")}</dt>
+                        <dd>
+                          {degree
+                            ? t("applicant." + degree + "Degree")
+                            : t("applicant.notSet")}
+                        </dd>
+                      </div>
+                    </dl>
+                  </>
+                ) : (
+                  <p className="ov-context-note">
+                    {text(
+                      "profileBody",
+                      "Add your degree goal and background so your workspace can show relevant next steps.",
+                    )}
+                  </p>
+                )}
+              </>
             ) : (
               <>
-                <h2>{focus.title}</h2>
-                <p>{focus.body}</p>
+                <div className="ov-context-heading">
+                  <h3>{contextTitle}</h3>
+                </div>
+                {action.matches && action.matches.length > 0 && (
+                  <ol className="ov-matches">
+                    {action.matches.map((major) => (
+                      <li key={major}>{major}</li>
+                    ))}
+                  </ol>
+                )}
+                {action.kind === "learning" && (
+                  <>
+                    <div className="ov-course-value">
+                      {text(
+                        "lessonProgress",
+                        "{{completed}} of {{total}} lessons",
+                        {
+                          completed: action.completed || 0,
+                          total: action.total || 0,
+                        },
+                      )}
+                    </div>
+                    <div
+                      className="ov-progress"
+                      role="progressbar"
+                      aria-label={text(
+                        "courseProgress",
+                        "Your course progress",
+                      )}
+                      aria-valuenow={Math.round(progress)}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                    >
+                      <span style={{ width: progress + "%" }} />
+                    </div>
+                  </>
+                )}
+                {!!contextFacts.length && (
+                  <dl className="ov-facts">
+                    {contextFacts.map(([label, value]) => (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {action.kind === "planning" && (
+                  <p className="ov-context-note">
+                    {text(
+                      "confirmDates",
+                      "This is your saved reminder. Confirm university dates separately.",
+                    )}
+                  </p>
+                )}
+                {action.kind === "feedback" && (
+                  <p className="ov-context-note">{action.title}</p>
+                )}
+                {action.kind === "document" && (
+                  <p className="ov-context-note">
+                    {text("changesRequested", "Changes requested")}
+                  </p>
+                )}
               </>
             )}
-            {!!focus.majors?.length && (
-              <ol className="ov-chips">
-                {focus.majors.map((major) => <li key={major}>{major}</li>)}
-              </ol>
-            )}
-          </div>
-          {(focus.retry || focus.action || focus.secondary) && (
-            <div className="ov-focus__actions">
-              {focus.retry && (
-                <Button onClick={retryAssessment} loading={status.isFetching || latest.isFetching}>
-                  {t('applicant.retry')}
-                </Button>
-              )}
-              {focus.action && (
-                <Link className="ov-button" to={focus.action.to}>
-                  {focus.action.label}
-                  <ArrowRight size={16} aria-hidden />
-                </Link>
-              )}
-              {focus.secondary && (
-                <Link className="ov-button ov-button--ghost" to={focus.secondary.to}>
-                  {focus.secondary.label}
-                </Link>
-              )}
-            </div>
-          )}
-        </section>
-      )}
+          </aside>
+        )}
+      </section>
 
-      <nav className="ov-stats" aria-label={t('applicant.studyContext')}>
-        {stats.map((stat, index) => (
-          <Link key={stat.key} to={stat.to} className="ov-stat" style={{ animationDelay: `${index * 60}ms` }}>
-            <span className="ov-stat__label">{stat.label}</span>
-            <strong className="ov-stat__value">{stat.value ?? '–'}</strong>
-            <ArrowRight size={14} aria-hidden className="ov-stat__arrow" />
-          </Link>
-        ))}
-      </nav>
-
-      <div className="ov-grid">
-        <div className="ov-col ov-glass-stage">
-          <section className="ov-card ov-card--liquid" aria-labelledby="ov-apps-title">
-            <div className="ov-card__head">
-              <span className="ov-card__icon" aria-hidden>
-                <GraduationCap size={17} />
-              </span>
-              <h2 id="ov-apps-title">{t('applicant.yourApplications')}</h2>
-              <Link className="ov-capsule" to={applicantLinks.applications}>
-                {t('applicant.viewAll')}
-                <ChevronRight size={14} aria-hidden />
-              </Link>
-            </div>
-            {!apps ? (
-              sectionError()
-            ) : listApplications.length ? (
-              <ul className="ov-list">
-                {listApplications.map((app: OverviewApplication) => (
-                  <li key={app.id}>
-                    <Link to={applicationWorkspaceLink(app.id)} className="ov-row">
-                      <span className="ov-row__main">
-                        <strong>{getTranslation(app.universityName) || t('applicant.universityNotSet')}</strong>
-                        <small>{getTranslation(app.major) || t('applicant.fieldNotSet')}</small>
-                      </span>
-                      {app.deadline && (
-                        <time className={overdue(app.deadline) ? 'is-overdue' : undefined} dateTime={app.deadline}>
-                          {date(app.deadline)}
-                        </time>
-                      )}
-                      <span className="ov-pill" data-status={app.status}>
-                        {t(`applicant.status.${app.status}`, t('applicant.statusUnknown'))}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="ov-empty ov-empty--liquid">
-                <span className="ov-empty__icon" aria-hidden>
-                  <GraduationCap size={18} />
-                </span>
-                <p>{t('applicant.empty.active.body')}</p>
-                <Link className="ov-link" to={applicantLinks.newApplication}>
-                  {t('applicant.addApplication')} <ArrowRight size={14} aria-hidden />
-                </Link>
+      <div className="ov-layout">
+        <div className="ov-main">
+          <section
+            className="ov-panel ov-plans"
+            aria-labelledby="ov-plans-title"
+          >
+            <header className="ov-section-heading">
+              <div>
+                <h2 id="ov-plans-title">
+                  {text("plansTitle", "Your university plans")}
+                </h2>
               </div>
+            </header>
+            {hasNoPlans ? (
+              <div className="ov-plan-starter">
+                <form
+                  className="ov-university-search"
+                  role="search"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const query = universitySearch.trim();
+                    navigate(
+                      applicantLinks.universities +
+                        (query
+                          ? "?" + new URLSearchParams({ q: query }).toString()
+                          : ""),
+                    );
+                  }}
+                >
+                  <Input
+                    className="tc-search"
+                    prefix={
+                      <Search
+                        size={16}
+                        aria-hidden="true"
+                        className="tc-search-icon"
+                      />
+                    }
+                    allowClear
+                    aria-label={text(
+                      "searchUniversities",
+                      "Search universities",
+                    )}
+                    placeholder={text(
+                      "searchUniversities",
+                      "Search universities",
+                    )}
+                    value={universitySearch}
+                    onChange={(event) =>
+                      setUniversitySearch(event.target.value)
+                    }
+                    type="search"
+                  />
+                </form>
+                <div className="ov-plan-starter__actions">
+                  <Link
+                    className="ov-text-link"
+                    to={applicantLinks.universities}
+                  >
+                    {text("browseUniversities", "Browse universities")}
+                    <ArrowRight size={16} aria-hidden />
+                  </Link>
+                  <Link
+                    className="ov-text-link"
+                    to={applicantLinks.newApplication}
+                  >
+                    {text("addManually", "Add manually")}
+                    <ArrowRight size={15} aria-hidden />
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div
+                  className="ov-plan-tabs"
+                  role="tablist"
+                  aria-label={text("plansTitle", "Your university plans")}
+                >
+                  {(["shortlist", "applications"] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      id={"ov-tab-" + tab}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === tab}
+                      aria-controls="ov-plans-content"
+                      tabIndex={activeTab === tab ? 0 : -1}
+                      className={activeTab === tab ? "is-active" : ""}
+                      onClick={() => changeTab(tab)}
+                      onKeyDown={(event) => {
+                        if (
+                          !["ArrowLeft", "ArrowRight", "Home", "End"].includes(
+                            event.key,
+                          )
+                        )
+                          return;
+                        event.preventDefault();
+                        changeTab(
+                          event.key === "Home"
+                            ? "shortlist"
+                            : event.key === "End"
+                              ? "applications"
+                              : activeTab === "shortlist"
+                                ? "applications"
+                                : "shortlist",
+                          true,
+                        );
+                      }}
+                    >
+                      {t("applicant." + tab)}
+                      <span>
+                        {(tab === "shortlist"
+                          ? next.shortlistTotal
+                          : next.applicationCount) ?? "—"}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <div
+                  id="ov-plans-content"
+                  role="tabpanel"
+                  aria-labelledby={"ov-tab-" + activeTab}
+                  tabIndex={0}
+                >
+                  {listTotal === null || (listTotal > 0 && !list.length) ? (
+                    sectionError()
+                  ) : list.length ? (
+                    <ul className="ov-program-list">
+                      {list.slice(0, 4).map((app) => (
+                        <li key={app.id}>
+                          <Link
+                            className="ov-program-row"
+                            to={applicationWorkspaceLink(app.id)}
+                          >
+                            <span className="ov-school-icon" aria-hidden>
+                              <GraduationCap size={23} />
+                            </span>
+                            <span className="ov-program-info">
+                              <strong>
+                                {getTranslation(app.universityName) ||
+                                  t("applicant.universityNotSet")}
+                              </strong>
+                              <span>
+                                {getTranslation(app.major) ||
+                                  t("applicant.fieldNotSet")}
+                              </span>
+                            </span>
+                            <span
+                              className="ov-status-pill"
+                              data-status={app.status}
+                            >
+                              {t(
+                                "applicant.status." + app.status,
+                                t("applicant.statusUnknown"),
+                              )}
+                            </span>
+                            <ChevronRight
+                              size={16}
+                              className="ov-row-chevron"
+                              aria-hidden
+                            />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <EmptyState
+                      className="ov-empty"
+                      icon={GraduationCap}
+                      level={2}
+                      title={t(
+                        "applicant.empty." +
+                          (activeTab === "shortlist" ? "shortlist" : "active") +
+                          ".title",
+                      )}
+                      actions={
+                        activeTab === "applications" &&
+                        (next.shortlistTotal || 0) > 0 ? (
+                          <button
+                            className="ov-action ov-action--secondary"
+                            onClick={() => changeTab("shortlist", true)}
+                          >
+                            {text("reviewShortlist", "Review your shortlist")}
+                            <ArrowRight size={16} aria-hidden />
+                          </button>
+                        ) : (
+                          <Link
+                            className="ov-action ov-action--secondary"
+                            to={
+                              activeTab === "shortlist"
+                                ? applicantLinks.universities
+                                : applicantLinks.newApplication
+                            }
+                          >
+                            {activeTab === "shortlist"
+                              ? text("explorePrograms", "Explore programs")
+                              : t("applicant.addApplication")}
+                            <ArrowRight size={16} aria-hidden />
+                          </Link>
+                        )
+                      }
+                    />
+                  )}
+                  {(listTotal || 0) > Math.min(list.length, 4) && (
+                    <Link
+                      className="ov-text-link ov-view-all"
+                      to={applicantLinks.applications}
+                    >
+                      {text("viewCount", "View all {{count}}", {
+                        count: listTotal!,
+                      })}
+                      <ChevronRight size={15} aria-hidden />
+                    </Link>
+                  )}
+                  {activeTab === "applications" && (listTotal || 0) > 0 && (
+                    <p className="ov-plan-note">
+                      {text(
+                        "recordedNote",
+                        "Statuses reflect your saved records, not confirmation from a university.",
+                      )}
+                    </p>
+                  )}
+                </div>
+              </>
             )}
           </section>
 
-          <section className="ov-card ov-card--liquid" aria-labelledby="ov-tasks-title">
-            <div className="ov-card__head">
-              <span className="ov-card__icon" aria-hidden>
-                <ListChecks size={17} />
-              </span>
-              <h2 id="ov-tasks-title">{t('applicant.upcomingTasks')}</h2>
-              <Link className="ov-capsule" to={applicantLinks.tasks}>
-                {t('applicant.viewAll')}
-                <ChevronRight size={14} aria-hidden />
-              </Link>
-            </div>
-            {!tasks ? (
-              sectionError()
-            ) : tasks.items.length ? (
-              <ul className="ov-list">
-                {tasks.items.slice(0, 5).map((task) => (
+          {next.tasks.length > 0 && (
+            <section
+              className="ov-panel ov-task-list"
+              aria-labelledby="ov-task-title"
+            >
+              <header className="ov-context-heading">
+                <h2 id="ov-task-title">{t("applicant.upcomingTasks")}</h2>
+                <Link className="ov-text-link" to={applicantLinks.tasks}>
+                  {t("applicant.viewAll")}
+                  <ChevronRight size={15} aria-hidden />
+                </Link>
+              </header>
+              <ul>
+                {next.tasks.slice(0, 3).map((task) => (
                   <li key={task.id}>
-                    <Link
-                      to={task.applicationId ? applicationWorkspaceLink(task.applicationId) : applicantLinks.tasks}
-                      className="ov-row"
-                    >
-                      <span className={`ov-dot${overdue(task.dueDate) ? ' is-overdue' : ''}`} aria-hidden />
-                      <span className="ov-row__main">
+                    <Link to={task.to}>
+                      <span>
                         <strong>{task.title}</strong>
                         <small>
-                          {overdue(task.dueDate)
-                            ? t('applicant.overdue')
-                            : t(`applicant.taskStatus.${task.status}`, t('applicant.task'))}
+                          {task.source === "mentor"
+                            ? text("mentorTask", "Mentor task")
+                            : t("applicant.task")}
                         </small>
                       </span>
-                      <time dateTime={task.dueDate ?? undefined}>{date(task.dueDate)}</time>
+                      <span
+                        className={
+                          calendarDaysUntil(task.dueDate, next.now) !== null &&
+                          calendarDaysUntil(task.dueDate, next.now)! < 0
+                            ? "is-overdue"
+                            : ""
+                        }
+                      >
+                        {dueLabel(task.dueDate)}
+                      </span>
+                      <ChevronRight size={15} aria-hidden />
                     </Link>
                   </li>
                 ))}
               </ul>
-            ) : (
-              <div className="ov-empty ov-empty--liquid">
-                <span className="ov-empty__icon" aria-hidden>
-                  <ListChecks size={18} />
-                </span>
-                <p>{t('applicant.noTasks')}</p>
-              </div>
-            )}
-          </section>
-        </div>
-
-        <aside className="ov-col" aria-label={t('applicant.studyContext')}>
-          {counselor && <SchoolCounselorCard counselor={counselor} />}
-          <section className="ov-card">
-            <div className="ov-card__head">
-              <h2>{t(next && !nextSlot ? 'applicant.nextSession' : 'applicant.yourSessions')}</h2>
-              <Link className="ov-link" to={applicantLinks.sessions}>
-                {t('applicant.viewAll')}
-              </Link>
-            </div>
-            {nextSlot && (
-              <div className="ov-session">
-                <time dateTime={nextSlot.startsAt}>{slotLabel(nextSlot)} · {meetingTimeZone}</time>
-                <p>{nextMeeting.title} · {schoolName(nextMeeting.counselorName)}</p>
-                <Link className="ov-link" to={`${applicantLinks.sessions}?meeting=${encodeURIComponent(nextMeeting.id)}`}>
-                  View counselor session <ArrowRight size={14} aria-hidden />
-                </Link>
-              </div>
-            )}
-            {!sessions ? (
-              sectionError()
-            ) : next ? (
-              <div className="ov-session">
-                <time dateTime={next.date}>{date(next.date, true)}</time>
-                <p>
-                  {next.mentorName ? t('applicant.withMentor', { name: next.mentorName }) : t('applicant.mentor')}
-                  {' · '}
-                  {t('applicant.sessionDuration', { minutes: next.durationMinutes })}
-                </p>
-                {safeMeetingLink(next.meetingLink) && (
-                  <a className="ov-button" href={safeMeetingLink(next.meetingLink)!} target="_blank" rel="noreferrer">
-                    {t('applicant.joinSession')}
-                    <span className="applicant-sr-only"> {t('applicant.opensInNewTab')}</span>
-                    <ArrowRight size={16} aria-hidden />
-                  </a>
-                )}
-              </div>
-            ) : nextSlot ? null : invitation ? (
-              <p className="ov-note">
-                <Link className="ov-link" to={applicantLinks.sessions}>
-                  Review your counselor invitation
-                </Link>
-              </p>
-            ) : (
-              <div className="ov-empty">
-                <p>{t('applicant.noSessions')}</p>
-                {counselor ? <Link className="ov-link" to={applicantLinks.sessions}>View school sessions <ArrowRight size={14} aria-hidden /></Link> : <Link className="ov-link" to="/mentors">
-                  {t('applicant.findMentor')} <ArrowRight size={14} aria-hidden />
-                </Link>}
-              </div>
-            )}
-            {unratedSession && (
-              <p className="ov-note">
-                How was your session with {mentorName(unratedSession)}?{' '}
-                <Link className="ov-link" to={applicantLinks.sessions}>Rate it</Link>
-              </p>
-            )}
-          </section>
-
-          {nextDeadline && (
-            <Link to={applicationWorkspaceLink(nextDeadline.id)} className="ov-card ov-deadline">
-              <p className="ov-eyebrow">{t('applicant.nextDeadline')}</p>
-              <strong>{getTranslation(nextDeadline.universityName) || t('applicant.application')}</strong>
-              <time dateTime={nextDeadline.deadline ?? undefined}>{date(nextDeadline.deadline)}</time>
-            </Link>
+            </section>
           )}
 
-          <section className="ov-card">
-            <div className="ov-card__head">
-              <h2>{t('applicant.studyProfile')}</h2>
-              <Link className="ov-link" to={applicantLinks.profile}>
-                {t('applicant.edit')}
+          <nav
+            className="ov-essentials"
+            aria-label={text("essentials", "Your workspace essentials")}
+          >
+            <Link className="ov-panel ov-essential" to={applicantLinks.tasks}>
+              <span className="ov-icon-tile">
+                <ListChecks size={20} aria-hidden />
+              </span>
+              <span>
+                <strong>
+                  {t("applicant.tasks")}
+                  <span>{next.taskCount ?? "—"}</span>
+                </strong>
+              </span>
+              <ChevronRight size={16} className="ov-row-chevron" aria-hidden />
+            </Link>
+            <Link
+              className="ov-panel ov-essential"
+              to={applicantLinks.documents}
+            >
+              <span className="ov-icon-tile">
+                <FileText size={20} aria-hidden />
+              </span>
+              <span>
+                <strong>
+                  {t("applicant.documents")}
+                  <span>{next.documentCount ?? "—"}</span>
+                </strong>
+              </span>
+              <ChevronRight size={16} className="ov-row-chevron" aria-hidden />
+            </Link>
+          </nav>
+          {next.report && action.kind !== "assessment-results" && (
+            <Link
+              className="ov-text-link ov-report-link"
+              to={applicantLinks.majorMatch + "?step=results"}
+              onClick={() => next.acknowledge("report:" + next.report!.id)}
+            >
+              {t("applicant.assessment.complete.reportAction")}
+              <ArrowRight size={15} aria-hidden />
+            </Link>
+          )}
+        </div>
+
+        <aside className="ov-side" aria-label={t("applicant.yourSessions")}>
+          {counselor && <SchoolCounselorCard counselor={counselor} />}
+          <section className="ov-panel ov-sessions">
+            <header className="ov-context-heading">
+              <h2>{t("applicant.yourSessions")}</h2>
+              <Link className="ov-text-link" to={applicantLinks.sessions}>
+                {text("allSessions", "All sessions")}
+                <ArrowRight size={15} aria-hidden />
               </Link>
-            </div>
-            {completion !== null && (
-              <div
-                className="ov-progress"
-                role="progressbar"
-                aria-valuenow={completion}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label={t('applicant.profileCompletion', { percent: completion })}
+            </header>
+            {nextSession ? (
+              <div className="ov-session-info">
+                <span className="ov-icon-tile">
+                  <CalendarDays size={24} aria-hidden />
+                </span>
+                <h3>{date(nextSession.date, true)}</h3>
+                <p>
+                  {nextSession.mentorName || t("applicant.mentor")}
+                  {" · "}
+                  {t("applicant.sessionDuration", {
+                    minutes: nextSession.durationMinutes,
+                  })}
+                </p>
+                <Link
+                  className="ov-action ov-action--secondary"
+                  to={nextSession.to}
+                >
+                  {text("viewSession", "View session")}
+                  <ArrowRight size={16} aria-hidden />
+                </Link>
+              </div>
+            ) : next.counselorInvitation ? (
+              <Link
+                className="ov-text-link"
+                to={`${applicantLinks.sessions}?meeting=${encodeURIComponent(next.counselorInvitation.id)}`}
               >
-                <span style={{ width: `${completion}%` }} />
-              </div>
+                Choose a time for your counselor session{" "}
+                <ArrowRight size={15} aria-hidden />
+              </Link>
+            ) : allSessionSourcesReady ? (
+              <EmptyState
+                className="ov-session-empty"
+                icon={CalendarDays}
+                title={t("applicant.noSessions")}
+                actions={
+                  <Link
+                    className="ov-action ov-action--secondary"
+                    to={counselor ? applicantLinks.sessions : "/mentors"}
+                  >
+                    {counselor
+                      ? "View school sessions"
+                      : t("applicant.findMentor")}
+                    <ArrowRight size={16} aria-hidden />
+                  </Link>
+                }
+              />
+            ) : next.sessionsLoading ? (
+              <Skeleton active title={false} paragraph={{ rows: 3 }} />
+            ) : (
+              sectionError()
             )}
-            <dl className="ov-facts">
-              <div>
-                <dt>{t('applicant.degree')}</dt>
-                <dd>{degree ? t(`applicant.${degree}Degree`) : t('applicant.notSet')}</dd>
-              </div>
-              {studyFields.map(([key, value]) => (
-                <div key={key}>
-                  <dt>{t(`applicant.${key}`)}</dt>
-                  <dd>{value || t('applicant.notSet')}</dd>
-                </div>
-              ))}
-              <div>
-                <dt>{t('applicant.intendedField')}</dt>
-                <dd>
-                  {profile?.fieldUndecided ? t('applicant.undecided') : profile?.intendedField || t('applicant.notSet')}
-                </dd>
-              </div>
-              <div>
-                <dt>{t('applicant.destination')}</dt>
-                <dd>
-                  {profile?.destinationUndecided
-                    ? t('applicant.undecided')
-                    : profile?.destinations?.join(', ') || t('applicant.notSet')}
-                </dd>
-              </div>
-              <div>
-                <dt>{t('applicant.intake')}</dt>
-                <dd>{intake}</dd>
-              </div>
-            </dl>
+            {next.unratedSession && (
+              <p className="ov-note">
+                How was your session with {mentorName(next.unratedSession)}?{" "}
+                <Link className="ov-text-link" to={applicantLinks.sessions}>
+                  Rate it
+                </Link>
+              </p>
+            )}
           </section>
         </aside>
       </div>
@@ -765,5 +989,4 @@ export default function ApplicantOverviewPage() {
   );
 }
 
-// Exported type keeps synthetic visual fixtures aligned with the production contract.
 export type { ApplicantOverview };
