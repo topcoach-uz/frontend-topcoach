@@ -1,0 +1,112 @@
+// Redesigned Applications area. Builds on satx.scss + fs.scss (glass cards,
+// buttons, pills, tabs); only Applications-specific layout lives here.
+
+.apx {
+  .apx-head__title {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .apx-head__sub {
+    margin: 0;
+    color: var(--tc-muted);
+    font-size: 14.5px;
+    line-height: 1.45;
+  }
+  .apx-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 22px;
+    height: 18px;
+    padding: 0 7px;
+    border-radius: var(--tc-radius-pill);
+    background: rgba(48, 43, 40, 0.06);
+    color: var(--tc-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .satx-tabs__tab.is-active .apx-count {
+    background: var(--tc-blush);
+    color: var(--tc-brand);
+  }
+}
+
+// Main + side columns
+.apx-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 344px;
+  align-items: start;
+  gap: var(--satx-gap, 20px);
+  &--single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.apx-main,
+.apx-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--satx-gap, 20px);
+  min-width: 0;
+}
+
+.apx-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.apx-card__head {
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  h2 {
+    margin: 0;
+  }
+  p {
+    margin: 3px 0 0;
+  }
+}
+
+// University monogram tile
+.apx-mono {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--tc-blush);
+  color: var(--tc-brand);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  &--sm {
+    width: 36px;
+    height: 36px;
+    font-size: 12px;
+    border-radius: 10px;
+  }
+  &--md {
+    width: 44px;
+    height: 44px;
+    font-size: 13.5px;
+  }
+  &--lg {
+    width: 56px;
+    height: 56px;
+    font-size: 16px;
+    border-radius: 16px;
+  }
+  &--ok {
+    background: var(--tc-success-bg);
+    color: var(--tc-success);
+  }
+  &--muted {
+    background: var(--tc-surface-tonal);
+    color: var(--tc-muted);
+  }
+}
+
+@container satx (max-width: 1040px) {
+  .apx-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
