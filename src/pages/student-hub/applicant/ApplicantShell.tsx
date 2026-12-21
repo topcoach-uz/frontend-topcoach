@@ -21,6 +21,7 @@ export default function ApplicantShell({ children }: { children: ReactNode }) {
     skip: !userId,
     refetchOnMountOrArgChange: true,
     refetchOnReconnect: true,
+    refetchOnFocus: true,
   });
   const { pathname, search } = useLocation();
   const { t } = useTranslation();
