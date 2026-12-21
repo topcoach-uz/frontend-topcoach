@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { TaskDto } from 'src/app/services/fullSupportApi';
 import { AssignedTaskList } from './MentorAssignedTasks';
@@ -23,6 +23,8 @@ describe('School assignment labels', () => {
       </MemoryRouter>;
     }
     const view = render(list('TopCoach Demo School'));
+    expect(screen.queryByRole('article')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /In review/ }));
     expect(screen.getByRole('article').textContent).not.toMatch(/demo/i);
     expect(screen.getByRole('article').textContent).toContain('From Counselor');
     expect(screen.getByText('Prepare an agenda')).toBeTruthy();
