@@ -332,7 +332,7 @@ $brand: #8b0000;
   line-height: 20px;
   white-space: nowrap;
 
-  &--assigned { background: #fbf1ef; color: $brand; }
+  &--assigned { background: #f0eeea; color: #595550; }
   &--submitted { background: #eef2fb; color: #3b5ba9; }
   &--revision_requested { background: #fff4e5; color: #9a5b00; }
   &--approved { background: #e9f6ee; color: #1f7a45; }
@@ -400,8 +400,8 @@ $brand: #8b0000;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 38px;
-  min-height: 38px !important;
+  height: 40px;
+  min-height: 40px !important;
   padding: 0 16px;
   border-radius: 10px;
   font-size: 14px;
@@ -445,17 +445,6 @@ $brand: #8b0000;
   &:first-child { border-top: 0; }
 }
 
-.task-history__row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.task-history__icon {
-  flex-shrink: 0;
-  color: #1f7a45;
-}
-
 .task-history__main {
   display: flex;
   flex-direction: column;
@@ -468,7 +457,7 @@ $brand: #8b0000;
 }
 
 .task-history__details {
-  margin: 6px 0 0 30px;
+  margin: 0;
   font-size: 13px;
   color: #3f3a36;
 
@@ -497,7 +486,7 @@ $brand: #8b0000;
 
 @media (max-width: 640px) {
   .task-assigned .task-assigned__top { flex-direction: column; align-items: stretch; }
-  .task-assigned__submit.ant-btn { align-self: flex-start; }
+  .task-assigned__actions .ant-btn { flex: 1 1 100%; min-height: 44px !important; }
 }
 
 // ── assigned tasks: overdue, extensions, submissions, files ─────────────
@@ -533,8 +522,8 @@ $brand: #8b0000;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 38px;
-  min-height: 38px !important;
+  height: 40px;
+  min-height: 40px !important;
   padding: 0 14px;
   border-radius: 10px;
   font-size: 14px;
@@ -766,4 +755,317 @@ $brand: #8b0000;
 
 @media (max-width: 640px) {
   .task-assigned .task-assigned__actions { justify-content: flex-start; }
+}
+
+// The first task needs one clear invitation, without list controls or nested boxes.
+.applicant-shell .applicant-content .task-page .task-card.task-personal--empty {
+  box-shadow: 0 4px 20px rgba(47, 43, 40, 0.035);
+
+  .task-empty {
+    width: 100%;
+    max-width: 680px;
+    box-sizing: border-box;
+    padding: clamp(16px, 3vw, 36px) clamp(0px, 1vw, 12px);
+    border: 0;
+    border-radius: 0;
+    gap: 12px;
+
+    strong { font-size: 22px; letter-spacing: -0.02em; line-height: 1.3; }
+    p { font-size: 15px; line-height: 1.6; margin: 0; }
+    .ant-btn { margin-top: 8px; min-height: 44px !important; padding-inline: 22px; }
+  }
+}
+
+.task-header-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  .task-toolbar { align-items: center; }
+  .task-toolbar .ant-select,
+  .task-toolbar .ant-select .ant-select-selector { height: 44px !important; min-height: 44px !important; }
+}
+.applicant-page:has(.task-header-controls) {
+  .applicant-page__heading { flex-wrap: wrap; }
+  .applicant-page__actions { margin-left: auto; }
+}
+@media (max-width: 760px) {
+  .applicant-page:has(.task-header-controls) .applicant-page__actions { width: 100%; }
+  .task-header-controls { width: 100%; justify-content: flex-start; }
+  .task-header-controls .task-toolbar { flex: 1 1 100%; }
+  .task-header-controls > .ant-btn { margin-left: auto; }
+}
+
+.task-assigned-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  .task-assigned-search { width: 280px; max-width: 100%; min-height: 44px; border-radius: 12px; }
+}
+.task-assigned-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: $muted;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    span { font-size: 12px; font-variant-numeric: tabular-nums; opacity: .8; }
+    &:hover { background: #f3efeb; }
+    &:focus-visible { outline: 2px solid #82180f; outline-offset: 2px; }
+    &.is-active { background: #f7e9e9; color: #82180f; }
+  }
+}
+.mentor-assigned-tasks {
+  .task-submission--collapsed {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    > summary { color: #82180f; font-size: 14px; cursor: pointer; padding-block: 8px; }
+    &[open] > summary { margin-bottom: 8px; }
+  }
+  .mentor-assigned-tasks__feedback {
+    background: #faf5eb;
+    border-left: 3px solid #d7b46c;
+    border-radius: 0 10px 10px 0;
+    padding: 12px 16px;
+    line-height: 1.6;
+  }
+  .task-history__title { text-transform: none; font-size: 15px; letter-spacing: normal; }
+  .task-history--only { border-top: 0; margin-top: 0; padding-top: 0; }
+}
+@media (max-width: 640px) {
+  .task-assigned-controls .task-assigned-search { width: 100%; }
+  .task-assigned-tabs { gap: 2px; }
+  .task-assigned-tabs button { padding-inline: 10px; }
+}
+
+// Assigned section heading and controls share one desktop row.
+.mentor-assigned-tasks .task-assigned-header {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  > div:first-child { flex: 0 0 auto; }
+  .task-assigned-controls { flex: 1 1 auto; justify-content: flex-end; gap: 20px; }
+  .task-assigned-tabs { flex-wrap: nowrap; }
+  .task-assigned-tabs button { white-space: nowrap; }
+  .task-assigned-search { flex: 0 1 280px; border: 1px solid #ded9d2; box-shadow: none; }
+  .task-assigned-search:focus-within { border-color: $brand; }
+}
+@media (max-width: 1000px) {
+  .mentor-assigned-tasks .task-assigned-header {
+    .task-assigned-controls { flex-basis: 100%; justify-content: space-between; }
+    .task-assigned-tabs { flex-wrap: wrap; }
+  }
+}
+@media (max-width: 640px) {
+  .mentor-assigned-tasks .task-assigned-header .task-assigned-search { flex-basis: 100%; }
+}
+
+.mentor-assigned-tasks .task-submission--collapsed {
+  > summary {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    list-style: none;
+    min-height: 44px;
+    width: fit-content;
+    font-weight: 500;
+    &::-webkit-details-marker { display: none; }
+    &::marker { content: ""; }
+    &:focus-visible { outline: 2px solid #82180f; outline-offset: 3px; border-radius: 4px; }
+  }
+  .task-submission__chevron { flex-shrink: 0; transition: transform 150ms ease; }
+  &[open] .task-submission__chevron { transform: rotate(90deg); }
+  .task-submission__count { color: $muted; font-size: 13px; }
+  .task-submission__body {
+    max-width: 760px;
+    padding: 16px 20px;
+    border-left: 3px solid #ded6cd;
+    border-radius: 0 12px 12px 0;
+    background: #f7f4f0;
+    .task-submission__text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; color: $ink; }
+    .task-files { margin-top: 12px; }
+    .task-files li { padding-block: 8px; }
+    .task-submission__hint { margin: 12px 0 0; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mentor-assigned-tasks .task-submission__chevron { transition: none; }
+}
+
+// One accessible disclosure treatment for current, previous and completed work.
+.mentor-assigned-tasks .task-disclosure {
+  width: 100%;
+  max-width: 800px;
+  margin-left: 0;
+  > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid #e6e0d9;
+    border-radius: 10px;
+    background: #faf8f5;
+    color: #82180f;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+    list-style: none;
+    cursor: pointer;
+    &::-webkit-details-marker { display: none; }
+    &::marker { content: ""; }
+    &:hover { background: #f0ebe5; border-color: #d6cbc0; }
+    &:focus-visible { outline: 2px solid #82180f; outline-offset: 3px; }
+  }
+  .task-submission__chevron { flex-shrink: 0; transition: transform 150ms ease; }
+  .task-submission__count { color: $muted; font-size: 13px; }
+  &[open] > summary { border-radius: 10px 10px 0 0; margin-bottom: 0; }
+  &[open] > summary > .task-submission__chevron { transform: rotate(90deg); }
+  > .task-disclosure__body {
+    box-sizing: border-box;
+    max-width: none;
+    margin: 0;
+    padding: 16px 20px 16px 36px;
+    border: 1px solid #e6e0d9;
+    border-top: 0;
+    border-radius: 0 0 10px 10px;
+    background: #f7f4f0;
+    overflow-wrap: anywhere;
+    line-height: 1.65;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mentor-assigned-tasks .task-disclosure .task-submission__chevron { transition: none; }
+}
+
+// Keep disclosures secondary to the task; show the surface only when expanded.
+.mentor-assigned-tasks .task-disclosure {
+  max-width: 680px;
+  > summary {
+    border-color: transparent;
+    background: transparent;
+    &:hover { background: #f3efea; border-color: transparent; }
+  }
+  &[open] > summary { background: #f7f4f0; border-color: transparent; }
+  > .task-disclosure__body { border: 0; background: #f7f4f0; }
+}
+.mentor-assigned-tasks .task-assigned details.task-previous.task-disclosure > summary {
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.mentor-assigned-tasks .task-history__details.task-disclosure {
+  > summary { padding-inline: 0; border: 0; font-size: 13px; }
+}
+.mentor-assigned-tasks .task-disclosure .task-previous__entry {
+  border: 0;
+  border-radius: 0;
+  padding: 12px 0;
+  background: transparent;
+  & + .task-previous__entry { border-top: 1px solid #e6e0d9; }
+}
+.mentor-assigned-tasks .task-assigned__secondary.ant-btn { height: 40px; min-height: 40px !important; }
+
+// Current work is visible at a glance; only longer text needs expansion.
+.mentor-assigned-tasks .task-submission-preview {
+  max-width: 680px;
+  padding-top: 4px;
+  .task-submission-preview__label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: $muted; }
+  .task-submission-preview__text { margin: 0; color: $ink; font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .task-submission-preview__text.is-truncated { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .task-submission-preview__toggle.ant-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 0; color: #82180f; margin-top: 4px; }
+  .task-submission-preview__toggle svg { transform: rotate(90deg); }
+  .task-submission-preview__toggle svg.is-expanded { transform: rotate(-90deg); }
+  .task-files { margin-top: 12px; }
+}
+
+// Submission previews use typography and spacing rather than a selected card.
+.mentor-assigned-tasks {
+  .task-assigned.is-selected {
+    border-top-color: $hairline;
+    margin-inline: 0;
+    padding-inline: 4px;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .task-assigned__meta { margin-top: 0; }
+  .task-submission-preview {
+    .task-submission-preview__label { font-size: 12px; font-weight: 500; margin-bottom: 4px; }
+    .task-submission-preview__text {
+      height: auto;
+      overflow: hidden;
+      interpolate-size: allow-keywords;
+      transition: height 180ms ease;
+      &.is-truncated {
+        height: 3.3em;
+        -webkit-line-clamp: 2;
+        white-space: normal;
+      }
+    }
+    .task-submission-preview__toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 6px;
+      min-height: 36px;
+      margin-top: 0;
+      padding: 8px 0;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: #82180f;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      &:hover { background: transparent; text-decoration: underline; text-underline-offset: 3px; }
+      &:focus-visible { outline: 2px solid #82180f; outline-offset: 3px; }
+      svg { transform: rotate(0deg); transition: transform 180ms ease; }
+      svg.is-expanded { transform: rotate(180deg); }
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mentor-assigned-tasks .task-submission-preview {
+    .task-submission-preview__text, .task-submission-preview__toggle svg { transition: none; }
+  }
+}
+
+.mentor-assigned-tasks .task-feedback-plain {
+  max-width: 65ch;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  .task-feedback-plain__label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 500; color: $muted; }
+  .task-feedback-plain__text { margin: 0; color: $ink; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .task-feedback-plain__text.is-truncated { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow: hidden; }
+  .task-feedback-plain__toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 4px; padding: 8px 0; border: 0; background: transparent; color: #82180f; font: inherit; font-size: 13px; cursor: pointer;
+    &:hover { text-decoration: underline; text-underline-offset: 3px; }
+    &:focus-visible { outline: 2px solid #82180f; outline-offset: 3px; border-radius: 4px; }
+    svg { transition: transform 180ms ease; }
+    svg.is-expanded { transform: rotate(180deg); }
+  }
+  .task-feedback-plain__files-note { margin: 8px 0 0; font-size: 13px; color: $muted; }
+  .task-files { margin-top: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mentor-assigned-tasks .task-feedback-plain__toggle svg { transition: none; }
 }
