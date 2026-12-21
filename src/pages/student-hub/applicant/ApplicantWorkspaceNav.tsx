@@ -2,13 +2,16 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { universityApi } from 'src/app/services/universities';
 import {
   BookOpen,
+  Building2,
   Check,
+  ChevronDown,
   Circle,
   ClipboardList,
   Compass,
   CreditCard,
   FileText,
   FlaskConical,
+  Gift,
   GraduationCap,
   Headphones,
   Heart,
@@ -39,10 +42,18 @@ import {
   Settings,
   type LucideIcon,
 } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useGetMyMentoringProgramsQuery } from 'src/app/services/studentProgramsApi';
-import { ACCOUNT_SETTINGS_PATH, MEMBERSHIP_BILLING_PATH } from 'src/lib/accountNavigation';
+import {
+  ACCOUNT_SETTINGS_PATH,
+  EXPERIENCE_SETTINGS_PATH,
+  MEMBERSHIP_BILLING_PATH,
+  REFERRALS_SETTINGS_PATH,
+  SCHOOL_SETTINGS_PATH,
+  canSwitchExperience,
+  settingsSection,
+} from 'src/lib/accountNavigation';
 import { applicantLinks, isOverviewLocation } from 'src/lib/applicantWorkspace';
 import { useJourneyExperience } from 'src/contexts/JourneyExperienceContext';
 import { useSchoolCounselor } from './SchoolCounselor';
@@ -112,9 +123,10 @@ function useNavSections() {
     if (pathname !== path) return nested && pathname.startsWith(`${path}/`);
     return Array.from(new URLSearchParams(query)).every(([key, value]) => current.get(key) === value);
   };
-  const settingsTab = current.get('target') === 'settings' ? current.get('tab') ?? 'profile' : null;
+  const settingsTab = current.get('target') === 'settings' ? settingsSection(current.get('tab')) : null;
+  // ProfilePage opens Personal when the link has no tab.
   const profileTab = current.get('section') === 'others' && current.get('target') === 'profile'
-    ? current.get('tab') ?? 'academic'
+    ? current.get('tab') ?? 'personal'
     : null;
   const taskSource = current.get('source') ?? (current.get('mentorTask') ? 'assigned' : 'all');
   const taskStatus = current.get('status') ?? 'open';
@@ -297,7 +309,7 @@ function useNavSections() {
     {
       key: 'settings',
       bottom: true,
-      label: t('accountNav.settings', 'Account settings'),
+      label: t('applicant.nav.settings', 'Settings'),
       railLabel: t('applicant.nav.settings', 'Settings'),
       subtitle: t('applicant.nav.settingsSubtitle', 'Profile and preferences'),
       RailIcon: Settings,
@@ -316,8 +328,13 @@ function useNavSections() {
           key: 'account',
           label: t('accountNav.account', 'Account'),
           links: [
-            { key: 'accountSettings', label: t('accountNav.settings', 'Account settings'), to: ACCOUNT_SETTINGS_PATH, Icon: Shield, active: settingsTab === 'profile' || settingsTab === 'school' || settingsTab === 'referrals' || settingsTab === 'experience' },
+            { key: 'account', label: t('accountNav.accountConnections', 'Account & connections'), to: ACCOUNT_SETTINGS_PATH, Icon: Shield, active: settingsTab === 'profile' },
+            { key: 'school', label: t('studentHub.orgMembership.settingsTitle', 'School & counselors'), to: SCHOOL_SETTINGS_PATH, Icon: Building2, active: settingsTab === 'school' },
             { key: 'notifications', label: t('applicant.nav.notifications', 'Notifications'), to: notificationsPath, Icon: Bell, active: settingsTab === 'notifications' },
+            { key: 'referrals', label: t('settings.referrals.tab', 'Referrals'), to: REFERRALS_SETTINGS_PATH, Icon: Gift, active: settingsTab === 'referrals' },
+            ...(canSwitchExperience(account?.managementRole as string | undefined)
+              ? [{ key: 'experience', label: t('studentHub.settingsMock.experience', 'Experience'), to: EXPERIENCE_SETTINGS_PATH, Icon: Compass, active: settingsTab === 'experience' }]
+              : []),
           ],
         },
       ],
@@ -531,7 +548,8 @@ export function ApplicantPanel({ collapsed, onToggle }: { collapsed: boolean; on
         </div>
         {active.card}
         <PanelGroups groups={active.groups} labels={active.groupLabels} />
-        <OrgMembershipSidebar />
+        {/* Settings already lists School & counselors. */}
+        {active.key !== 'settings' && <OrgMembershipSidebar />}
       </aside>
       <button
         type="button"
@@ -548,11 +566,51 @@ export function ApplicantPanel({ collapsed, onToggle }: { collapsed: boolean; on
 }
 
 /**
+ * Settings has too many sections for a chip row: one native select lists them
+ * all, plus Billing. Shown whenever the Settings panel isn't on screen.
+ */
+function SettingsSectionPicker({ sections, active, collapsed }: { sections: NavSection[]; active: NavSection; collapsed: boolean }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const settings = sections.find((section) => section.key === 'settings');
+  const billing = sections.find((section) => section.key === 'billing');
+  const groups = settings?.groups ?? [];
+  const links = groups.flatMap((group) => group.links);
+  const value = active.key === 'billing' ? 'billing' : links.find((link) => link.active)?.key ?? '';
+  const open = (key: string) => {
+    const to = key === 'billing' ? billing?.to : links.find((link) => link.key === key)?.to;
+    if (to) navigate(to);
+  };
+  return (
+    <nav
+      className={`settings-picker${collapsed && active.key === 'settings' ? ' is-shown' : ''}`}
+      aria-label={t('accountNav.sections', 'Settings sections')}
+    >
+      <select
+        className="settings-picker__select"
+        aria-label={t('accountNav.sections', 'Settings sections')}
+        value={value}
+        onChange={(event) => open(event.target.value)}
+      >
+        {!value && <option value="" disabled>{t('applicant.nav.settings', 'Settings')}</option>}
+        {groups.map((group) => (
+          <optgroup key={group.key} label={group.label}>
+            {group.links.map((link) => <option key={link.key} value={link.key}>{link.label}</option>)}
+          </optgroup>
+        ))}
+        {billing && <option value="billing">{billing.label}</option>}
+      </select>
+      <ChevronDown size={18} strokeWidth={1.75} aria-hidden />
+    </nav>
+  );
+}
+
+/**
  * Below 1200px the section panel is hidden, so the active area's links show as a
  * compact horizontally scrollable chip row at the top of the content.
  */
-export function ApplicantSectionTabs() {
-  const { active } = useNavSections();
+export function ApplicantSectionTabs({ collapsed = false }: { collapsed?: boolean }) {
+  const { sections, active } = useNavSections();
   const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement>(null);
   const seen = new Set<string>();
@@ -586,6 +644,9 @@ export function ApplicantSectionTabs() {
     };
   }, [active.key, activeKey]);
 
+  if (active.key === 'settings' || active.key === 'billing') {
+    return <SettingsSectionPicker sections={sections} active={active} collapsed={collapsed} />;
+  }
   if (links.length < 2) return null;
   return (
     <nav className="applicant-section-tabs" aria-label={active.label}>

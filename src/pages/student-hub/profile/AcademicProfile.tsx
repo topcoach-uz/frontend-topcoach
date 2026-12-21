@@ -11,6 +11,10 @@ import DegreeChoice from './DegreeChoice';
 import { usesSchoolAliases } from 'src/lib/schoolDisplay';
 import { useSearchParams } from 'react-router-dom';
 import { profileDegreeDraft } from 'src/lib/profileSetup';
+import { cloneSettingsValues, useSettingsFormEditor } from '../settings/useSettingsFormEditor';
+import { useSettingsSaveOperation } from '../settings/useSettingsSaveOperation';
+import { useSettingsNavigationGuard } from '../settings/useSettingsNavigationGuard';
+import { SettingsSaveBar } from '../settings/SettingsSaveBar';
 
 const { Option } = Select;
 
@@ -56,15 +60,18 @@ const hasAnyValue = (subtree: unknown): boolean => {
 const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = false, studentId }) => {
   const { t } = useTranslation();
   const [form] = Form.useForm();
+  const editor = useSettingsFormEditor(form, readOnly);
   const [searchParams, setSearchParams] = useSearchParams();
-  const [updateLoading, setUpdateLoading] = useState(false);
+  const saveOperation = useSettingsSaveOperation();
+  const { saving: updateLoading } = saveOperation;
   const isReadOnly = readOnly === true;
   const hookOptions = isReadOnly && studentId ? { studentId } : undefined;
   const { profile, updateStudentProfile, refetchProfile } = useStudentProfile(hookOptions);
   const draftDegree = profileDegreeDraft(
     searchParams.get('degree'), profile?.academicProfile?.targetDegree, isReadOnly,
   );
-  const targetDegree = profile?.academicProfile?.targetDegree ?? draftDegree ?? 'bachelor';
+  const selectedDegree = Form.useWatch('targetDegree', form);
+  const targetDegree = selectedDegree ?? profile?.academicProfile?.targetDegree ?? draftDegree ?? 'bachelor';
   const gpa = profile?.academicProfile?.gpa;
   const sampleGpa = gpa && typeof gpa === 'object' && 'demo' in gpa && gpa.demo === true;
   const sampleLabel = usesSchoolAliases(profile?.userId ?? studentId) ? 'Sample' : 'Demo';
@@ -108,6 +115,13 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
     if (targetDegree === 'master' && errorFields.some(({ name }) => educationFieldNames.includes(String(name[0])))) {
       setEditingEducation(true);
     }
+    requestAnimationFrame(() => {
+      if (!errorFields[0]) return;
+      form.scrollToField(errorFields[0].name, { block: 'center' });
+      if (errorFields[0].name[0] === 'targetDegree') {
+        document.getElementById('targetDegree')?.querySelector<HTMLButtonElement>('button')?.focus();
+      } else form.getFieldInstance(errorFields[0].name)?.focus?.();
+    });
   };
 
   const testMeta: Record<TestKey, { icon: string; label: string }> = {
@@ -125,11 +139,12 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
     if (profile?.academicProfile) {
       const academicData = profile.academicProfile;
 
-      form.setFieldsValue({
+      const didHydrate = editor.hydrate({
         // Test Scores
         satMath: academicData.testScores?.sat?.math,
         satReading: academicData.testScores?.sat?.readingWriting,
-        satTotal: academicData.testScores?.sat?.total,
+        satTotal: typeof academicData.testScores?.sat?.math === 'number' && typeof academicData.testScores?.sat?.readingWriting === 'number'
+          ? academicData.testScores.sat.math + academicData.testScores.sat.readingWriting : undefined,
         actComposite: academicData.testScores?.act?.composite,
         actMath: academicData.testScores?.act?.math,
         actReading: academicData.testScores?.act?.reading,
@@ -161,7 +176,7 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
         gapYear: academicData.gapYear,
         firstGeneration: academicData.firstGeneration,
         financialAid: academicData.financialAid,
-        targetDegree: academicData.targetDegree || draftDegree || 'bachelor',
+        targetDegree: academicData.targetDegree || undefined,
         educationStatus: academicData.educationStatus,
         previousInstitution: academicData.previousInstitution,
         previousDegree: academicData.previousDegree,
@@ -176,14 +191,10 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
 
       });
 
+      if (!didHydrate) return;
+      if (draftDegree) form.setFieldValue('targetDegree', draftDegree);
       // SAT total is derived (math + reading & writing), never trusted from
       // storage — recompute it right after hydrating the other two fields.
-      const satMath = academicData.testScores?.sat?.math;
-      const satReading = academicData.testScores?.sat?.readingWriting;
-      form.setFieldValue(
-        'satTotal',
-        typeof satMath === 'number' && typeof satReading === 'number' ? satMath + satReading : undefined,
-      );
 
       // Bootstrap which cards are visible from whatever has saved data.
       // Merge with (never replace) whatever's already showing so a
@@ -197,10 +208,11 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
       if (hydrated.length > 0) {
         setVisibleTests((prev) => TEST_ORDER.filter((key) => prev.includes(key) || hydrated.includes(key)));
       }
-    } else if (profile && draftDegree) {
-      form.setFieldValue('targetDegree', draftDegree);
+    } else if (profile) {
+      const didHydrate = editor.hydrate({ targetDegree: undefined });
+      if (didHydrate && draftDegree) form.setFieldValue('targetDegree', draftDegree);
     }
-  }, [profile?.academicProfile, profile?.id, form, draftDegree]);
+  }, [profile?.academicProfile, profile?.id, form, draftDegree, editor.hydrate]);
 
   // Keep the SAT total field derived from math + reading&writing at all
   // times — it's disabled/read-only for the student, so this is the only
@@ -263,6 +275,11 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
     // SAT / ACT are always offered; GRE / GMAT are added for master's applicants.
     targetDegree === 'master' || (key !== 'gre' && key !== 'gmat'),
   );
+  // Class hook for Settings: a lone SAT/ACT/English test card gets the full
+  // row. GRE / GMAT are one-line items and always keep their half width.
+  const isSingleStandardTest = availableTests.filter(
+    (key) => key !== 'gre' && key !== 'gmat' && visibleTests.includes(key),
+  ).length === 1;
   const addTestMenuItems: MenuProps['items'] = availableTests.filter(
     (key) => !visibleTests.includes(key),
   ).map(
@@ -273,8 +290,20 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
     }),
   );
 
-  const handleSave = async (values: any) => {
-    setUpdateLoading(true);
+  const clearSetupParams = () => {
+    const current = new URLSearchParams(window.location.search);
+    if (!current.has('degree') && current.get('start') !== '1') return;
+    setSearchParams(previous => {
+      const params = new URLSearchParams(previous);
+      params.delete('degree'); params.delete('start');
+      return params;
+    }, { replace: true });
+  };
+
+  const handleSave = (values: any) => saveOperation.run(async () => {
+    if (!profile?.id || isReadOnly) return false;
+    const submitted = cloneSettingsValues({ ...form.getFieldsValue(true), ...values });
+    values = submitted;
     try {
       // Transform form values to API format
       const academicProfileData = {
@@ -322,7 +351,7 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
         graduationYear: values.graduationYear,
         gapYear: values.gapYear,
         firstGeneration: values.firstGeneration,
-        financialAid: targetDegree === 'master' ? profile?.academicProfile?.financialAid : values.financialAid,
+        financialAid: values.financialAid,
         targetDegree: values.targetDegree,
         educationStatus: values.educationStatus,
         previousInstitution: values.previousInstitution,
@@ -331,33 +360,51 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
         bachelorGraduationYear: values.bachelorGraduationYear,
         universityGpa: values.universityGpa,
         universityGpaScale: values.universityGpaScale,
-        greScore: targetDegree === 'master' ? (visibleTests.includes('gre') ? values.greScore ?? null : null) : profile?.academicProfile?.greScore,
-        gmatScore: targetDegree === 'master' ? (visibleTests.includes('gmat') ? values.gmatScore ?? null : null) : profile?.academicProfile?.gmatScore,
+        greScore: visibleTests.includes('gre') ? values.greScore ?? null : null,
+        gmatScore: visibleTests.includes('gmat') ? values.gmatScore ?? null : null,
       };
 
       await updateStudentProfile({
         academicProfile: academicProfileData as any,
       });
 
+      if (editor.markSaved(submitted)) navigation.markSaved();
+
       message.success('Academic profile saved successfully!');
 
       // Refetch the profile data to update the UI
       await refetchProfile();
-      if (searchParams.has('degree') || searchParams.get('start') === '1') {
-        setSearchParams(previous => {
-          const params = new URLSearchParams(previous);
-          params.delete('degree');
-          params.delete('start');
-          return params;
-        }, { replace: true });
-      }
+      if (!navigation.isLeaving()) clearSetupParams();
       setEditingMasterTests((prev) => prev.filter((key) => !hasAnyValue(form.getFieldValue(`${key}Score`))));
+      return true;
     } catch (error: any) {
+      editor.setFailed(true);
       message.error(`Failed to save academic profile: ${error?.message || 'Unknown error'}`);
-    } finally {
-      setUpdateLoading(false);
+      return false;
     }
+  });
+
+  const discardChanges = () => {
+    editor.discard();
+    navigation.markSaved();
+    if (draftDegree && !navigation.isLeaving()) clearSetupParams();
+    const restored = form.getFieldsValue(true);
+    setVisibleTests(TEST_ORDER.filter(key => TEST_FIELD_NAMES[key].some(name => hasAnyValue(restored[name]))));
+    setEditingMasterTests([]);
+    setEditingEducation(false);
   };
+  const navigation = useSettingsNavigationGuard(editor.dirty && !isReadOnly, async () => {
+    try { return await handleSave(await form.validateFields()); } catch (error: any) {
+      if (error?.errorFields) {
+        handleFinishFailed(error);
+        requestAnimationFrame(() => form.scrollToField(error.errorFields[0]?.name, { block: 'center' }));
+      }
+      return false;
+    }
+  }, discardChanges, {
+    enabled: !isReadOnly, getPendingSave: saveOperation.getPending,
+    isDirty: editor.isDirty, beforeLeave: clearSetupParams,
+  });
 
   const curriculumOptions = [
     { value: 'IB', label: 'International Baccalaureate (IB)' },
@@ -385,8 +432,9 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
         layout="vertical"
         onFinish={handleSave}
         onFinishFailed={handleFinishFailed}
+        scrollToFirstError={{ block: 'center' }}
         onValuesChange={handleValuesChange}
-        disabled={isReadOnly}
+        disabled={isReadOnly || updateLoading}
         className="academic-form"
       >
         <Card
@@ -394,9 +442,11 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
           className="section-card"
           extra={draftDegree && <span className="academic-goal-draft" role="status">{t('applicant.overviewNext.degreeDraft', 'Not saved yet')}</span>}
         >
-          <Form.Item name="targetDegree" label={t('studentHub.profile.targetDegree', 'Degree you plan to pursue')} rules={[{ required: true }]}>
-            <DegreeChoice disabled={isReadOnly} />
+          <Form.Item name="targetDegree" label={t('studentHub.profile.targetDegree', 'Degree you plan to pursue')}
+            rules={[{ required: true, message: t('settings.editor.degreeRequired', 'Choose the degree you plan to pursue.') }]}>
+            <DegreeChoice disabled={isReadOnly || updateLoading} />
           </Form.Item>
+          {draftDegree && <p className="settings-degree-draft" role="status">{t('settings.editor.degreeDraft', 'Your selected degree is a draft. Save it to update your profile.')}</p>}
         </Card>
 
         {targetDegree === 'master' && <Card title={t('studentHub.profile.previousEducation', 'Previous education')} className="section-card">
@@ -420,13 +470,13 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
           )}
           <div className="master-education-editor" hidden={!editingEducation}>
             <Row gutter={[24, 8]}>
-              <Col xs={24} md={12}><Form.Item name="educationStatus" label={t('studentHub.profile.educationStatus','Bachelor’s status')} rules={[{required:true}]}><Select disabled={isReadOnly}><Option value="studying">{t('studentHub.profile.educationStatusStudying','Currently studying')}</Option><Option value="graduated">{t('studentHub.profile.educationStatusGraduated','Graduated')}</Option></Select></Form.Item></Col>
-              <Col xs={24} md={12}><Form.Item name="bachelorGraduationYear" label={educationStatus === 'studying' ? t('studentHub.profile.expectedGraduationYear','Expected graduation year') : t('studentHub.profile.bachelorGraduationYear','Graduation year')} rules={[{required:true}]}><InputNumber disabled={isReadOnly} min={1900} max={2100} style={{width:'100%'}} /></Form.Item></Col>
-              <Col xs={24} md={12}><Form.Item name="previousInstitution" label={t('studentHub.profile.previousInstitution','University')} rules={[{required:true}]}><Input disabled={isReadOnly}/></Form.Item></Col>
-              <Col xs={24} md={12}><Form.Item name="previousDegree" label={t('studentHub.profile.previousDegree','Bachelor’s degree')} rules={[{required:true}]}><Input disabled={isReadOnly} placeholder="e.g. BSc" /></Form.Item></Col>
-              <Col xs={24} md={12}><Form.Item name="previousField" label={t('studentHub.profile.previousField','Field of study')} rules={[{required:true}]}><Input disabled={isReadOnly}/></Form.Item></Col>
-              <Col xs={24} md={12}><Form.Item name="universityGpa" label={t('studentHub.profile.universityGpa','University GPA (optional)')}><Input disabled={isReadOnly}/></Form.Item></Col>
-              <Col xs={24} md={12}><Form.Item name="universityGpaScale" label={t('studentHub.profile.universityGpaScale','GPA scale (optional)')}><Input disabled={isReadOnly} placeholder="e.g. 4.0 or 100" /></Form.Item></Col>
+              <Col xs={24} md={12}><Form.Item name="educationStatus" label={t('studentHub.profile.educationStatus','Bachelor’s status')} rules={[{required:true}]}><Select disabled={isReadOnly || updateLoading}><Option value="studying">{t('studentHub.profile.educationStatusStudying','Currently studying')}</Option><Option value="graduated">{t('studentHub.profile.educationStatusGraduated','Graduated')}</Option></Select></Form.Item></Col>
+              <Col xs={24} md={12}><Form.Item name="bachelorGraduationYear" label={educationStatus === 'studying' ? t('studentHub.profile.expectedGraduationYear','Expected graduation year') : t('studentHub.profile.bachelorGraduationYear','Graduation year')} rules={[{required:true}]}><InputNumber disabled={isReadOnly || updateLoading} min={1900} max={2100} style={{width:'100%'}} /></Form.Item></Col>
+              <Col xs={24} md={12}><Form.Item name="previousInstitution" label={t('studentHub.profile.previousInstitution','University')} rules={[{required:true}]}><Input disabled={isReadOnly || updateLoading}/></Form.Item></Col>
+              <Col xs={24} md={12}><Form.Item name="previousDegree" label={t('studentHub.profile.previousDegree','Bachelor’s degree')} rules={[{required:true}]}><Input disabled={isReadOnly || updateLoading} placeholder="e.g. BSc" /></Form.Item></Col>
+              <Col xs={24} md={12}><Form.Item name="previousField" label={t('studentHub.profile.previousField','Field of study')} rules={[{required:true}]}><Input disabled={isReadOnly || updateLoading}/></Form.Item></Col>
+              <Col xs={24} md={12}><Form.Item name="universityGpa" label={t('studentHub.profile.universityGpa','University GPA (optional)')}><Input disabled={isReadOnly || updateLoading}/></Form.Item></Col>
+              <Col xs={24} md={12}><Form.Item name="universityGpaScale" label={t('studentHub.profile.universityGpaScale','GPA scale (optional)')}><Input disabled={isReadOnly || updateLoading} placeholder="e.g. 4.0 or 100" /></Form.Item></Col>
             </Row>
             {!isReadOnly && <div className="master-education-editor-actions"><Button type="default" icon={<FontAwesomeIcon icon={ACTION_ICONS.CHECK} />} onClick={finishEducationEdit}>{t('common.done', 'Done')}</Button></div>}
           </div>
@@ -439,7 +489,7 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
               {t('studentHub.profile.noTestScoresYet', "You haven't added any test scores yet.")}
             </p>
           ) : (
-            <Row gutter={[24, 24]}>
+            <Row gutter={[24, 24]} className={`academic-tests${isSingleStandardTest ? ' is-single' : ''}`}>
               {targetDegree === 'master' && (['gre', 'gmat'] as const).filter((key) => visibleTests.includes(key)).map((key) => {
                 const score = key === 'gre' ? greScore : gmatScore;
                 const editing = editingMasterTests.includes(key) || !hasAnyValue(score);
@@ -455,7 +505,7 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
                           <div className="master-test-editor">
                             <Form.Item name={`${key}Score`}>
                               <Input
-                                disabled={isReadOnly}
+                                disabled={isReadOnly || updateLoading}
                                 inputMode="numeric"
                                 aria-label={`${testMeta[key].label} ${t('studentHub.profile.score', 'Score')}`}
                                 placeholder={t('studentHub.profile.enterScore', 'Enter score')}
@@ -482,8 +532,8 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
                 );
               })}
               {visibleTests.includes('sat') && (
-                <Col xs={24} lg={12}>
-                  <div className="test-section">
+                <Col xs={24} lg={12} className="academic-test-col">
+                  <div className="test-section test-section--sat">
                     <div className="test-title-row">
                       <h4 className="test-title">
                         <FontAwesomeIcon icon={testMeta.sat.icon} />
@@ -550,7 +600,7 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
               )}
 
               {visibleTests.includes('act') && (
-                <Col xs={24} lg={12}>
+                <Col xs={24} lg={12} className="academic-test-col">
                   <div className="test-section">
                     <div className="test-title-row">
                       <h4 className="test-title">
@@ -645,7 +695,7 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
               )}
 
               {visibleTests.includes('ielts') && (
-                <Col xs={24} lg={12}>
+                <Col xs={24} lg={12} className="academic-test-col">
                   <div className="test-section">
                     <div className="test-title-row">
                       <h4 className="test-title">
@@ -731,7 +781,7 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
               )}
 
               {visibleTests.includes('toefl') && (
-                <Col xs={24} lg={12}>
+                <Col xs={24} lg={12} className="academic-test-col">
                   <div className="test-section">
                     <div className="test-title-row">
                       <h4 className="test-title">
@@ -812,7 +862,7 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
               )}
 
               {visibleTests.includes('duolingo') && (
-                <Col xs={24} lg={12}>
+                <Col xs={24} lg={12} className="academic-test-col">
                   <div className="test-section">
                     <div className="test-title-row">
                       <h4 className="test-title">
@@ -872,7 +922,7 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
         {targetDegree !== 'master' && <>
         {/* GPA Information Section */}
         <Card title={t('studentHub.profile.gpaInformation', 'GPA Information')} className="section-card">
-          <Row gutter={[24, 24]}>
+          <Row gutter={[24, 24]} className="academic-gpa">
             <Col xs={24} lg={12}>
               <Form.Item
                 name="gpaUnweighted"
@@ -882,7 +932,6 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
                   min={0}
                   max={4}
                   step={0.01}
-                  placeholder={t('studentHub.profile.unweightedGpa', 'Unweighted GPA')}
                   className="gpa-input"
                   style={{ width: '100%' }}
                 />
@@ -897,7 +946,6 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
                   min={0}
                   max={5}
                   step={0.01}
-                  placeholder={t('studentHub.profile.weightedGpa', 'Weighted GPA')}
                   className="gpa-input"
                   style={{ width: '100%' }}
                 />
@@ -908,7 +956,7 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
                 name="gpaScale"
                 label={t('studentHub.profile.gpaScale', 'GPA Scale')}
               >
-                <Select placeholder={t('studentHub.profile.selectGpaScale', 'Select GPA scale')} className="gpa-select">
+                <Select placeholder={t('studentHub.profile.selectScale', 'Select scale')} className="gpa-select">
                   <Option value={4.0}>4.0 Scale</Option>
                   <Option value={5.0}>5.0 Scale</Option>
                   <Option value={100}>100 Point Scale</Option>
@@ -925,7 +973,6 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
                   min={0}
                   max={5}
                   step={0.01}
-                  placeholder={t('studentHub.profile.cumulativeGpa', 'Cumulative GPA')}
                   className="gpa-input"
                   style={{ width: '100%' }}
                 />
@@ -936,7 +983,7 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
 
         {/* Academic Details Section */}
         <Card title={t('studentHub.profile.academicDetails', 'Academic Details')} className="section-card">
-          <Row gutter={[24, 24]}>
+          <Row gutter={[24, 24]} className="academic-details">
             <Col xs={24} lg={12}>
               <Form.Item
                 name="curriculum"
@@ -1006,31 +1053,7 @@ const AcademicProfile: React.FC<AcademicProfileProps> = ({ data, readOnly = fals
 
 
         {/* Form Actions – hidden in read-only (counselor) view */}
-        {!isReadOnly && (
-          <Card className="form-actions-card">
-            <div className="form-actions">
-              <Space>
-                <Button
-                  type="primary"
-                  htmlType="submit"
-                  loading={updateLoading}
-                  icon={<FontAwesomeIcon icon={ACTION_ICONS.SAVE} />}
-                  size="large"
-                >
-                  {t('studentHub.profile.saveAcademicProfile', 'Save Academic Profile')}
-                </Button>
-                <Button
-                  type="default"
-                  icon={<FontAwesomeIcon icon={ACTION_ICONS.CANCEL} />}
-                  size="large"
-                  onClick={() => form.resetFields()}
-                >
-                  {t('common.reset', 'Reset')}
-                </Button>
-              </Space>
-            </div>
-          </Card>
-        )}
+        {!isReadOnly && <SettingsSaveBar dirty={editor.dirty} saving={updateLoading} failed={editor.failed} hasSaved={editor.hasSaved} onDiscard={discardChanges} />}
       </Form>
     </div>
   );

@@ -1,0 +1,818 @@
+// Settings layout inside the student workspace: own profile, account and billing.
+// Scoped to .applicant-shell--settings (set by ApplicantShell), so counselor
+// views of the same profile forms are untouched. The !important rules answer
+// the ones in _profile-editorial.scss and liquidGlassWorkspace.scss.
+
+$settings-width: 960px;
+
+// ---------- Section picker (panel hidden or folded) ----------
+.settings-picker {
+  position: relative;
+  display: none;
+  max-width: $settings-width;
+  margin: 0 auto 20px;
+
+  &.is-shown {
+    display: block;
+  }
+  > svg {
+    position: absolute;
+    top: 50%;
+    right: 14px;
+    color: var(--tc-muted);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+  @media (max-width: 1199px) {
+    display: block;
+  }
+}
+.settings-picker__select {
+  width: 100%;
+  height: 44px;
+  padding: 0 44px 0 16px;
+  border: 1px solid var(--tc-line-strong);
+  border-radius: var(--tc-radius-sm);
+  background: var(--tc-surface);
+  color: var(--tc-ink);
+  font: inherit;
+  // 16px keeps iOS from zooming the page on focus.
+  font-size: var(--tc-text-body-lg);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  appearance: none;
+  cursor: pointer;
+
+  &:focus-visible {
+    border-color: var(--tc-brand);
+    outline: none;
+    box-shadow: var(--tc-focus-ring);
+  }
+}
+
+.applicant-shell.applicant-shell--settings {
+  // ---------- Major Match recommendation (Academic) ----------
+  // One row: icon, text, action. !important on the button answers
+  // ProfilePage.scss and _profile-editorial.scss.
+  .applicant-content .applicant-profile-page .pf-rail {
+    display: grid;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 96px;
+    margin: 0 0 var(--tc-space-3);
+    padding: var(--tc-space-5);
+    border: 1px solid var(--tc-blush-strong);
+    border-radius: var(--tc-radius-md);
+    background: color-mix(in srgb, var(--tc-blush) 45%, var(--tc-surface));
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+
+    .profile-major-match-card__body {
+      display: grid;
+      grid-template-columns: 40px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--tc-space-4);
+      min-width: 0;
+      min-height: 0;
+    }
+    .profile-major-match-card__icon {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--tc-radius-sm);
+      background: var(--tc-blush-strong);
+    }
+    .profile-major-match-card__text {
+      gap: var(--tc-space-1);
+      overflow-wrap: anywhere;
+    }
+    .profile-major-match-card__title {
+      color: var(--tc-ink);
+      font-family: inherit;
+      font-size: var(--tc-text-body-lg);
+      font-weight: 500;
+      line-height: 1.5;
+    }
+    .profile-major-match-card__desc {
+      color: var(--tc-muted);
+      font-family: inherit;
+      font-size: var(--tc-text-body-sm);
+      line-height: 1.5;
+
+      strong { color: var(--tc-text); }
+    }
+    .profile-major-match-card__result { gap: var(--tc-space-2); }
+    .profile-major-match-card__majors-label { color: var(--tc-muted); }
+    .profile-major-match-card__major-chip {
+      max-width: 100%;
+      border-color: var(--tc-blush-strong);
+      background: var(--tc-surface);
+      color: var(--tc-brand);
+      font-family: inherit;
+    }
+    .profile-major-match-card__action {
+      width: auto;
+      min-width: 0;
+
+      // Nothing to press while the status loads.
+      &:empty { display: none; }
+    }
+    .profile-major-match-card__action .ant-btn {
+      width: auto !important;
+      max-width: 100%;
+      height: auto !important;
+      min-height: 40px;
+      padding: var(--tc-space-2) var(--tc-space-5) !important;
+      border-color: var(--tc-brand) !important;
+      background: var(--tc-brand) !important;
+      color: var(--tc-on-brand) !important;
+      font-family: inherit !important;
+      font-size: var(--tc-text-body-sm);
+      line-height: 1.4;
+      white-space: normal;
+
+      &:hover,
+      &:focus {
+        border-color: var(--tc-brand-hover) !important;
+        background: var(--tc-brand-hover) !important;
+      }
+      &:focus-visible {
+        outline: 2px solid var(--tc-brand);
+        outline-offset: 2px;
+      }
+    }
+
+    @media (max-width: 760px) {
+      padding: var(--tc-space-4);
+
+      .profile-major-match-card__body {
+        grid-template-columns: 40px minmax(0, 1fr);
+        align-items: start;
+        gap: var(--tc-space-3);
+      }
+      .profile-major-match-card__action { grid-column: 1 / -1; }
+      .profile-major-match-card__action .ant-btn { width: 100% !important; }
+    }
+    @media (max-width: 760px), (pointer: coarse) {
+      .profile-major-match-card__action .ant-btn { min-height: 44px; }
+    }
+    @media (prefers-contrast: more) {
+      border-color: var(--tc-muted);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .profile-major-match-card__action .ant-btn {
+        transition: none;
+
+        &:active { transform: none; }
+      }
+    }
+  }
+  .settings-entry-summary {
+    flex: 1;
+    min-width: 0;
+    strong { overflow-wrap: anywhere; }
+    p { margin: 4px 0 0; font-size: var(--tc-text-small); }
+  }
+  .profile-entry-heading { gap: var(--tc-space-2); }
+  .applicant-content__inner {
+    max-width: $settings-width;
+  }
+
+  // ---------- Profile form sections ----------
+  .applicant-content .applicant-profile-page {
+    .section-card {
+      margin: 0 0 20px !important;
+      padding: 0 !important;
+      border: 1px solid var(--tc-line) !important;
+      border-radius: var(--tc-radius-lg) !important;
+      background: var(--tc-surface) !important;
+      box-shadow: var(--tc-shadow-1) !important;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+
+      > .ant-card-head {
+        margin-bottom: 0 !important;
+        padding: 22px 24px 0 !important;
+        border-bottom: 0 !important;
+
+        .ant-card-head-title {
+          color: var(--tc-ink) !important;
+          font-family: inherit !important;
+          font-size: var(--tc-text-h3) !important;
+          font-weight: 500 !important;
+          letter-spacing: -0.01em !important;
+          text-transform: none !important;
+        }
+      }
+      > .ant-card-body {
+        padding: 16px 24px 24px !important;
+
+        // Card without a title.
+        &:first-child {
+          padding-top: 24px !important;
+        }
+      }
+    }
+    .ant-input,
+    .ant-input-affix-wrapper,
+    .ant-input-number,
+    .ant-picker,
+    .ant-select .ant-select-selector {
+      border-radius: var(--tc-radius-sm) !important;
+    }
+  }
+
+  // ---------- School & counselors ----------
+  .school-pairing,
+  .org-side--settings {
+    max-width: none;
+    margin: 0;
+    padding: 24px;
+    border: 1px solid var(--tc-line);
+    border-radius: var(--tc-radius-lg);
+    background: var(--tc-surface);
+    box-shadow: var(--tc-shadow-1);
+  }
+  .school-pairing {
+    h2 {
+      margin: 0 0 4px;
+      color: var(--tc-ink);
+      font-size: var(--tc-text-h3);
+      letter-spacing: -0.01em;
+    }
+    p {
+      margin-bottom: 16px;
+      color: var(--tc-muted);
+      font-size: var(--tc-text-body-sm);
+    }
+    .ant-form {
+      max-width: 440px;
+    }
+  }
+
+  // ---------- Referrals (.settings-referrals is set by ReferralsTab) ----------
+  .applicant-content .settings-referrals .ant-card {
+    border: 1px solid var(--tc-line) !important;
+    border-radius: var(--tc-radius-lg) !important;
+    background: var(--tc-surface) !important;
+    box-shadow: var(--tc-shadow-1) !important;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  // ---------- Save status and save bar ----------
+  .settings-save-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--tc-success);
+    font-size: var(--tc-text-small);
+    font-weight: 500;
+
+    svg {
+      flex: none;
+    }
+    // Nothing saved yet, so no success colour.
+    &.is-neutral {
+      color: var(--tc-muted);
+    }
+    // While editing, the save bar shows this text; keep the live region for
+    // screen readers only.
+    &.is-dirty {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  .settings-savebar {
+    position: sticky;
+    bottom: 16px;
+    z-index: var(--tc-z-sticky);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+    padding: 10px 12px 10px 20px;
+    border: 1px solid var(--tc-line);
+    border-radius: var(--tc-radius-lg);
+    background: var(--tc-surface);
+    box-shadow: var(--tc-shadow-2);
+    animation: settings-savebar-in var(--tc-dur-2) var(--tc-ease) backwards;
+  }
+  .settings-savebar__status {
+    min-width: 0;
+    color: var(--tc-text);
+    font-size: var(--tc-text-body-sm);
+    font-weight: 500;
+  }
+  .settings-savebar__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+  }
+
+  @media (max-width: 760px) {
+    .applicant-page__heading {
+      flex-direction: column;
+      gap: 8px;
+    }
+    .applicant-content .applicant-profile-page .section-card {
+      > .ant-card-head {
+        padding: 18px 18px 0 !important;
+      }
+      > .ant-card-body {
+        padding: 14px 18px 20px !important;
+
+        &:first-child {
+          padding-top: 20px !important;
+        }
+      }
+    }
+    .school-pairing,
+    .org-side--settings {
+      padding: 20px 18px;
+    }
+    .settings-savebar {
+      // Clear of the floating tab bar.
+      bottom: calc(82px + env(safe-area-inset-bottom));
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+      padding: 12px;
+    }
+    .settings-savebar__status {
+      padding-inline: 4px;
+    }
+    .settings-savebar__actions > * {
+      flex: 1 1 0;
+    }
+  }
+
+  // ---------- Personal profile: compact rows ----------
+  // A closed section (.is-collapsed, set by PersonalProfile) is one row: title,
+  // value, action. The card is the grid; its body and summary row are flattened
+  // so the markup stays the same as in counselor views.
+  .applicant-content .applicant-profile-page .personal-profile {
+    .section-card {
+      margin-bottom: var(--tc-space-3) !important;
+    }
+    .section-card.is-collapsed {
+      display: grid;
+      grid-template-columns: 180px minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: var(--tc-space-4);
+      min-height: 88px;
+      padding: var(--tc-space-4) var(--tc-space-6) !important;
+
+      > .ant-card-head {
+        min-width: 0;
+        padding: 0 !important;
+      }
+      > .ant-card-body,
+      .personal-summary-row {
+        display: contents;
+      }
+      // antd's clearfix would otherwise become grid items.
+      > .ant-card-body::before,
+      > .ant-card-body::after {
+        display: none;
+      }
+      .personal-summary-row > div {
+        min-width: 0;
+      }
+      .personal-summary-row h3 {
+        color: var(--tc-text);
+        font-size: var(--tc-text-body);
+        font-weight: 400;
+        overflow-wrap: anywhere;
+
+        &.is-empty {
+          color: var(--tc-muted) !important;
+          font-size: var(--tc-text-body-sm);
+        }
+      }
+      .personal-summary-pills span {
+        max-width: 100%;
+        padding: var(--tc-space-1) var(--tc-space-3);
+        border-color: var(--tc-line);
+        border-radius: var(--tc-radius-pill);
+        background: var(--tc-surface-tonal);
+        color: var(--tc-text);
+        font-size: var(--tc-text-small);
+        overflow-wrap: anywhere;
+      }
+    }
+    .personal-summary-row > .ant-btn,
+    .personal-summary-editor-actions > .ant-btn {
+      height: auto !important;
+      min-height: 36px;
+      padding: var(--tc-space-1) var(--tc-space-4) !important;
+      font-size: var(--tc-text-body-sm);
+    }
+    // Untouched page: nothing to report, so screen readers only. The live
+    // region stays mounted for the saving, saved and failed messages.
+    .settings-save-status.is-neutral {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    @media (max-width: 760px) {
+      // Title over value, action beside both.
+      .section-card.is-collapsed {
+        grid-template-columns: minmax(0, 1fr) auto;
+        row-gap: var(--tc-space-1);
+        padding: var(--tc-space-4) !important;
+
+        > .ant-card-head {
+          grid-area: 1 / 1;
+          align-self: end;
+        }
+        .personal-summary-row > div {
+          grid-area: 2 / 1;
+          align-self: start;
+        }
+        .personal-summary-row > .ant-btn {
+          grid-area: 1 / 2 / span 2;
+        }
+      }
+    }
+    @media (max-width: 760px), (pointer: coarse) {
+      .personal-summary-row > .ant-btn,
+      .personal-summary-editor-actions > .ant-btn {
+        min-height: 44px;
+      }
+    }
+  }
+
+  // ---------- Academic profile: compact cards ----------
+  // Every field stays open; only the spacing and the columns change. The
+  // .academic-* and .is-single hooks come from AcademicProfile. !important
+  // answers antd's inline gutters and _profile-editorial.scss.
+  .applicant-content .applicant-profile-page .academic-profile {
+    .section-card {
+      margin-bottom: var(--tc-space-3) !important;
+
+      > .ant-card-head {
+        padding: var(--tc-space-4) var(--tc-space-6) 0 !important;
+      }
+      > .ant-card-body {
+        padding: var(--tc-space-3) var(--tc-space-6) var(--tc-space-4) !important;
+      }
+      // Rows and grids space the fields, so the items carry no margin.
+      .ant-form-item {
+        margin-bottom: 0 !important;
+      }
+      .ant-form-item-label {
+        padding-bottom: var(--tc-space-1);
+      }
+      .ant-btn {
+        height: auto !important;
+        min-height: 36px;
+        padding-block: var(--tc-space-1) !important;
+      }
+      .remove-test-btn {
+        min-width: 36px;
+      }
+    }
+    .settings-degree-draft {
+      margin-top: var(--tc-space-2);
+    }
+
+    // antd-inputs.scss zeroes the inner input's padding. Restore the inset;
+    // the right side also clears the 22px stepper, which score fields don't have.
+    .ant-input-number .ant-input-number-input {
+      padding-inline: 14px 36px !important;
+    }
+    .ant-input-number.score-input .ant-input-number-input {
+      padding-inline-end: 14px !important;
+    }
+
+    // Application goal
+    .degree-choice__option {
+      min-height: 60px;
+      padding: var(--tc-space-2) var(--tc-space-4);
+      gap: var(--tc-space-3);
+      border-radius: var(--tc-radius-md);
+    }
+    .degree-choice__icon {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--tc-radius-sm);
+    }
+
+    // Previous education (master's)
+    .master-education-facts {
+      gap: var(--tc-space-2) var(--tc-space-3);
+      margin-top: var(--tc-space-3);
+
+      > div {
+        padding: var(--tc-space-2) var(--tc-space-3);
+      }
+      span {
+        margin-bottom: 0;
+      }
+    }
+    .master-education-editor-actions {
+      margin-top: var(--tc-space-3);
+    }
+
+    .master-education-editor > .ant-row,
+    .academic-gpa,
+    .academic-details {
+      row-gap: var(--tc-space-3) !important;
+    }
+
+    // Test scores
+    .academic-tests {
+      row-gap: var(--tc-space-4) !important;
+
+      &.is-single > .academic-test-col {
+        flex: 0 0 100%;
+        max-width: 100%;
+      }
+    }
+    // One grid per test: the inner antd row and its columns are flattened, so
+    // the overall score lines up with the section scores.
+    .test-section {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: end;
+      gap: var(--tc-space-3);
+
+      > .test-title-row,
+      > .ant-form-item {
+        grid-column: 1 / -1;
+      }
+      > .test-title-row {
+        margin-bottom: 0;
+        padding-bottom: var(--tc-space-1);
+      }
+      > .ant-row:not(.ant-form-item) {
+        display: contents;
+
+        > .ant-col {
+          min-width: 0;
+          max-width: none;
+          padding-inline: 0 !important;
+        }
+      }
+    }
+    // The SAT total needs the width for its "Calculated automatically" text.
+    .test-section--sat > .ant-row > .ant-col:last-child {
+      grid-column: 1 / -1;
+    }
+    .master-test-heading {
+      margin-bottom: var(--tc-space-1);
+    }
+    .master-test-editor {
+      padding-bottom: var(--tc-space-2);
+    }
+    .add-test-score-row {
+      margin-top: var(--tc-space-3);
+    }
+
+    // Labels can wrap to two lines; keep the inputs on one line.
+    .academic-gpa {
+      align-items: flex-end;
+    }
+
+    @media (min-width: 761px) {
+      .test-section:not(.test-section--sat),
+      .is-single .test-section {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .test-section > .ant-form-item,
+      .is-single .test-section--sat > .ant-row > .ant-col:last-child {
+        grid-column: auto;
+      }
+      .academic-gpa > .ant-col,
+      .academic-details > .ant-col:nth-child(-n + 2) {
+        flex: 0 0 50%;
+        max-width: 50%;
+      }
+      .academic-details > .ant-col:nth-child(n + 3) {
+        flex: 0 0 33.3333%;
+        max-width: 33.3333%;
+      }
+    }
+    @media (min-width: 992px) {
+      .is-single .test-section:not(.test-section--sat) {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+    }
+    @media (min-width: 1200px) {
+      .academic-gpa > .ant-col {
+        flex: 0 0 25%;
+        max-width: 25%;
+      }
+    }
+    @media (max-width: 760px) {
+      .section-card {
+        > .ant-card-head {
+          padding: var(--tc-space-4) var(--tc-space-4) 0 !important;
+        }
+        > .ant-card-body {
+          padding: var(--tc-space-3) var(--tc-space-4) var(--tc-space-4) !important;
+        }
+      }
+    }
+    @media (max-width: 760px), (pointer: coarse) {
+      .section-card .ant-btn {
+        min-height: 44px;
+      }
+      .section-card .remove-test-btn {
+        min-width: 44px;
+      }
+    }
+
+    // Same as in Personal: hidden while untouched, the live region stays.
+    .settings-save-status.is-neutral {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  // ---------- Activities & achievements: compact lists ----------
+  // Each card is one header row (title, description, Add) followed by divided
+  // entries. The .profile-list-intro__*, .is-open and .profile-entry-ongoing
+  // hooks come from ActivitiesProfile. Closed editors rely on [hidden], so
+  // never set display on them. !important answers antd's inline gutters and
+  // _profile-editorial.scss.
+  .applicant-content .applicant-profile-page .activities-profile {
+    .section-card {
+      margin-bottom: var(--tc-space-3) !important;
+
+      // An empty card is about 100px: 2 border + 48 padding + 49 text.
+      > .ant-card-body:first-child {
+        padding: var(--tc-space-6) var(--tc-space-5) !important;
+      }
+    }
+
+    // Header row
+    .profile-list-intro {
+      flex-direction: row;
+      align-items: center;
+      gap: var(--tc-space-3) var(--tc-space-4);
+      margin-bottom: var(--tc-space-4);
+
+      &:last-child { margin-bottom: 0; }
+
+      p {
+        margin: 0;
+        color: var(--tc-muted);
+        font-size: var(--tc-text-body-sm);
+        line-height: 1.5;
+      }
+      > .ant-btn {
+        height: auto !important;
+        min-height: 36px;
+        padding: var(--tc-space-1) var(--tc-space-4) !important;
+        font-size: var(--tc-text-body-sm);
+      }
+    }
+    .profile-list-intro__text {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .profile-list-intro__title {
+      margin: 0 0 var(--tc-space-1);
+      color: var(--tc-ink);
+      font-family: inherit;
+      font-size: var(--tc-text-h3);
+      font-weight: 500;
+      line-height: 1.4;
+      letter-spacing: -0.01em;
+    }
+
+    // Entries: rows with dividers instead of boxes inside the card.
+    .profile-experience-entry {
+      margin: 0;
+      padding: var(--tc-space-3) 0;
+      border: 0;
+      border-top: 1px solid var(--tc-line);
+      border-radius: 0;
+      background: transparent;
+
+      &.is-open { padding-bottom: var(--tc-space-5); }
+      &:last-child { padding-bottom: 0; }
+    }
+    .profile-entry-heading {
+      gap: var(--tc-space-1);
+      margin-bottom: 0;
+
+      .ant-btn {
+        height: auto;
+        min-height: 36px;
+        font-size: var(--tc-text-body-sm);
+      }
+      .ant-btn-icon-only { min-width: 36px; }
+    }
+    .is-open > .profile-entry-heading { margin-bottom: var(--tc-space-3); }
+    .settings-entry-summary {
+      strong {
+        color: var(--tc-ink);
+        font-size: var(--tc-text-body);
+        font-weight: 500;
+        line-height: 1.4;
+      }
+      p {
+        margin-top: 2px;
+        color: var(--tc-muted);
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+
+        &:empty { display: none; }
+      }
+    }
+
+    // Editor fields: the grid spaces them, so the items carry no margin.
+    .profile-experience-entry .ant-row:not(.ant-form-item, .ant-form-item-row) {
+      row-gap: var(--tc-space-4) !important;
+
+      // The end month column is empty while an experience is ongoing.
+      > .ant-col:empty { display: none; }
+      > .ant-col > p {
+        margin: 0;
+        color: var(--tc-muted);
+        font-size: var(--tc-text-small);
+      }
+    }
+    .ant-form-item { margin-bottom: 0 !important; }
+    .ant-form-item-label { padding-bottom: var(--tc-space-1); }
+    .profile-entry-ongoing .ant-form-item-control-input { min-height: 42px; }
+
+    // Columns stack below antd's md; the blank label only lines up a row.
+    @media (max-width: 767px) {
+      .profile-entry-ongoing .ant-form-item-label { display: none; }
+    }
+    @media (max-width: 540px) {
+      .section-card > .ant-card-body:first-child {
+        padding: var(--tc-space-4) !important;
+      }
+      .profile-list-intro {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+    @media (max-width: 760px), (pointer: coarse) {
+      .profile-list-intro > .ant-btn,
+      .profile-entry-heading .ant-btn {
+        min-height: 44px;
+      }
+      .profile-entry-heading .ant-btn-icon-only { min-width: 44px; }
+      .profile-entry-ongoing .ant-form-item-control-input { min-height: 44px; }
+    }
+
+    // Same as in Personal: hidden while untouched, the live region stays.
+    .settings-save-status.is-neutral {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .settings-savebar {
+      animation: none;
+    }
+  }
+}
+
+// Buttons of the "Save your changes?" dialog (useSettingsNavigationGuard),
+// rendered in a portal outside the shell.
+.settings-leave-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+@keyframes settings-savebar-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
