@@ -588,11 +588,13 @@
   &__title {
     overflow: hidden;
     color: var(--tc-ink) !important;
+    display: -webkit-box;
     font-size: 15.5px;
     font-weight: 600;
+    line-height: 1.35;
     text-decoration: none;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     transition: color var(--tc-dur-2, 160ms) ease;
   }
   @media (hover: hover) and (pointer: fine) {

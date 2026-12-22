@@ -828,7 +828,7 @@ export default function ApplicantApplicationsPage() {
               <small>{nextDeadline.left!.label}</small>
             </>
           ) : (
-            <span>Add planning dates in each workspace</span>
+            <span>Add a planning date to an application</span>
           )}
         </div>
       </div>
@@ -836,8 +836,10 @@ export default function ApplicantApplicationsPage() {
         <Tile icon={GraduationCap} size="sm" />
         <div>
           <b>{plural(activeApps.length, "application")}</b>
-          <span>{submittedCount} submitted</span>
-          {preparingApps.length > 0 && <small>{preparingApps.length} preparing</small>}
+          <span>
+            {submittedCount} submitted
+            {preparingApps.length > 0 && ` · ${preparingApps.length} preparing`}
+          </span>
         </div>
       </div>
       {reqRows.length ? (

@@ -173,8 +173,10 @@ export default function ApplicationSummaryCard({
   const date = preparing ? (
     <>
       <b className={hot ? "is-hot" : undefined}>{displayDate(app.deadline)}</b>
-      {countdown && (
+      {countdown ? (
         <small className={hot ? "is-hot" : undefined}>{countdown.label}</small>
+      ) : (
+        <small>Planning date</small>
       )}
     </>
   ) : app.deadline && (saved || submitted) ? (

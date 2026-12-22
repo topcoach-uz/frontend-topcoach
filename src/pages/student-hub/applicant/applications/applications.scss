@@ -2,6 +2,12 @@
 // buttons, pills, tabs); only Applications-specific layout lives here.
 
 .apx {
+  // Sections inside the page body stack with the same rhythm as the columns.
+  > .satx-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--satx-gap, 20px);
+  }
   .apx-head__title {
     display: flex;
     flex: 1 1 auto;
