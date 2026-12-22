@@ -13,13 +13,13 @@ import { selectNextStep, type NextStepKey } from "./nextStep";
  * One quiet suggestion for what to do next in the application journey. Renders nothing on the page that
  * already is that step, while data is loading, or once every step has been started.
  */
-export function NextStepCard({ current }: { current?: NextStepKey }) {
+export function NextStepCard({ current, variant = "default" }: { current?: NextStepKey; variant?: "default" | "card" }) {
   // Pages like Major Match are also rendered outside the applicant shell (counselor view): show nothing there.
   const overview = useContext(ApplicantOverviewContext);
-  return overview ? <NextStepCardContent current={current} overview={overview} /> : null;
+  return overview ? <NextStepCardContent current={current} overview={overview} variant={variant} /> : null;
 }
 
-function NextStepCardContent({ current, overview }: { current?: NextStepKey; overview: OverviewQuery }) {
+function NextStepCardContent({ current, overview, variant }: { current?: NextStepKey; overview: OverviewQuery; variant: "default" | "card" }) {
   const profileId = overview.currentData?.profile?.id ?? "";
   const degree = applicantDegree(overview.currentData?.profile?.targetDegree);
   const needsMatch = degree === "bachelor" && !!profileId;
@@ -39,6 +39,12 @@ function NextStepCardContent({ current, overview }: { current?: NextStepKey; ove
     documentCount: documents.data?.data?.length,
   }) : null;
   if (!next || next.key === current) return null;
+  if (variant === "card")
+    return <aside className="satx-card apl-next" aria-label="Suggested next step">
+      <strong>{next.title}</strong>
+      <p>{next.body}</p>
+      <Link className="satx-btn satx-btn--outline satx-btn--sm" to={next.to}>{next.cta} <ArrowRight size={15} aria-hidden="true" /></Link>
+    </aside>;
   return <aside className="applicant-next-step" aria-label="Suggested next step">
     <div>
       <span className="applicant-next-step__eyebrow">Step {next.step} of {next.total}</span>

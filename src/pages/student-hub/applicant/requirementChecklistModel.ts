@@ -118,3 +118,25 @@ export function setRequirementCount(
   };
   return next;
 }
+
+export function addCustomRequirement(
+  requirements: Requirements,
+  title: string,
+  type: string,
+): Requirements {
+  return {
+    ...requirements,
+    custom: {
+      ...requirements.custom,
+      items: [
+        ...(requirements.custom?.items || []),
+        {
+          id: `custom-${crypto.randomUUID()}`,
+          title: title.trim(),
+          completed: false,
+          type,
+        },
+      ],
+    },
+  };
+}

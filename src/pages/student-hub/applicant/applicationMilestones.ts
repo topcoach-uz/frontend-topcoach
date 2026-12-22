@@ -56,7 +56,7 @@ export function buildApplicationMilestones(
         actionable: !["submitted", "under_review"].includes(s.status),
         title: s.scholarshipName || "Scholarship",
         detail: `Scholarship · ${s.organization || "Organization not set"}`,
-        path: `/student-hub/applications?tab=timeline&milestone=scholarship-${encodeURIComponent(s.id)}`,
+        path: `/student-hub/applications?tab=scholarships&edit=${encodeURIComponent(s.id)}`,
         notes: s.notes,
       })),
     ...assigned

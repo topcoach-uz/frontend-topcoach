@@ -3470,9 +3470,13 @@ form.applicant-glass-search {
 .application-summary-card .application-deadline-urgency--overdue,
 .application-summary-card .application-deadline-urgency--today { color: #8b0000; }
 .application-summary-card .application-deadline-urgency--soon { color: #7a561a; }
-@media (max-width: 767px) {
-  .applicant-shell--application-dashboard .applicant-section-tabs,
+// These pages show their own title, so the bar would only repeat it.
+@media (max-width: 1199px) {
   .applicant-shell--application-dashboard .applicant-mobile-bar { display: none; }
+}
+@media (max-width: 767px) {
+  // Detail pages have a back link instead.
+  .applicant-shell--application-detail .applicant-section-tabs { display: none; }
   .application-dashboard { gap: 16px; }
   .application-dashboard > .applicant-page__heading { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 12px; text-align: left; }
   .application-dashboard > .applicant-page__heading h1 { font-size: 24px; }
@@ -3733,7 +3737,6 @@ form.applicant-glass-search {
   .application-requirements--compact > .ant-space > .ant-space-item:first-child { margin-right: 0; }
   .application-requirements--compact > .ant-space > .ant-space-item:has(> a) { margin-left: auto; }
   .application-requirements--compact > .ant-space a { font-size: 13px; }
-  .application-requirements--compact strong.application-requirements-remaining { color: #76716b; font-size: 12px; font-weight: 400; }
   .application-requirements--compact > .ant-space .ant-btn { min-height: 36px; height: auto; padding-inline: 8px; font-size: 13px; color: #655c55; }
   .application-requirements-list { display: flex; flex-direction: column; gap: 0; margin: 0; }
   .application-requirements-list li { padding: 0 !important; min-width: 0; border-bottom: 1px solid #f0ece7; }
@@ -3784,7 +3787,6 @@ form.applicant-glass-search {
     .application-requirements--compact > .ant-space > .ant-space-item:has(> strong) { justify-self: end; }
     .application-requirements--compact > .ant-space > .ant-space-item:has(> .ant-btn) { justify-self: end; grid-column: 2; grid-row: 2; }
     .application-requirements--compact > .ant-space a { display: inline-flex; align-items: center; min-height: 36px; }
-    .application-requirements--compact strong.application-requirements-remaining { font-size: 11px; }
     .application-workspace-plan-details dl { grid-template-columns: 1fr; gap: 12px; }
     .application-workspace-draft { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
   }
@@ -3872,53 +3874,6 @@ form.applicant-glass-search {
     .application-workspace-actions { width: 100%; gap: 8px; }
     .application-workspace-actions > .ant-btn-primary { margin-left: auto; }
     .application-workspace-plan-details dl { grid-template-columns: 1fr; }
-  }
-}
-
-.applicant-shell .applicant-content .application-workspace .application-checklist-setup {
-  padding-top: 0;
-  > p { color: #76716b; font-size: 13px; line-height: 1.6; margin-top: 0; }
-  ol { list-style: none; margin: 12px 0 0; padding: 0; }
-  li { display: block; padding: 0; border-top: 1px solid #eee9e3; }
-  .application-checklist-step {
-    display: grid;
-    grid-template-columns: 28px minmax(0, 1fr) 17px;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    min-height: 68px;
-    padding: 12px 8px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: #302f2d;
-    font-family: inherit;
-    text-align: left;
-    cursor: pointer;
-    text-decoration: none;
-    &:hover:not(:disabled) { background: #f8f6f2; color: #302f2d; }
-    &:focus-visible { outline: 2px solid #8b0000; outline-offset: 2px; }
-    &:disabled { cursor: default; opacity: .6; }
-    > svg { color: #8a847d; }
-  }
-  .application-checklist-step-number { align-self: start; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #f3f1ed; color: #655c55; font-size: 12px; }
-  .application-checklist-step-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .application-checklist-step-body strong { font-size: 14px; font-weight: 500; }
-  .application-checklist-step-body > span { color: #76716b; font-size: 13px; line-height: 1.6; }
-}
-
-@media (max-width: 767px) {
-  .applicant-shell .applicant-content .application-workspace .application-requirements--compact:has(.application-checklist-setup) > .ant-space > .ant-space-item:has(> a) { grid-column: 2; grid-row: 1; justify-self: end; }
-}
-
-.applicant-shell .applicant-content .application-workspace:has(.application-checklist-setup) {
-  gap: 12px;
-  .application-workspace-switcher { margin-bottom: 12px; }
-  .application-workspace-tabs .ant-tabs-tabpane > .application-workspace-checklist { padding: 16px 20px; }
-  .application-requirements--compact > .ant-space { margin-bottom: 4px !important; }
-  .application-checklist-setup > p { margin-top: 0; }
-  @media (max-width: 767px) {
-    .application-workspace-tabs .ant-tabs-tabpane > .application-workspace-checklist { padding: 16px; }
   }
 }
 
@@ -4125,13 +4080,14 @@ form.applicant-glass-search {
     letter-spacing: -0.02em;
     line-height: 1.25;
   }
-  .ant-modal-close {
+  .ant-modal .ant-modal-close {
     top: 22px;
     right: 22px;
     width: 36px;
     height: 36px;
     border-radius: 50%;
     color: var(--tc-muted);
+    svg { color: inherit; }
     transition: background-color var(--tc-dur-2) var(--tc-ease-fade), color var(--tc-dur-2) var(--tc-ease-fade);
 
     &:hover { background: rgba(48, 43, 40, 0.07); color: var(--tc-ink); }

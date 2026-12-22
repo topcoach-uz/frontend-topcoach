@@ -1,32 +1,32 @@
-import { Link, useNavigate } from "react-router-dom";
-import { message } from "antd";
+import { useNavigate } from "react-router-dom";
+import { Form, message } from "antd";
 import { useCreateScholarshipApplicationMutation } from "src/app/services/student-hub/applicationTrackingApi";
-import { ApplicantPage, Breadcrumb } from "../applicant/ApplicantPage";
-import ScholarshipForm from "../applicant/ScholarshipForm";
+import ScholarshipForm, {
+  type ScholarshipFormValues,
+} from "../applicant/ScholarshipForm";
+import { AppsPage } from "../applicant/applications/applicationsKit";
+
+const scholarshipsPath = "/student-hub/applications?tab=scholarships";
 
 export default function NewScholarshipPage() {
   const navigate = useNavigate();
   const [create, { isLoading }] = useCreateScholarshipApplicationMutation();
+  const [form] = Form.useForm<ScholarshipFormValues>();
   return (
-    <ApplicantPage
-      title="Add scholarship"
-      subtitle="Save a funding opportunity and track your preparation. You can add missing details later."
+    <AppsPage
+      crumbs={[
+        { label: "My applications", to: "/student-hub/applications" },
+        { label: "Scholarships", to: scholarshipsPath },
+        { label: "Add scholarship" },
+      ]}
+      title="Add a scholarship"
     >
-      <Breadcrumb>
-        <Link to="/student-hub/applications">Applications</Link>
-        <span>/</span>
-        <Link to="/student-hub/applications?tab=scholarships">
-          Scholarships
-        </Link>
-        <span>/</span>Add scholarship
-      </Breadcrumb>
-      <div className="applicant-panel applicant-form-panel">
+      <section className="satx-card apx-form-card">
         <ScholarshipForm
+          form={form}
           saving={isLoading}
-          onSaved={() => navigate("/student-hub/applications?tab=scholarships")}
-          onCancel={() =>
-            navigate("/student-hub/applications?tab=scholarships")
-          }
+          onSaved={() => navigate(scholarshipsPath)}
+          onCancel={() => navigate(scholarshipsPath)}
           onSave={async (data) => {
             try {
               await create(data).unwrap();
@@ -39,7 +39,7 @@ export default function NewScholarshipPage() {
             }
           }}
         />
-      </div>
-    </ApplicantPage>
+      </section>
+    </AppsPage>
   );
 }

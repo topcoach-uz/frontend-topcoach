@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Select, Space, message } from "antd";
+import { Alert, Button, Select, message } from "antd";
 import {
   useGetApplicationMentorsQuery,
   useUpdateCollegeApplicationMutation,
 } from "src/app/services/student-hub/applicationTrackingApi";
 import type { CollegeApplication } from "src/app/services/student-hub/types";
+import { Avatar } from "../my-programs/fsParts";
+import { AppsCard } from "./applications/applicationsKit";
+
+/** Select value for "remove the assigned mentor". */
+const NONE = "";
 
 export default function ApplicationMentor({
   application,
@@ -15,98 +20,125 @@ export default function ApplicationMentor({
     refetchOnMountOrArgChange: true,
   });
   const [update, { isLoading: saving }] = useUpdateCollegeApplicationMutation();
-  const [selected, setSelected] = useState<string | null>(
-    application.mentorId || null,
-  );
+  const assignedId = application.mentorId || null;
+  const [selected, setSelected] = useState<string | null>(assignedId);
   useEffect(() => {
-    setSelected(application.mentorId || null);
-  }, [application.id, application.mentorId]);
+    setSelected(assignedId);
+  }, [application.id, assignedId]);
   const [editing, setEditing] = useState(false);
   const options = mentors.data?.data || [];
-  const unavailable =
-    application.mentorId && !options.some((m) => m.id === application.mentorId);
+  const knownName = assignedId
+    ? options.find((mentor) => mentor.id === assignedId)?.name ||
+      application.mentorName
+    : undefined;
+  const loaded = !mentors.isFetching && !mentors.isError;
+  const unavailable = assignedId && !options.some((m) => m.id === assignedId);
+
+  // Nobody assigned and nobody to choose: there is nothing to do here.
+  if (!assignedId && !options.length && !mentors.isError) return null;
+
+  const save = async () => {
+    try {
+      await update({
+        id: application.id,
+        data: { mentorId: selected },
+      }).unwrap();
+      setEditing(false);
+      message.success(
+        selected ? "Application mentor assigned." : "Application mentor removed.",
+      );
+    } catch (error: any) {
+      message.error(
+        error?.data?.message || "Could not update the application mentor.",
+      );
+    }
+  };
+
   return (
-    <section className="applicant-panel" aria-label="Application mentor">
-      <h3>Application mentor</h3>
-      <div className="applicant-page__heading"><div><strong>{options.find(mentor => mentor.id === application.mentorId)?.name || (application.mentorId ? 'Assigned mentor' : 'No mentor assigned')}</strong><p>Application checklist support</p></div><Button onClick={() => setEditing(value => !value)}>{editing ? 'Close' : application.mentorId ? 'Change' : 'Choose mentor'}</Button></div>
+    <AppsCard
+      title={assignedId ? "Your mentor" : "Mentor"}
+      className="apx-ws-mentor"
+      labelledBy="apx-ws-mentor-title"
+      action={
+        (assignedId || options.length > 0) && (
+          <button
+            type="button"
+            className="satx-link apx-ws-edit"
+            aria-expanded={editing}
+            disabled={saving}
+            onClick={() => {
+              setSelected(assignedId);
+              setEditing((value) => !value);
+            }}
+          >
+            {editing ? "Cancel" : assignedId ? "Change" : "Choose mentor"}
+          </button>
+        )
+      }
+    >
+      {assignedId && (
+        <div className="apx-mentor__who">
+          <Avatar name={knownName} size="md" />
+          <strong>{knownName || "Assigned mentor"}</strong>
+        </div>
+      )}
+      {(editing || !assignedId) && !mentors.isError && (
+        <p className="apx-ws-muted">
+          The mentor you choose can update this application’s details, checklist
+          and shared notes.
+        </p>
+      )}
       {mentors.isError && (
         <Alert
           type="error"
-          message="Support mentors could not be loaded."
+          message="Mentors could not be loaded."
           action={<Button onClick={() => void mentors.refetch()}>Retry</Button>}
         />
       )}
-      {editing && unavailable && !mentors.isFetching && (
+      {editing && unavailable && loaded && (
         <Alert
           type="warning"
-          message="The previously selected mentor is no longer available. Choose a current mentor or clear the assignment."
-        />
-      )}
-      {editing && !mentors.isFetching && !mentors.isError && !options.length && (
-        <p>No current application support mentor is available.</p>
-      )}
-      {editing && <Space direction="vertical" style={{ width: "100%" }}>
-        <Select
-          aria-label="Select application mentor"
-          style={{ width: "100%" }}
-          allowClear
-          placeholder="No mentor selected"
-          loading={mentors.isFetching}
-          disabled={saving || mentors.isError}
-          value={selected}
-          onChange={(id) => setSelected(id || null)}
-          options={[
-            ...options.map((m) => ({ value: m.id, label: m.name })),
-            ...(unavailable
-              ? [
-                  {
-                    value: application.mentorId!,
-                    label: "Previously selected mentor",
-                    disabled: true,
-                  },
-                ]
-              : []),
-          ]}
-        />
-        {selected && (
-          <Button disabled={saving} onClick={() => setSelected(null)}>
-            Clear mentor selection
-          </Button>
-        )}
-        <Button
-          loading={saving}
-          disabled={
-            selected === (application.mentorId || null) ||
-            mentors.isError ||
-            mentors.isFetching
+          message={
+            options.length
+              ? "This mentor no longer supports your applications. Choose another, or select “No mentor”."
+              : "This mentor no longer supports your applications. You have no other mentors to choose from yet."
           }
-          onClick={async () => {
-            try {
-              await update({
-                id: application.id,
-                data: { mentorId: selected },
-              }).unwrap();
-              setEditing(false);
-              message.success(
-                selected
-                  ? "Application mentor assigned."
-                  : "Application mentor removed.",
-              );
-            } catch (error: any) {
-              message.error(
-                error?.data?.message ||
-                  "Could not update the application mentor.",
-              );
-            }
-          }}
-        >
-          Save mentor
-        </Button>
-      </Space>}
-      <p>
-        Send essays and share documents from their review screens when you want
-        feedback.
-      </p>
-    </section>
+        />
+      )}
+      {editing && (
+        <div className="apx-mentor__edit">
+          <Select
+            aria-label="Select application mentor"
+            placeholder="Select a mentor"
+            loading={mentors.isFetching}
+            disabled={saving || mentors.isError}
+            value={selected ?? (assignedId ? NONE : undefined)}
+            onChange={(id) => setSelected(id || null)}
+            options={[
+              ...(assignedId ? [{ value: NONE, label: "No mentor" }] : []),
+              ...options.map((m) => ({ value: m.id, label: m.name })),
+              ...(unavailable
+                ? [
+                    {
+                      value: assignedId,
+                      label: application.mentorName || "Previous mentor",
+                      disabled: true,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+          <button
+            type="button"
+            className="satx-btn satx-btn--primary satx-btn--sm"
+            aria-busy={saving}
+            disabled={saving || selected === assignedId || !loaded}
+            onClick={() => void save()}
+          >
+            {saving ? "Saving…" : "Save mentor"}
+          </button>
+        </div>
+      )}
+    </AppsCard>
   );
 }

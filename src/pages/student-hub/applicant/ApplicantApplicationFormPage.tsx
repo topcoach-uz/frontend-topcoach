@@ -1,10 +1,28 @@
 import { submissionDateFields } from "./applicationPlanning";
+import { UniversityMark } from "./ApplicationSummaryCard";
 import { applicationListReturnTo } from "./applicationNavigation";
 import { useUnsavedApplicationChanges } from "./useUnsavedApplicationChanges";
 import { requirementsFromDegreePlan } from "./degreePlanning";
 import { buildUniversityChoices } from "./universityChoices";
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Button, DatePicker, Form, Input, Select, message } from "antd";
+import {
+  Alert,
+  Button,
+  DatePicker,
+  Form,
+  Input,
+  Modal,
+  Select,
+  message,
+} from "antd";
+import {
+  Archive,
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  Circle,
+  Search,
+} from "lucide-react";
 import dayjs from "dayjs";
 import {
   Link,
@@ -19,6 +37,7 @@ import {
   useCreateCollegeApplicationMutation,
   useGetCollegeApplicationQuery,
   useUpdateCollegeApplicationMutation,
+  useArchiveCollegeApplicationMutation,
 } from "src/app/services/student-hub/applicationTrackingApi";
 import type {
   CollegeApplication,
@@ -32,17 +51,29 @@ import { useGetGraduateProgramQuery } from "src/app/services/graduateProgramsApi
 import { useGetUndergraduateDegreesQuery } from "src/app/services/undergraduateDegreesApi";
 import { getTranslation } from "src/lib/i18n/translationUtils";
 import { useStudentProfile } from "src/hooks/useStudentHub";
+import { QueryState, applicationStatusLabels } from "./ApplicantPage";
 import {
-  ApplicantPage,
-  Breadcrumb,
-  QueryState,
-  UniversityIdentity,
-} from "./ApplicantPage";
+  AppsColumns,
+  AppsPage,
+  daysFrom,
+} from "./applications/applicationsKit";
+import {
+  ChoiceGroup,
+  FieldLabel,
+  FieldRow,
+  FormFooter,
+  FormSection,
+} from "./applications/formParts";
 
 type ApplicationForm = Omit<CreateCollegeApplicationRequest, "deadline"> & {
   deadline?: dayjs.Dayjs;
   submittedAt?: dayjs.Dayjs;
 };
+
+// Platforms that only take undergraduate applications.
+const bachelorPlatforms = ["common-app", "coalition", "ucas"];
+const caret = <ChevronDown size={16} aria-hidden />;
+const calendar = <CalendarDays size={16} aria-hidden />;
 
 export function upcomingIntakeOptions(today = new Date()) {
   const options: { value: string; label: string }[] = [];
@@ -227,12 +258,22 @@ export default function ApplicantApplicationFormPage() {
         label: getTranslation(program.university.name),
       });
     }
+    // A university from the link has no name until it loads; never show its ID.
+    if (
+      selectedUniversity &&
+      selectedUniversityQuery.isFetching &&
+      !options.some((item) => item.value === selectedUniversity)
+    ) {
+      options.unshift({ value: selectedUniversity, label: "Loading…" });
+    }
     return options;
   }, [
     universities.data,
     university,
     selectedProgramQuery.data,
     savedUniversities,
+    selectedUniversity,
+    selectedUniversityQuery.isFetching,
   ]);
   const duplicate =
     !editing && selectedUniversity
@@ -311,88 +352,232 @@ export default function ApplicantApplicationFormPage() {
       navigate(`/student-hub/applications/${entity?.id || applicationId}`, {
         state: returnState,
       });
-    } catch {
+    } catch (error) {
+      const changedElsewhere =
+        editing && (error as { status?: number })?.status === 409;
       message.error(
-        "Could not save these application details. Your entries are still here.",
+        changedElsewhere
+          ? "This application was changed somewhere else while you were editing. Copy anything you need, then reload the page."
+          : "Could not save these application details. Your entries are still here.",
       );
     }
   };
-  return (
-    <ApplicantPage
-      title={editing ? "Edit application plan" : "Create application workspace"}
-      subtitle={
-        editing
-          ? "Keep your program, planning dates and notes up to date. Confirm official deadlines with the university."
-          : "Choose a university and program. You can add planning details later; creating a workspace does not submit an application."
-      }
-    >
-      <Breadcrumb>
-        <Link to={returnTo}>Applications</Link>
-        <span>/</span>
-        {editing ? (
-          <>
-            <Link to={`/student-hub/applications/${applicationId}`} state={returnState}>
-              Workspace
-            </Link>
-            <span>/</span>Edit plan
-          </>
-        ) : (
-          "Create workspace"
-        )}
-      </Breadcrumb>
-      {previewPlan && (
+  const app = query.data?.data;
+  const plannedDeadline = Form.useWatch("deadline", form);
+  const [archive, archiveState] = useArchiveCollegeApplicationMutation();
+  const universityLabel =
+    (university && getTranslation(university.name)) ||
+    app?.universityName ||
+    (selectedProgramQuery.data &&
+      getTranslation(selectedProgramQuery.data.university.name)) ||
+    undefined;
+  // A linked program fixes the degree level; one picked from the list on this
+  // form can still be swapped.
+  const programLinked = Boolean(
+    selectedProgramId || (editing && app?.undergraduateDegreeId),
+  );
+  const programPicked = !editing && Boolean(selectedUndergraduateDegreeId);
+  const degreeOptions = (degreesQuery.data ?? []).map((degree) => ({
+    value: degree.id,
+    label: degree.name,
+  }));
+  // A picked program always stays visible and clearable, even if the list
+  // fails to load or no longer has it: its id is what gets saved.
+  if (
+    selectedUndergraduateDegreeId &&
+    !degreeOptions.some((item) => item.value === selectedUndergraduateDegreeId)
+  )
+    degreeOptions.unshift({
+      value: selectedUndergraduateDegreeId,
+      label: degreesQuery.isFetching
+        ? "Loading…"
+        : form.getFieldValue("major") || "Selected program",
+    });
+  const showDegreeList =
+    !editing &&
+    !isMastersApplication &&
+    (degreeLevel === "bachelor" || programPicked) &&
+    degreeOptions.length > 0;
+  const saving = createState.isLoading || updateState.isLoading;
+  const stillPreparing =
+    !editing || ["researching", "applying"].includes(selectedStatus ?? "");
+  const deadlineRel =
+    plannedDeadline && stillPreparing
+      ? daysFrom(plannedDeadline.toISOString())
+      : null;
+  const confirmArchive = () =>
+    Modal.confirm({
+      title: "Archive this application?",
+      content: `The application and its planning tasks leave active lists. Writing and documents stay saved. You can restore it from Archived applications.${
+        dirty ? " Unsaved changes on this page will be discarded." : ""
+      }`,
+      okText: "Archive application",
+      onOk: async () => {
+        try {
+          await archive(applicationId!).unwrap();
+          message.success("Application archived.");
+          markSaved();
+          setDirty(false);
+          navigate(returnTo, { state: returnState });
+        } catch {
+          message.error("Could not archive this application.");
+          throw new Error("Archive failed");
+        }
+      },
+    });
+
+  const programFields = (
+    <>
+      <Form.Item
+        name="major"
+        hidden={programPicked && showDegreeList}
+        label={
+          <FieldLabel optional={!programLinked}>
+            {showDegreeList ? "Not in the list? Type your program" : "Program"}
+          </FieldLabel>
+        }
+        extra={
+          programLinked
+            ? "Linked to a program in our catalogue, so it can’t be changed here."
+            : undefined
+        }
+      >
+        <Input
+          maxLength={255}
+          disabled={programLinked}
+          placeholder={
+            isMastersApplication
+              ? "e.g. MSc Computer Science"
+              : "e.g. Computer Science"
+          }
+        />
+      </Form.Item>
+      {selectedProgramQuery.isError && (
         <Alert
-          type="info"
+          type="warning"
           showIcon
-          message="Your degree planning checklist"
+          message="This program could not be loaded"
           description={
-            <ul>
-              {previewPlan.custom.items.map((item) => (
-                <li key={item.id}>
-                  {item.completed ? "Complete" : "To do"}: {item.title}
-                </li>
-              ))}
-            </ul>
+            editing
+              ? undefined
+              : "Retry, or go back to Find universities and choose it again."
+          }
+          action={
+            <Button onClick={() => selectedProgramQuery.refetch()}>
+              Retry
+            </Button>
           }
         />
       )}
-      <QueryState
-        hasData={editing && !!query.data?.data}
-        loading={editing && query.isLoading}
-        error={
-          editing && (query.isError || (!query.isLoading && !query.data?.data))
-        }
-        retry={query.refetch}
-      >
-        <div className="applicant-panel applicant-form-panel">
-          {editing && query.data?.data && (
-            <UniversityIdentity
-              id={query.data.data.universityId}
-              name={query.data.data.universityName}
-            />
-          )}
-          <Form
-            form={form}
-            layout="vertical"
-            onFinish={save}
-            onValuesChange={(changed) => {
-              setDirty(true);
-              if (changed.universityId)
+    </>
+  );
+  const intakeField = (
+    <Form.Item
+      name="intake"
+      label={<FieldLabel optional>Intake</FieldLabel>}
+    >
+      <Select
+        allowClear
+        suffixIcon={caret}
+        placeholder="Choose an intake"
+        options={intakeOptions}
+      />
+    </Form.Item>
+  );
+  const platformField = (
+    <Form.Item
+      name="applicationType"
+      label={<FieldLabel optional>Application platform</FieldLabel>}
+    >
+      <Select
+        allowClear
+        suffixIcon={caret}
+        placeholder="Choose a platform"
+        options={[
+          ...(!isMastersApplication
+            ? [
+                { value: "common-app", label: "Common App" },
+                { value: "coalition", label: "Coalition App" },
+                { value: "ucas", label: "UCAS" },
+              ]
+            : []),
+          { value: "direct", label: "Direct to university" },
+          { value: "other", label: "Other platform" },
+        ]}
+      />
+    </Form.Item>
+  );
+  const deadlineField = (
+    <Form.Item
+      name="deadline"
+      label={<FieldLabel optional>Planning date</FieldLabel>}
+      extra={
+        <>
+          {deadlineRel &&
+            (deadlineRel.days < 0 ? (
+              <span className="apx-hint--warn">
+                This date has passed ({deadlineRel.label}).{" "}
+              </span>
+            ) : (
+              `This is ${deadlineRel.label}. `
+            ))}
+          Your own date to be ready by. Check the official deadline with the
+          university.
+        </>
+      }
+    >
+      <DatePicker format="ddd D MMM YYYY" suffixIcon={calendar} />
+    </Form.Item>
+  );
+
+  const main = (
+    <>
+      <section className="satx-card apx-form-card">
+        <Form
+          form={form}
+          className="apx-form"
+          layout="vertical"
+          requiredMark={false}
+          onFinish={save}
+          onValuesChange={(changed) => {
+            setDirty(true);
+            if (changed.universityId)
+              form.setFieldsValue({
+                undergraduateDegreeId: undefined,
+                major: undefined,
+              });
+            if (changed.degreeLevel === "master") {
+              if (programPicked)
                 form.setFieldsValue({
                   undergraduateDegreeId: undefined,
                   major: undefined,
                 });
-            }}
-          >
-            <h2 className="application-form-section">University & program</h2>
+              if (
+                bachelorPlatforms.includes(
+                  form.getFieldValue("applicationType"),
+                )
+              )
+                form.setFieldValue("applicationType", undefined);
+            }
+          }}
+        >
+          <FormSection title="University and program">
+            {editing && app && (
+              <div className="apx-uni">
+                <UniversityMark universityId={app.universityId} name={universityLabel} />
+                <div className="apx-uni__body">
+                  <strong>{universityLabel || "University"}</strong>
+                  <span>To change the university, add a new application.</span>
+                </div>
+              </div>
+            )}
             {!editing && (
               <>
                 {universities.isError && !selectedProgramQuery.data && (
                   <Alert
                     type="warning"
                     showIcon
-                    message="University search is unavailable"
-                    description="Your entries are still here. Retry to choose a university."
+                    message="Universities could not be loaded"
                     action={
                       <Button onClick={() => universities.refetch()}>
                         Retry
@@ -404,28 +589,30 @@ export default function ApplicantApplicationFormPage() {
                   <Alert
                     type="info"
                     showIcon
-                    message="This university is already in your applications"
-                    description={
-                      <>
-                        <p>
-                          {duplicate.archived
-                            ? "Restore its archived workspace to continue planning."
-                            : "Continue in the workspace you already saved."}
-                        </p>
-                        <Link
-                          to={
-                            duplicate.archived
-                              ? "/student-hub/applications?view=archived"
-                              : `/student-hub/applications/${encodeURIComponent(duplicate.id)}`
-                          }
-                          state={returnState}
-                        >
-                          {duplicate.archived
-                            ? "View archived applications"
-                            : "Open existing application"}{" "}
-                          →
-                        </Link>
-                      </>
+                    message={
+                      duplicate.archived ? (
+                        <>
+                          This university is in your archived applications.{" "}
+                          <Link
+                            className="satx-link"
+                            to="/student-hub/applications?view=archived"
+                            state={returnState}
+                          >
+                            View archived
+                          </Link>
+                        </>
+                      ) : (
+                        <>
+                          This university is already in your applications.{" "}
+                          <Link
+                            className="satx-link"
+                            to={`/student-hub/applications/${encodeURIComponent(duplicate.id)}`}
+                            state={returnState}
+                          >
+                            Open application
+                          </Link>
+                        </>
+                      )
                     }
                   />
                 )}
@@ -442,6 +629,7 @@ export default function ApplicantApplicationFormPage() {
                     placeholder="Search universities"
                     options={universityOptions}
                     disabled={Boolean(selectedProgramId)}
+                    suffixIcon={<Search size={16} aria-hidden />}
                     notFoundContent={
                       universities.isFetching
                         ? "Searching…"
@@ -449,13 +637,6 @@ export default function ApplicantApplicationFormPage() {
                     }
                   />
                 </Form.Item>
-                {university && (
-                  <UniversityIdentity
-                    id={university.id}
-                    name={getTranslation(university.name)}
-                    subtitle={getTranslation(university.location?.country)}
-                  />
-                )}
               </>
             )}
             <Form.Item name="programId" hidden>
@@ -466,17 +647,13 @@ export default function ApplicantApplicationFormPage() {
               label="Degree level"
               rules={[{ required: true, message: "Choose a degree level." }]}
             >
-              <Select
+              <ChoiceGroup
+                aria-label="Degree level"
+                disabled={programLinked}
                 options={[
                   { value: "bachelor", label: "Bachelor’s" },
                   { value: "master", label: "Master’s" },
                 ]}
-                disabled={Boolean(
-                  selectedProgramId ||
-                    selectedUndergraduateDegreeId ||
-                    (editing && query.data?.data?.undergraduateDegreeId),
-                )}
-                placeholder="Choose degree level"
               />
             </Form.Item>
             {!editing && !isMastersApplication && selectedUniversity && (
@@ -484,7 +661,13 @@ export default function ApplicantApplicationFormPage() {
                 {degreesQuery.isError && (
                   <Alert
                     type="warning"
-                    message="Verified degrees could not be loaded. You can save the university and choose a degree later."
+                    showIcon
+                    message="This university’s programs could not be loaded"
+                    description={
+                      programPicked
+                        ? "Retry, or clear the program below to type your own."
+                        : "Retry, or type your program below."
+                    }
                     action={
                       <Button onClick={() => degreesQuery.refetch()}>
                         Retry
@@ -494,17 +677,16 @@ export default function ApplicantApplicationFormPage() {
                 )}
                 <Form.Item
                   name="undergraduateDegreeId"
-                  label="Verified degree (optional)"
-                  extra="Choose a verified degree or add your intended major below. You can decide later."
+                  hidden={!showDegreeList}
+                  label={<FieldLabel optional>Program</FieldLabel>}
                 >
                   <Select
                     allowClear
-                    loading={degreesQuery.isFetching}
-                    placeholder="Choose a degree or decide later"
-                    options={(degreesQuery.data ?? []).map((degree) => ({
-                      value: degree.id,
-                      label: degree.name,
-                    }))}
+                    showSearch
+                    optionFilterProp="label"
+                    suffixIcon={caret}
+                    placeholder="Choose a program"
+                    options={degreeOptions}
                     onChange={(id) =>
                       form.setFieldValue(
                         "major",
@@ -516,189 +698,185 @@ export default function ApplicantApplicationFormPage() {
                 </Form.Item>
               </>
             )}
-            <Form.Item
-              name="major"
-              label={
-                isMastersApplication
-                  ? "Graduate program (optional)"
-                  : "Intended major / program (optional)"
-              }
-              extra={
-                selectedProgramId ||
-                selectedUndergraduateDegreeId ||
-                (editing && query.data?.data?.undergraduateDegreeId)
-                  ? "Linked to a verified catalogue record."
-                  : "Enter a program name now, or choose one later."
-              }
-            >
-              <Input
-                maxLength={255}
-                disabled={Boolean(
-                  selectedProgramId ||
-                    selectedUndergraduateDegreeId ||
-                    (editing && query.data?.data?.undergraduateDegreeId),
-                )}
-                placeholder={
-                  isMastersApplication
-                    ? "e.g. MSc Computer Science"
-                    : "e.g. Computer Science"
-                }
-              />
-            </Form.Item>
-            {selectedProgramQuery.data && (
-              <Alert
-                type="info"
-                showIcon
-                message={`Verified program: ${selectedProgramQuery.data.programName}`}
-                description="Confirm the current entry requirements and deadlines on the official program page."
-              />
-            )}
-            {selectedProgramQuery.isError && (
-              <Alert
-                type="warning"
-                message="This graduate program could not be verified."
-                description="Retry or return to program search and choose a current record."
-                action={
-                  <Button onClick={() => selectedProgramQuery.refetch()}>
-                    Retry
-                  </Button>
-                }
-              />
-            )}
-            <h2 className="application-form-section">Planning</h2>
-            <Form.Item name="intake" label="Planned intake (optional)">
-              <Select
-                allowClear
-                placeholder="Choose intake"
-                options={intakeOptions}
-              />
-            </Form.Item>
+            {programFields}
+          </FormSection>
+          <FormSection title="Your plan">
             {editing && (
               <>
-                <div className="applicant-form-grid">
-                  <Form.Item
-                    name="applicationType"
-                    label="Application platform"
-                  >
+                <FieldRow>
+                  <Form.Item name="status" label="Status">
                     <Select
-                      allowClear
-                      placeholder="Choose a platform"
+                      suffixIcon={caret}
                       options={[
-                        ...(!isMastersApplication
-                          ? [
-                              { value: "common-app", label: "Common App" },
-                              { value: "coalition", label: "Coalition" },
-                              { value: "ucas", label: "UCAS" },
-                            ]
-                          : []),
-                        { value: "direct", label: "Direct application" },
-                        { value: "other", label: "Other" },
-                      ]}
+                        "researching",
+                        "applying",
+                        "submitted",
+                        "under_review",
+                        "accepted",
+                        "waitlisted",
+                        "deferred",
+                        "rejected",
+                      ].map((value) => ({
+                        value,
+                        label: applicationStatusLabels[value],
+                      }))}
                     />
                   </Form.Item>
                   <Form.Item
-                    name="deadline"
-                    label="My planning deadline"
-                    extra="Your reminder date. Confirm the official application deadline with the university."
+                    name="category"
+                    label={<FieldLabel optional>Category</FieldLabel>}
+                    extra="How likely you think you are to get in."
                   >
-                    <DatePicker />
-                  </Form.Item>
-                </div>
-                <div className="applicant-form-grid">
-                  <Form.Item name="category" label="List category (optional)">
                     <Select
                       allowClear
+                      suffixIcon={caret}
+                      placeholder="Choose a category"
                       options={[
                         { value: "reach", label: "Reach" },
                         { value: "target", label: "Target" },
-                        { value: "safety", label: "Likely" },
+                        { value: "safety", label: "Safety" },
                       ]}
                     />
                   </Form.Item>
-                  <Form.Item name="status" label="Application status">
-                    <Select
-                      options={[
-                        { value: "researching", label: "Saved for later" },
-                        { value: "applying", label: "Preparing" },
-                        { value: "submitted", label: "Submitted" },
-                        { value: "under_review", label: "Under review" },
-                        { value: "accepted", label: "Accepted" },
-                        { value: "waitlisted", label: "Waitlisted" },
-                        { value: "deferred", label: "Deferred" },
-                        { value: "rejected", label: "Not accepted" },
-                      ]}
-                    />
-                  </Form.Item>
-                </div>
+                </FieldRow>
                 {(selectedStatus === "submitted" ||
                   selectedStatus === "under_review") && (
                   <Form.Item
                     name="submittedAt"
-                    label="Submission date (optional)"
-                    extra="Leave blank if the date is unknown."
+                    label={<FieldLabel optional>Submission date</FieldLabel>}
                   >
                     <DatePicker
+                      format="ddd D MMM YYYY"
+                      suffixIcon={calendar}
                       disabledDate={(date) => date.isAfter(dayjs(), "day")}
                     />
                   </Form.Item>
                 )}
-                <h2 className="application-form-section">Notes</h2>
-                <Form.Item
-                  name="sharedNotes"
-                  label="Shared notes"
-                  extra="Visible to you and your application support mentors."
-                >
-                  <Input.TextArea
-                    id="application-shared-notes"
-                    rows={3}
-                    maxLength={20000}
-                  />
-                </Form.Item>
-                <Form.Item name="whyThisSchool" label="Why this program?">
-                  <Input.TextArea rows={3} />
-                </Form.Item>
-                <Form.Item name="notes" label="Private notes">
-                  <Input.TextArea rows={3} />
-                </Form.Item>
               </>
             )}
-            <p className="applicant-save-note">
-              Prepare here. Submit through the university’s official platform.
-            </p>
-            <div className="applicant-actions applicant-actions--end">
-              <Button
-                disabled={createState.isLoading || updateState.isLoading}
-                onClick={() => {
-                  if (canLeave())
-                    navigate(
-                      editing
-                        ? `/student-hub/applications/${applicationId}`
-                        : returnTo,
-                      { state: returnState },
-                    );
-                }}
+            <FieldRow>
+              {intakeField}
+              {platformField}
+            </FieldRow>
+            {deadlineField}
+          </FormSection>
+          {previewPlan && (
+            <FormSection
+              title="From your degree plan"
+              hint="These steps will be added to the application’s checklist."
+            >
+              <ul className="apx-checklist">
+                {previewPlan.custom.items.map((item) => (
+                  <li key={item.id} className={item.completed ? "is-done" : ""}>
+                    {item.completed ? (
+                      <CheckCircle2 size={16} role="img" aria-label="Done" />
+                    ) : (
+                      <Circle size={16} role="img" aria-label="To do" />
+                    )}
+                    <span>{item.title}</span>
+                  </li>
+                ))}
+              </ul>
+            </FormSection>
+          )}
+          {editing && (
+            <FormSection title="Notes">
+              <Form.Item
+                name="whyThisSchool"
+                label={<FieldLabel optional>Why this program?</FieldLabel>}
+                extra="Only you can see this."
               >
-                Cancel
-              </Button>
-              <Button
-                type="primary"
-                htmlType="submit"
-                loading={createState.isLoading || updateState.isLoading}
-                disabled={
-                  !editing &&
-                  (Boolean(duplicate) ||
-                    activeApplications.isLoading ||
-                    archivedApplications.isLoading ||
-                    selectedProgramQuery.isError ||
-                    (universities.isError && !selectedProgramQuery.data))
-                }
+                <Input.TextArea rows={3} />
+              </Form.Item>
+              <Form.Item
+                name="notes"
+                label={<FieldLabel optional>Private notes</FieldLabel>}
+                extra="Only you can see these."
               >
-                {editing ? "Save plan" : "Create workspace"}
-              </Button>
-            </div>
-          </Form>
+                <Input.TextArea rows={3} />
+              </Form.Item>
+              <Form.Item
+                name="sharedNotes"
+                label={<FieldLabel optional>Shared notes</FieldLabel>}
+                extra="Your application support mentors can see these."
+              >
+                <Input.TextArea
+                  id="application-shared-notes"
+                  rows={3}
+                  maxLength={20000}
+                />
+              </Form.Item>
+            </FormSection>
+          )}
+          <FormFooter
+            note="TopCoach doesn’t submit applications. Apply through the university’s official platform."
+            cancelDisabled={saving}
+            onCancel={() => {
+              if (canLeave())
+                navigate(
+                  editing
+                    ? `/student-hub/applications/${applicationId}`
+                    : returnTo,
+                  { state: returnState },
+                );
+            }}
+            submitting={saving}
+            submitDisabled={
+              !editing &&
+              (Boolean(duplicate) ||
+                activeApplications.isLoading ||
+                archivedApplications.isLoading ||
+                selectedProgramQuery.isError ||
+                (universities.isError && !selectedProgramQuery.data))
+            }
+            submitLabel={editing ? "Save details" : "Add application"}
+          />
+        </Form>
+      </section>
+      {editing && app && (
+        <div className="apx-archive">
+          <p>Takes this application off your list. You can restore it later.</p>
+          <button
+            type="button"
+            className="satx-btn satx-btn--outline satx-btn--sm"
+            disabled={archiveState.isLoading || saving}
+            onClick={confirmArchive}
+          >
+            <Archive size={14} aria-hidden /> Archive application
+          </button>
         </div>
+      )}
+    </>
+  );
+
+  return (
+    <AppsPage
+      crumbs={
+        editing
+          ? [
+              { label: "My applications", to: returnTo },
+              {
+                label: universityLabel || "Workspace",
+                to: `/student-hub/applications/${applicationId}`,
+                state: returnState,
+              },
+              { label: "Edit details" },
+            ]
+          : [
+              { label: "My applications", to: returnTo },
+              { label: "Add application" },
+            ]
+      }
+      title={editing ? "Edit details" : "Add an application"}
+    >
+      <QueryState
+        hasData={editing && !!app}
+        loading={editing && query.isLoading}
+        error={editing && (query.isError || (!query.isLoading && !app))}
+        retry={query.refetch}
+      >
+        <AppsColumns main={main} />
       </QueryState>
-    </ApplicantPage>
+    </AppsPage>
   );
 }

@@ -1,47 +1,30 @@
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { useSegmentLens } from "src/hooks/useSegmentLens";
-import dayjs, { type Dayjs } from "dayjs";
-import { submissionDateFields } from "./applicationPlanning";
-import {
-  applicationListReturnTo,
-  updateApplicationListParams,
-} from "./applicationNavigation";
-import ApplicationSummaryCard from "./ApplicationSummaryCard";
-import { useGetUniversityDetailQuery } from "src/app/services/universities";
-import { useGetUndergraduateDegreesQuery } from "src/app/services/undergraduateDegreesApi";
-import { useEffect, useState } from "react";
-import {
-  Alert,
-  Button,
-  Checkbox,
-  Dropdown,
-  DatePicker,
-  Form,
-  Input,
-  Modal,
-  Select,
-  Tag,
-  Tabs,
-  message,
-} from "antd";
+import { updateApplicationListParams } from "./applicationNavigation";
+import ApplicationSummaryCard, {
+  UniversityMark,
+  deadlineCountdown,
+} from "./ApplicationSummaryCard";
+import { Alert, Button, Dropdown, Input, Modal, Select, message } from "antd";
 import { LoaderBlock, LoadingMark } from "src/components/loader";
 import {
-  ArrowLeft,
   ArrowRight,
-  Search,
-  Plus,
-  MoreHorizontal,
-  SlidersHorizontal,
-  ClipboardList,
-  Building2,
-  FileText,
+  Bookmark,
+  ChevronDown,
+  ChevronRight,
+  Flag,
+  Info,
+  Layers,
   ListChecks,
-  ExternalLink,
+  MoreHorizontal,
+  Plus,
+  RotateCcw,
+  Search,
 } from "lucide-react";
 import {
   Link,
   useNavigate,
   useLocation,
-  useParams,
   useSearchParams,
 } from "react-router-dom";
 import {
@@ -49,7 +32,6 @@ import {
   useArchiveCollegeApplicationMutation,
   useRestoreCollegeApplicationMutation,
   useGetCollegeApplicationsQuery,
-  useGetCollegeApplicationQuery,
   useGetApplicationTasksQuery,
   useGetScholarshipApplicationsQuery,
   useUpdateCollegeApplicationMutation,
@@ -64,29 +46,35 @@ import {
   milestoneType,
 } from "./applicationListModel";
 import { buildApplicationMilestones } from "./applicationMilestones";
-import { getMentorFeedbackText } from "./essayFeedbackModel";
-import { useGetStudentEssaysQuery } from "src/app/services/student-hub/essayManagementApi";
 import type { CollegeApplication } from "src/app/services/student-hub/types";
 import {
   useGetGraduateProgramQuery,
   type GraduateProgramFact,
 } from "src/app/services/graduateProgramsApi";
 import { getTranslation } from "src/lib/i18n/translationUtils";
-import {
-  ApplicantPage,
-  Breadcrumb,
-  QueryState,
-  UniversityIdentity,
-  displayDate,
-  applicationStatusLabels,
-} from "./ApplicantPage";
+import { QueryState, displayDate } from "./ApplicantPage";
 import ScholarshipManagement from "./ScholarshipManagement";
-import ApplicationRequirements from "./ApplicationRequirements";
-import ApplicationMentor from "./ApplicationMentor";
 import { SchoolCounselorCard, useCounselorOnly } from "./SchoolCounselor";
-import ApplicationTimeline from "../applications/components/ApplicationTimeline";
 import { NextStepCard } from "./NextStepCard";
 import { useApplicantOverview } from "./ApplicantOverviewContext";
+import { parseApplicantDate } from "./applicantDate";
+import {
+  AppsCard,
+  AppsColumns,
+  AppsPage,
+  ApplicationStatusPill,
+  type AppsTab,
+} from "./applications/applicationsKit";
+import { DateTile } from "../my-programs/fsParts";
+import "./applications/list.scss";
+
+const LIST = "/student-hub/applications";
+const startOfToday = () => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return today;
+};
+const isoOf = (value: string) => parseApplicantDate(value).toISOString();
 
 export default function ApplicantApplicationsPage() {
   const counselor = useCounselorOnly();
@@ -104,6 +92,8 @@ export default function ApplicantApplicationsPage() {
   });
   const [archive, archiveState] = useArchiveCollegeApplicationMutation();
   const [restore, restoreState] = useRestoreCollegeApplicationMutation();
+  const [updateApplication] = useUpdateCollegeApplicationMutation();
+  const [startingId, setStartingId] = useState<string>();
   const page = Math.max(1, Number(listParams.get("page")) || 1);
   const query = useGetCollegeApplicationsQuery(
     { page, limit: 100 },
@@ -126,38 +116,44 @@ export default function ApplicantApplicationsPage() {
   const navigate = useNavigate();
   const isMasters =
     useApplicantOverview().currentData?.profile?.targetDegree === "master";
-  const shortlistMode = isMasters && listParams.get("view") === "shortlist";
   const applications = query.data?.data ?? [];
   const counselorOnly = !!counselor && !applications.some((app) => app.mentorId);
+  // ?view=shortlist is the older address of the Saved tab.
   const collection =
-    listParams.get("collection") === "saved" ? "saved" : "active";
-  const collectionLens = useSegmentLens<HTMLElement>(".is-active", [
-    collection,
-    applications.length,
-  ]);
+    listParams.get("collection") === "saved" ||
+    (isMasters && listParams.get("view") === "shortlist")
+      ? "saved"
+      : "active";
   const search = listParams.get("q") || "";
   const statusFilter = listParams.get("status") || "all";
   const sort = listParams.get("sort") === "name" ? "name" : "deadline";
-  const setCollection = (value: string) =>
-    updateFilters({ collection: value, status: "all" }, false);
   const setSearch = (value: string) => updateFilters({ q: value });
   const setStatusFilter = (value: string) => updateFilters({ status: value });
   const setSort = (value: string) => updateFilters({ sort: value });
-  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [timelineFilter, setTimelineFilter] = useState("all");
-  const filtered = filterApplications(applications, search, statusFilter, sort);
-  const active = filtered.filter((app) => app.status !== "researching");
-  const saved = (shortlistMode ? applications : filtered).filter(
-    (app) => app.status === "researching",
+  const filtered = filterApplications(
+    applications,
+    search,
+    collection === "saved" ? "all" : statusFilter,
+    sort,
   );
+  const active = filtered.filter((app) => app.status !== "researching");
+  // By date, work still to do comes before applications already sent.
+  if (sort === "deadline")
+    active.sort(
+      (a, b) =>
+        Number(a.status !== "applying") - Number(b.status !== "applying"),
+    );
+  const saved = filtered.filter((app) => app.status === "researching");
   const showTimeline = listParams.get("tab") === "timeline";
   const showScholarships = listParams.get("tab") === "scholarships";
+  // Always loaded: the Scholarships tab shows its count.
   const scholarships = useGetScholarshipApplicationsQuery(
     { page: 1, limit: 100 },
-    { skip: !showTimeline && !showScholarships, pollingInterval: 10000 },
+    { pollingInterval: 10000 },
   );
   const assignedTasks = useGetMenteeTasksQuery(undefined, {
-    skip: !showTimeline,
+    skip: !showTimeline && (showScholarships || collection === "saved"),
     pollingInterval: 10000,
   });
   const mentorPlans = useGetMenteePipelineQuery(undefined, {
@@ -178,6 +174,11 @@ export default function ApplicantApplicationsPage() {
       : comparedIds.filter((item) => item !== id);
     if (ids.length) next.set("compare", ids.join(","));
     else next.delete("compare");
+    setListParams(next);
+  };
+  const openCompare = () => {
+    const next = new URLSearchParams(listParams);
+    next.set("view", "compare");
     setListParams(next);
   };
   const milestones = buildApplicationMilestones(
@@ -205,6 +206,29 @@ export default function ApplicantApplicationsPage() {
   const selectedMilestone = milestones.find(
     (item) => item.id === listParams.get("milestone"),
   );
+  const startApplication = async (app: CollegeApplication) => {
+    if (startingId) return;
+    setStartingId(app.id);
+    try {
+      await updateApplication({
+        id: app.id,
+        data: { status: "applying", expectedUpdatedAt: app.updatedAt },
+      }).unwrap();
+      message.success("Application started. Your saved details are ready.");
+      navigate(
+        `/student-hub/applications/${encodeURIComponent(app.id)}?tab=checklist`,
+        { state: returnState },
+      );
+    } catch {
+      message.error("Could not start this application. Please retry.");
+    } finally {
+      setStartingId(undefined);
+    }
+  };
+  const canCompare =
+    collection === "saved" &&
+    isMasters &&
+    applications.filter((app) => app.status === "researching").length > 1;
   const row = (app: CollegeApplication) => {
     const nextTask = tasks.data?.data
       .filter(
@@ -216,59 +240,59 @@ export default function ApplicantApplicationsPage() {
         (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"),
       )[0];
     return (
-      <ApplicationSummaryCard
-        key={app.id}
-        application={app}
-        hasCounselor={!!counselor && !app.mentorId}
-        returnTo={currentListPath}
-        task={nextTask}
-        tasksLoading={tasks.isLoading}
-        tasksError={tasks.isError}
-        compared={comparedIds.includes(app.id)}
-        comparisonDisabled={
-          comparedIds.length >= 4 && !comparedIds.includes(app.id)
-        }
-        onCompare={
-          isMasters ? (checked) => toggleComparison(app.id, checked) : undefined
-        }
-        archiving={archiveState.isLoading}
-        onArchive={() =>
-          Modal.confirm({
-            title: "Archive this application?",
-            content:
-              "The application and its planning tasks leave active lists. Writing and documents stay saved. You can restore it from Archived applications.",
-            okText: "Archive application",
-            onOk: async () => {
-              try {
-                await archive(app.id).unwrap();
-                message.success("Application archived.");
-              } catch {
-                message.error("Could not archive this application.");
-                throw new Error("Archive failed");
-              }
-            },
-          })
-        }
-      />
+      <li key={app.id}>
+        <ApplicationSummaryCard
+          application={app}
+          hasCounselor={!!counselor && !app.mentorId}
+          returnTo={currentListPath}
+          task={nextTask}
+          tasksError={tasks.isError}
+          compared={comparedIds.includes(app.id)}
+          comparisonDisabled={
+            comparedIds.length >= 4 && !comparedIds.includes(app.id)
+          }
+          onCompare={
+            canCompare
+              ? (checked) => toggleComparison(app.id, checked)
+              : undefined
+          }
+          onStart={() => void startApplication(app)}
+          starting={startingId === app.id}
+          archiving={archiveState.isLoading}
+          onArchive={() =>
+            Modal.confirm({
+              title: `Archive ${app.universityName || app.major || "this application"}?`,
+              content:
+                "Its planning tasks are archived with it. Writing and documents stay saved, and you can restore it from Archived at any time.",
+              okText: "Archive",
+              onOk: async () => {
+                try {
+                  await archive(app.id).unwrap();
+                  message.success("Application archived.");
+                } catch {
+                  message.error("Could not archive this application.");
+                  throw new Error("Archive failed");
+                }
+              },
+            })
+          }
+        />
+      </li>
     );
   };
   const visibleApplications = collection === "saved" ? saved : active;
-  if (showScholarships) return <ScholarshipManagement />;
+  const backToList = { label: "My applications", to: LIST };
+  const savedNoun = isMasters ? "programs" : "universities";
+  const findLabel = isMasters ? "Explore programs" : "Find universities";
+  const addApplication = () =>
+    navigate("/student-hub/applications/new", { state: returnState });
+
   if (showArchived)
     return (
-      <ApplicantPage
+      <AppsPage
         title="Archived applications"
-        subtitle="Restore an application to resume planning. Writing and documents are retained."
-        actions={
-          <Button onClick={() => navigate("/student-hub/applications")}>
-            View active applications
-          </Button>
-        }
+        back={backToList}
       >
-        <Breadcrumb>
-          <Link to="/student-hub/applications">Applications</Link>
-          <span>/</span>Archived
-        </Breadcrumb>
         <QueryState
           hasData={archived.data !== undefined}
           loading={archived.isLoading}
@@ -276,180 +300,228 @@ export default function ApplicantApplicationsPage() {
           retry={archived.refetch}
         >
           {!archived.data?.data.length ? (
-            <div className="applicant-panel applicant-empty">
-              <ClipboardList size={36} />
-              <h2>No archived applications</h2>
-              <p>
-                Applications you archive will appear here. You can restore them
-                along with their planning tasks.
-              </p>
-              <Button onClick={() => navigate("/student-hub/applications")}>
-                View applications
-              </Button>
-            </div>
-          ) : (
-            archived.data.data.map((app) => (
-              <div className="applicant-panel" key={app.id}>
-                <UniversityIdentity
-                  id={app.universityId}
-                  name={app.universityName}
-                  subtitle={app.major}
-                />
-                <div className="applicant-actions">
-                  <Tag>{applicationStatusLabels[app.status] ?? app.status}</Tag>
-                  <span>Planning deadline: {displayDate(app.deadline)}</span>
-                  <span>{app.intake || "Intake not set"}</span>
-                  {app.activity?.slice(-1)[0]?.type ===
-                    "application_archived" && (
-                    <span>
-                      Archived: {displayDate(app.activity.slice(-1)[0].at)}
-                    </span>
-                  )}
-                </div>
-                <Button
-                  loading={restoreState.isLoading}
-                  onClick={async () => {
-                    try {
-                      await restore(app.id).unwrap();
-                      message.success(
-                        "Application restored with its planning tasks.",
-                      );
-                    } catch {
-                      message.error(
-                        "Could not restore this application. Please try again.",
-                      );
-                    }
-                  }}
-                >
-                  Restore application
-                </Button>
+            <AppsCard>
+              <div className="apl-empty">
+                <h3>No archived applications</h3>
+                <p className="satx-muted">
+                  Applications you archive appear here, and you can restore them
+                  with their planning tasks.
+                </p>
               </div>
-            ))
+            </AppsCard>
+          ) : (
+            <AppsCard className="apl-list-card">
+              <ul className="apl-rows">
+                {archived.data.data.map((app) => {
+                  const archivedAt =
+                    app.activity?.slice(-1)[0]?.type === "application_archived"
+                      ? app.activity.slice(-1)[0].at
+                      : undefined;
+                  const name = app.universityName || app.major || "University";
+                  const restoring =
+                    restoreState.isLoading && restoreState.originalArgs === app.id;
+                  return (
+                    <li key={app.id}>
+                      <div className="apl-row apl-row--static">
+                        <UniversityMark
+                          universityId={app.universityId}
+                          name={app.universityName}
+                        />
+                        <div className="apl-row__main">
+                          <div className="apl-row__name">
+                            <strong className="apl-row__title">
+                              {name}
+                            </strong>
+                            <ApplicationStatusPill status={app.status} />
+                          </div>
+                          <p className="apl-row__meta">
+                            {[
+                              app.universityName ? app.major : undefined,
+                              app.intake,
+                              app.deadline &&
+                                `Planning date ${displayDate(app.deadline)}`,
+                              archivedAt && `Archived ${displayDate(archivedAt)}`,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        </div>
+                        <div className="apl-row__actions">
+                          <button
+                            type="button"
+                            className="satx-btn satx-btn--outline satx-btn--sm"
+                            aria-label={`Restore ${name}`}
+                            disabled={restoreState.isLoading}
+                            onClick={async () => {
+                              try {
+                                await restore(app.id).unwrap();
+                                message.success(
+                                  "Application restored with its planning tasks.",
+                                );
+                              } catch {
+                                message.error(
+                                  "Could not restore this application. Please try again.",
+                                );
+                              }
+                            }}
+                          >
+                            {restoring ? (
+                              <LoadingMark size={14} />
+                            ) : (
+                              <RotateCcw size={14} aria-hidden />
+                            )}
+                            Restore
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </AppsCard>
           )}
         </QueryState>
-      </ApplicantPage>
+      </AppsPage>
     );
   if (showTimeline) {
+    const timelineLoading = timelineSources.some((source) => source.isLoading);
+    const typeLabels: Record<string, string> = {
+      Application: "Applications",
+      "Personal task": "Your tasks",
+      Scholarship: "Scholarships",
+      "Mentor work": counselorOnly ? "Assigned work" : "Mentor work",
+    };
+    const typeCount = (value: string) =>
+      milestones.filter((item) => milestoneType(item.id) === value).length;
+    const types = Object.keys(typeLabels).filter(
+      (value) => typeCount(value) > 0 || value === timelineFilter,
+    );
     return (
-      <ApplicantPage
-        title="Deadline timeline"
-        subtitle="Application deadlines and planned tasks, ordered by date."
-        actions={
-          <Button onClick={() => navigate("/student-hub/applications")}>
-            View applications
-          </Button>
+      <AppsPage
+        title="Deadlines"
+        subtitle={
+          milestones.length
+            ? "Application dates here are your own planning dates. Confirm official deadlines on each university’s website."
+            : undefined
         }
+        back={backToList}
       >
-        <Breadcrumb>
-          <Link to="/student-hub/applications">Applications</Link>
-          <span>/</span>Deadlines
-        </Breadcrumb>
-        <Select
-          className="application-timeline-filter"
-          aria-label="Filter deadline types"
-          value={timelineFilter}
-          onChange={setTimelineFilter}
-          options={[
-            "all",
-            "Application",
-            "Personal task",
-            "Scholarship",
-            "Mentor work",
-          ].map((value) => ({
-            value,
-            label: value === "all"
-              ? "All deadline types"
-              : counselorOnly && value === "Mentor work" ? "Assigned work" : value,
-          }))}
-        />
+        {types.length > 1 && (
+          <Segmented
+            label="Filter deadline types"
+            value={timelineFilter}
+            onChange={setTimelineFilter}
+            options={[
+              { value: "all", label: "All", count: milestones.length },
+              ...types.map((value) => ({
+                value,
+                label: typeLabels[value],
+                count: typeCount(value),
+              })),
+            ]}
+          />
+        )}
         {!!timelineErrors.length && (
           <Alert
             type="warning"
             showIcon
             message="Some deadlines could not be loaded"
-            description="Available deadlines are shown below. Retry to load the remaining sources."
+            description="This list may be missing dates."
             action={
               <Button
                 onClick={() =>
                   timelineErrors.forEach((source) => source.refetch())
                 }
               >
-                Retry missing sources
+                Retry
               </Button>
             }
           />
         )}
-        {timelineSources.some((source) => source.isLoading) && (
-          <LoaderBlock minHeight={48} size={28} />
-        )}
+        {timelineLoading && <LoaderBlock minHeight={48} size={28} />}
         {Object.entries(milestoneGroups).map(
           ([group, entries]) =>
             entries.length > 0 && (
               <section
                 key={group}
-                className="applicant-panel application-deadline-group"
+                className="satx-card apx-card apl-deadline-group"
                 aria-label={group}
               >
                 {group === "Past" ? (
-                  <details>
-                    <summary>Past dates · {entries.length}</summary>
-                    <div className="application-deadline-list">
+                  <details className="apl-past">
+                    <summary>
+                      Past dates · {entries.length}
+                      <ChevronDown size={16} aria-hidden />
+                    </summary>
+                    <ul className="fs-list">
                       {entries.map((milestone) => (
-                        <DeadlineRow key={milestone.id} milestone={milestone} counselorOnly={counselorOnly} />
+                        <DeadlineRow
+                          key={milestone.id}
+                          milestone={milestone}
+                        />
                       ))}
-                    </div>
+                    </ul>
                   </details>
                 ) : (
                   <>
-                    <h2>
-                      {group}{" "}
-                      <span className="application-count">
-                        {entries.length}
-                      </span>
-                    </h2>
-                    <div className="application-deadline-list">
-                      {entries.map((milestone) => (
-                        <DeadlineRow key={milestone.id} milestone={milestone} counselorOnly={counselorOnly} />
-                      ))}
+                    <div className="satx-card-head apx-card__head">
+                      <h2>
+                        {group}{" "}
+                        <span className="apx-count">{entries.length}</span>
+                      </h2>
                     </div>
+                    <ul className="fs-list">
+                      {entries.map((milestone) => (
+                        <DeadlineRow
+                          key={milestone.id}
+                          milestone={milestone}
+                          hot={group !== "Upcoming"}
+                        />
+                      ))}
+                    </ul>
                   </>
                 )}
               </section>
             ),
         )}
-        {!milestones.length &&
-          !timelineSources.some((source) => source.isLoading) && (
-            <div className="applicant-panel applicant-empty">
-              <ClipboardList size={36} />
-              <h2>
-                {timelineErrors.length
-                  ? "No dates available yet"
-                  : "No deadlines yet"}
-              </h2>
-              <p>
-                {timelineErrors.length
-                  ? "Retry the unavailable sources to see your saved dates."
-                  : "Add an application deadline or a dated task to see it here."}
+        {!milestones.length && !timelineLoading && !timelineErrors.length && (
+          <AppsCard>
+            <div className="apl-empty">
+              <h3>No deadlines yet</h3>
+              <p className="satx-muted">
+                Planning dates, task due dates and scholarship deadlines appear
+                here once you set them.
               </p>
-              <Button
-                onClick={() =>
-                  navigate("/student-hub/applications/new", {
-                    state: returnState,
-                  })
-                }
-              >
-                Add application
-              </Button>
+              {applications.length ? (
+                <Link className="satx-btn satx-btn--outline" to={LIST}>
+                  Set a planning date
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className="satx-btn satx-btn--primary"
+                  onClick={addApplication}
+                >
+                  <Plus size={16} aria-hidden /> Add application
+                </button>
+              )}
             </div>
-          )}
+          </AppsCard>
+        )}
         {!!milestones.length &&
           !Object.values(milestoneGroups).some((entries) => entries.length) && (
-            <div className="applicant-panel applicant-empty">
-              <p>No dates match this filter.</p>
-              <Button onClick={() => setTimelineFilter("all")}>
-                Show all types
-              </Button>
-            </div>
+            <AppsCard>
+              <div className="apl-empty">
+                <p className="satx-muted">No dates match this filter.</p>
+                <button
+                  type="button"
+                  className="satx-btn satx-btn--outline satx-btn--sm"
+                  onClick={() => setTimelineFilter("all")}
+                >
+                  Show all
+                </button>
+              </div>
+            </AppsCard>
           )}
         <Modal
           title={selectedMilestone?.title}
@@ -465,32 +537,20 @@ export default function ApplicantApplicationsPage() {
           <p>Deadline: {displayDate(selectedMilestone?.date)}</p>
           {selectedMilestone?.notes && <p>{selectedMilestone.notes}</p>}
         </Modal>
-      </ApplicantPage>
+      </AppsPage>
     );
   }
   if (isMasters && compareMode) {
+    const savedParams = new URLSearchParams(listParams);
+    savedParams.delete("view");
+    savedParams.set("collection", "saved");
+    const savedPrograms = `${LIST}?${savedParams}`;
     return (
-      <ApplicantPage
-        title="Compare graduate programs"
-        subtitle="Compare the details you have saved. Institution facts are clearly separated from program-specific information."
-        actions={
-          <Button
-            onClick={() => {
-              const next = new URLSearchParams(listParams);
-              next.delete("view");
-              setListParams(next);
-            }}
-          >
-            Back to program list
-          </Button>
-        }
+      <AppsPage
+        title="Compare programs"
+        subtitle="“Verification needed” means we have no verified record for that detail. Check the program’s official page before applying."
+        back={{ label: "Saved programs", to: savedPrograms }}
       >
-        <Breadcrumb>
-          <Link to="/student-hub/applications">Applications</Link>
-          <span>/</span>
-          <Link to="/student-hub/applications?view=shortlist">Shortlist</Link>
-          <span>/</span>Compare
-        </Breadcrumb>
         <QueryState
           hasData={allApplicationsQuery.data !== undefined}
           loading={allApplicationsQuery.isLoading}
@@ -498,580 +558,556 @@ export default function ApplicantApplicationsPage() {
           retry={allApplicationsQuery.refetch}
         >
           {!comparedPrograms.length ? (
-            <div className="applicant-panel applicant-empty">
-              <ClipboardList size={36} />
-              <h2>No saved programs selected.</h2>
-              <p>
-                Select two or more programs from your saved list to compare
-                them.
-              </p>
-              <Button
-                onClick={() => {
-                  const next = new URLSearchParams(listParams);
-                  next.delete("view");
-                  setListParams(next);
-                }}
-              >
-                View saved programs
-              </Button>
-            </div>
-          ) : (
-            <>
-              <Alert
-                type="info"
-                showIcon
-                message="Comparison uses verified program records and your saved details"
-                description="A field marked “Verification needed” is absent from the program record. Use the official source before applying."
-              />
-              <div
-                className="application-comparison-grid"
-                style={
-                  {
-                    "--comparison-count": comparedPrograms.length,
-                  } as React.CSSProperties
-                }
-              >
-                {comparedPrograms.map((app) => (
-                  <GraduateComparisonCard
-                    key={app.id}
-                    app={app}
-                    onOpen={() =>
-                      navigate(
-                        `/student-hub/applications/${encodeURIComponent(app.id)}`,
-                        { state: returnState },
-                      )
-                    }
-                    onRemove={() => toggleComparison(app.id, false)}
-                  />
-                ))}
+            <AppsCard>
+              <div className="apl-empty">
+                <h3>No programs selected</h3>
+                <p className="satx-muted">
+                  Select two to four saved programs to compare them.
+                </p>
+                <Link className="satx-btn satx-btn--primary" to={savedPrograms}>
+                  Choose programs
+                </Link>
               </div>
-            </>
-          )}
-        </QueryState>
-      </ApplicantPage>
-    );
-  }
-  if (shortlistMode) {
-    return (
-      <ApplicantPage
-        title="Your shortlist"
-        subtitle="Programs you have saved to consider. Open a workspace when you are ready to plan an application."
-        actions={
-          <div className="applicant-actions">
-            <Button onClick={() => navigate("/student-hub/applications")}>
-              View applications
-            </Button>
-            <Button
-              type="primary"
-              disabled={comparedIds.length < 2}
-              onClick={() => {
-                const next = new URLSearchParams(listParams);
-                next.set("view", "compare");
-                setListParams(next);
-              }}
-            >
-              Compare selected ({comparedIds.length}/4)
-            </Button>
-          </div>
-        }
-      >
-        <Breadcrumb>
-          <Link to="/student-hub/applications">Applications</Link>
-          <span>/</span>Shortlist
-        </Breadcrumb>
-        <p>Select two to four saved programs to compare their details.</p>
-        <QueryState
-          hasData={query.data !== undefined}
-          loading={query.isLoading}
-          error={query.isError}
-          retry={query.refetch}
-        >
-          {saved.length ? (
-            <div className="application-card-grid">{saved.map(row)}</div>
+            </AppsCard>
           ) : (
-            <div className="applicant-panel applicant-empty">
-              <Building2 size={36} />
-              <h2>Your shortlist is empty.</h2>
-              <p>Explore programs and save the ones you want to revisit.</p>
-              <Button
-                type="primary"
-                onClick={() => navigate("/student-hub/universities")}
-              >
-                Explore programs <ArrowRight size={16} />
-              </Button>
+            <div
+              className="apl-compare-grid"
+              style={
+                {
+                  "--comparison-count": comparedPrograms.length,
+                } as CSSProperties
+              }
+            >
+              {comparedPrograms.map((app) => (
+                <GraduateComparisonCard
+                  key={app.id}
+                  app={app}
+                  onOpen={() =>
+                    navigate(
+                      `/student-hub/applications/${encodeURIComponent(app.id)}`,
+                      { state: returnState },
+                    )
+                  }
+                  onRemove={() => toggleComparison(app.id, false)}
+                />
+              ))}
             </div>
           )}
         </QueryState>
-      </ApplicantPage>
+      </AppsPage>
     );
   }
-  return (
-    <ApplicantPage
-      className="application-dashboard"
-      title="Applications"
-      actions={
-        <>
-          {applications.length > 0 ? (
-            <Button
-              type="primary"
-              onClick={() =>
-                navigate("/student-hub/applications/new", {
-                  state: returnState,
-                })
-              }
-              icon={<Plus size={16} />}
-            >
-              <span className="application-add-full">Add application</span>
-              <span className="application-add-short">Add</span>
-            </Button>
-          ) : null}
-          <Dropdown
-            trigger={["click"]}
-            menu={{
-              items: [
-                {
-                  key: "/student-hub/applications?view=archived",
-                  label: "Archived",
-                },
-                {
-                  key: "/student-hub/applications?tab=timeline",
-                  label: "Deadlines",
-                },
-                {
-                  key: "/student-hub/applications?tab=scholarships",
-                  label: "Scholarships",
-                },
-              ],
-              onClick: ({ key }) => navigate(key),
-            }}
+  // ─── Default view: Applications · Saved · Scholarships ───────────────
+  const activeApps = applications.filter((app) => app.status !== "researching");
+  const savedCount = applications.length - activeApps.length;
+  const tabBase = new URLSearchParams(listParams);
+  ["tab", "view", "milestone", "page"].forEach((key) => tabBase.delete(key));
+  const tabHref = (value: "active" | "saved") => {
+    const next = updateApplicationListParams(tabBase, {
+      collection: value,
+      status: "all",
+    }).toString();
+    return next ? `${LIST}?${next}` : LIST;
+  };
+  const tabs: AppsTab[] = [
+    {
+      key: "applications",
+      label: "Applications",
+      to: tabHref("active"),
+      icon: ListChecks,
+      count: query.data ? activeApps.length : undefined,
+    },
+    {
+      key: "saved",
+      label: "Saved",
+      to: tabHref("saved"),
+      icon: Bookmark,
+      count: query.data ? savedCount : undefined,
+    },
+    {
+      key: "scholarships",
+      label: "Scholarships",
+      to: `${LIST}?tab=scholarships`,
+      icon: Flag,
+      count: scholarships.data?.data.length,
+    },
+  ];
+  const activeTab = showScholarships
+    ? "scholarships"
+    : collection === "saved"
+      ? "saved"
+      : "applications";
+  // An empty tab shows its own prompt, so the header does not repeat it.
+  const headerAction =
+    activeTab === "scholarships"
+      ? scholarships.data?.data.length !== 0 && (
+          <Link
+            key="scholarship"
+            className="satx-btn satx-btn--primary"
+            to="/student-hub/applications/scholarships/new"
+            aria-label="Add scholarship"
           >
-            <Button
-              type="text"
-              icon={<MoreHorizontal size={20} />}
-              aria-label="More application tools"
-            />
-          </Dropdown>
+            <Plus size={16} aria-hidden />
+            <span className="apl-add-full">Add scholarship</span>
+            <span className="apl-add-short">Add</span>
+          </Link>
+        )
+      : activeTab === "saved"
+        ? savedCount > 0 && (
+            <Link
+              key="find"
+              className="satx-btn satx-btn--outline"
+              to="/student-hub/universities"
+              aria-label={findLabel}
+            >
+              <Search size={15} aria-hidden />
+              <span className="apl-add-full">{findLabel}</span>
+              <span className="apl-add-short">Find</span>
+            </Link>
+          )
+        : query.data?.data.length !== 0 && (
+            <button
+              type="button"
+              className="satx-btn satx-btn--primary"
+              onClick={addApplication}
+              aria-label="Add application"
+            >
+              <Plus size={16} aria-hidden />
+              <span className="apl-add-full">Add application</span>
+              <span className="apl-add-short">Add</span>
+            </button>
+          );
+  const headerActions = (
+    <>
+      {headerAction}
+      <Dropdown
+        trigger={["click"]}
+        placement="bottomRight"
+        menu={{
+          items: [
+            { key: `${LIST}?tab=timeline`, label: "Deadlines" },
+            { key: `${LIST}?view=archived`, label: "Archived" },
+          ],
+          onClick: ({ key }) => navigate(key),
+        }}
+      >
+        <button
+          type="button"
+          className="apl-icon-btn apl-icon-btn--glass"
+          aria-label="More application tools"
+        >
+          <MoreHorizontal size={18} aria-hidden />
+        </button>
+      </Dropdown>
+    </>
+  );
+  const shell = (body: ReactNode) => (
+    <AppsPage
+      title="My applications"
+      actions={headerActions}
+      tabs={tabs}
+      activeTab={activeTab}
+    >
+      {body}
+    </AppsPage>
+  );
+  if (showScholarships) return shell(<ScholarshipManagement />);
+
+  const today = startOfToday();
+  const plural = (n: number, one: string, many = `${one}s`) =>
+    `${n} ${n === 1 ? one : many}`;
+
+  const statusCounts = (key: string) =>
+    filterApplications(applications, search, key, sort).filter(
+      (app) => app.status !== "researching",
+    ).length;
+  const filtering = !!search || (collection === "active" && statusFilter !== "all");
+  const resultText = `${visibleApplications.length} ${
+    filtering ? "matching" : collection === "saved" ? "saved" : "active"
+  } ${
+    collection === "saved"
+      ? savedNoun
+      : visibleApplications.length === 1
+        ? "application"
+        : "applications"
+  }`;
+
+  // Search and sort only help once this tab has something to search.
+  const collectionHasItems = applications.some((app) =>
+    collection === "saved"
+      ? app.status === "researching"
+      : app.status !== "researching",
+  );
+  const showToolbar = collectionHasItems || filtering;
+
+  const statusEmpty: Record<string, string> = {
+    preparing: "No applications in preparation",
+    submitted: "No submitted applications yet",
+    decisions: "No decisions yet",
+  };
+  const findLink = (kind: "primary" | "outline") => (
+    <Link className={`satx-btn satx-btn--${kind}`} to="/student-hub/universities">
+      <Search size={15} aria-hidden /> {findLabel}
+    </Link>
+  );
+  const emptyList = (
+    <div className="apl-empty">
+      {filtering ? (
+        <>
+          <h3>{(!search && statusEmpty[statusFilter]) || "No matches"}</h3>
+          <button
+            type="button"
+            className="satx-btn satx-btn--outline"
+            onClick={() => updateFilters({ q: "", status: "all" })}
+          >
+            {search ? "Clear filters" : "Show all applications"}
+          </button>
         </>
+      ) : collection === "saved" ? (
+        <>
+          <h3>No saved {savedNoun} yet</h3>
+          <p className="satx-muted">
+            Add {savedNoun} you’re considering to your list, then start an
+            application when you’re ready.
+          </p>
+          {findLink("primary")}
+        </>
+      ) : savedCount > 0 ? (
+        <>
+          <h3>No applications yet</h3>
+          <p className="satx-muted">
+            You can start one from{" "}
+            {isMasters
+              ? plural(savedCount, "saved program")
+              : plural(savedCount, "saved university", "saved universities")}
+            .
+          </p>
+          <Link className="satx-btn satx-btn--outline" to={tabHref("saved")}>
+            View saved {savedNoun}
+          </Link>
+        </>
+      ) : (
+        <>
+          <h3>No applications yet</h3>
+          <p className="satx-muted">
+            Each application gets its own checklist for deadlines, documents and
+            essays. You submit it through the university’s official platform, not
+            here.
+          </p>
+          <div className="apl-empty__actions">
+            <button
+              type="button"
+              className="satx-btn satx-btn--primary"
+              onClick={addApplication}
+            >
+              <Plus size={16} aria-hidden /> Add application
+            </button>
+            {findLink("outline")}
+          </div>
+        </>
+      )}
+    </div>
+  );
+
+  const pagination = (query.data?.totalPages ?? 1) > 1 && (
+    <nav className="apl-pager" aria-label="Pages">
+      <button
+        type="button"
+        className="satx-btn satx-btn--outline satx-btn--sm"
+        disabled={page <= 1}
+        onClick={() => {
+          const next = new URLSearchParams(listParams);
+          next.set("page", String(page - 1));
+          setListParams(next);
+        }}
+      >
+        Previous
+      </button>
+      <span className="satx-muted">
+        Page {page} of {query.data?.totalPages}
+      </span>
+      <button
+        type="button"
+        className="satx-btn satx-btn--outline satx-btn--sm"
+        disabled={page >= (query.data?.totalPages ?? 1)}
+        onClick={() => {
+          const next = new URLSearchParams(listParams);
+          next.set("page", String(page + 1));
+          setListParams(next);
+        }}
+      >
+        Next
+      </button>
+    </nav>
+  );
+
+  const listCard = (
+    <AppsCard
+      className="apl-list-card"
+      meta={
+        canCompare ? "Select two to four programs to compare them." : undefined
+      }
+      action={
+        canCompare ? (
+          <button
+            type="button"
+            className="satx-btn satx-btn--outline satx-btn--sm"
+            disabled={comparedIds.length < 2}
+            onClick={openCompare}
+          >
+            <Layers size={15} aria-hidden /> Compare ({comparedIds.length}/4)
+          </button>
+        ) : undefined
       }
     >
-      <NextStepCard />
-      <section
-        className="application-list-controls"
-        aria-label="Application list controls"
-      >
-        <div className="application-dashboard-navigation">
-          <nav
-            ref={collectionLens.ref}
-            className="applicant-view-tabs application-view-switcher"
-            data-lens={
-              collectionLens.lensStyle.width != null ? "on" : undefined
-            }
-            aria-label="Application views"
-          >
-            <span
-              className="applicant-view-tabs__lens"
-              style={collectionLens.lensStyle}
-              aria-hidden
+      {showToolbar && (
+        <div
+          className={`apl-toolbar${collection === "active" ? "" : " apl-toolbar--plain"}`}
+          role="search"
+          aria-label={
+            collection === "saved"
+              ? `Filter saved ${savedNoun}`
+              : "Filter applications"
+          }
+        >
+          {collection === "active" && (
+            <Segmented
+              label="Application status"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: "all", label: "All" },
+                { value: "preparing", label: "Preparing" },
+                { value: "submitted", label: "Submitted" },
+                { value: "decisions", label: "Decisions" },
+              ].map((option) => ({ ...option, count: statusCounts(option.value) }))}
             />
-            <button
-              type="button"
-              className={collection === "active" ? "is-active" : undefined}
-              aria-pressed={collection === "active"}
-              onClick={() => {
-                setCollection("active");
-              }}
-            >
-              Applications{" "}
-              <span className="application-collection-count">
-                {
-                  applications.filter((app) => app.status !== "researching")
-                    .length
-                }
-              </span>
-            </button>
-            <button
-              type="button"
-              className={collection === "saved" ? "is-active" : undefined}
-              aria-pressed={collection === "saved"}
-              onClick={() => {
-                setCollection("saved");
-              }}
-            >
-              Saved{" "}
-              <span className="application-collection-count">
-                {
-                  applications.filter((app) => app.status === "researching")
-                    .length
-                }
-              </span>
-            </button>
-          </nav>
-          {applications.length > 0 && (
-            <span
-              className="application-controls-result"
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-            >
-              {visibleApplications.length}{" "}
-              {search || statusFilter !== "all"
-                ? "matching"
-                : collection === "saved"
-                  ? "saved"
-                  : "active"}{" "}
-              {visibleApplications.length === 1
-                ? "application"
-                : "applications"}
-            </span>
           )}
-        </div>
-        {applications.length > 0 && (
-          <div
-            className="application-toolbar"
-            role="search"
-            aria-label="Filter applications"
-          >
+          <div className="apl-toolbar__tools">
             <Input
-              className="application-search"
-              prefix={<Search size={18} aria-hidden="true" />}
-              aria-label="Search applications"
-              placeholder="Search applications"
+              className="apl-search"
+              prefix={<Search size={16} aria-hidden="true" />}
+              aria-label={
+                collection === "saved"
+                  ? `Search saved ${savedNoun}`
+                  : "Search applications"
+              }
+              placeholder="Search"
               allowClear
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
-            <Button
-              className="application-filter-toggle"
-              icon={<SlidersHorizontal size={16} />}
-              aria-expanded={filtersExpanded}
-              aria-controls="application-list-filter-fields"
-              onClick={() => setFiltersExpanded((value) => !value)}
-            >
-              Filters
-              {statusFilter !== "all" || sort !== "deadline" ? " · On" : ""}
-            </Button>
-            <div
-              id="application-list-filter-fields"
-              className="application-filter-fields"
-              data-open={filtersExpanded}
-            >
-              {collection === "active" && (
-                <>
-                  <Select
-                    aria-label="Application status"
-                    value={statusFilter}
-                    onChange={setStatusFilter}
-                    options={[
-                      { value: "all", label: "All statuses" },
-                      { value: "preparing", label: "Preparing" },
-                      { value: "submitted", label: "Submitted / under review" },
-                      { value: "decisions", label: "Decisions" },
-                    ]}
-                  />
-                </>
-              )}
-              <Select
-                aria-label="Sort applications"
-                value={sort}
-                onChange={setSort}
-                options={[
-                  { value: "deadline", label: "Planning date" },
-                  { value: "name", label: "University name" },
-                ]}
-              />
-            </div>
-            {isMasters && collection === "saved" && (
-              <Button
-                disabled={comparedIds.length < 2}
-                onClick={() => {
-                  const next = new URLSearchParams(listParams);
-                  next.set("view", "compare");
-                  setListParams(next);
-                }}
-              >
-                Compare selected ({comparedIds.length}/4)
-              </Button>
-            )}
+            <Select
+              className="apl-select"
+              popupMatchSelectWidth={false}
+              suffixIcon={<ChevronDown size={15} aria-hidden />}
+              aria-label="Sort applications"
+              value={sort}
+              onChange={setSort}
+              options={[
+                { value: "deadline", label: "Nearest date" },
+                { value: "name", label: "University name" },
+              ]}
+            />
           </div>
-        )}
-      </section>
+        </div>
+      )}
+      <p className="satx-sr" role="status" aria-live="polite" aria-atomic="true">
+        {resultText}
+      </p>
+      {visibleApplications.length ? (
+        <ul className="apl-rows">{visibleApplications.map(row)}</ul>
+      ) : (
+        emptyList
+      )}
+      {visibleApplications.some(
+        (app) =>
+          app.deadline && ["researching", "applying"].includes(app.status),
+      ) && (
+        <p className="apl-footnote">
+          <Info size={14} aria-hidden /> These are your own planning dates.
+          Confirm official deadlines on each university’s website.
+        </p>
+      )}
+      {pagination}
+    </AppsCard>
+  );
 
-      <QueryState
-        hasData={query.data !== undefined}
-        loading={query.isLoading}
-        error={query.isError}
-        retry={query.refetch}
-      >
-        {!applications.length && isMasters ? (
-          <MasterApplicationsEmpty />
-        ) : !applications.length ? (
-          <div className="applicant-panel applicant-empty">
-            <ClipboardList size={36} />
-            <h2>
-              {isMasters
-                ? "Your graduate program list starts here."
-                : "Your applications start here."}
-            </h2>
-            <p>
-              {isMasters
-                ? "Find a graduate program and track its requirements, deadlines and tasks here."
-                : "Explore your options and add your first university. Track deadlines, writing and tasks in one place."}
-            </p>
-            <div className="applicant-actions">
-              <Button
-                type="primary"
-                onClick={() => navigate("/student-hub/universities")}
-              >
-                {isMasters ? "Find programs" : "Find universities"}{" "}
-                <ArrowRight size={16} />
-              </Button>
-              <Button
-                onClick={() =>
-                  navigate("/student-hub/applications/new", {
-                    state: returnState,
-                  })
-                }
-              >
-                Add an application
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <>
-            {!visibleApplications.length ? (
-              <div className="applicant-panel applicant-empty">
-                <h2>
-                  {search || statusFilter !== "all"
-                    ? "No matching applications"
-                    : collection === "saved"
-                      ? "No saved choices yet"
-                      : "Ready to start preparing?"}
-                </h2>
-                <p>
-                  {search || statusFilter !== "all"
-                    ? "Try another university, program or intake, or clear your filters."
-                    : collection === "saved"
-                      ? "Explore programs and save the ones you want to consider."
-                      : "Open a saved choice to plan your application."}
-                </p>
-                <Button
-                  onClick={() => {
-                    if (search || statusFilter !== "all") {
-                      updateFilters({ q: "", status: "all" });
-                    } else if (collection === "active") setCollection("saved");
-                    else navigate("/student-hub/universities");
-                  }}
-                >
-                  {search || statusFilter !== "all"
-                    ? "Clear filters"
-                    : collection === "active"
-                      ? "View saved choices"
-                      : "Explore programs"}
-                </Button>
-              </div>
-            ) : (
-              <div className="application-card-grid">
-                {visibleApplications.map(row)}
-              </div>
-            )}
-            {(query.data?.totalPages ?? 1) > 1 && (
-              <div className="applicant-actions applicant-actions--end">
-                <Button
-                  disabled={page <= 1}
-                  onClick={() => {
-                    const next = new URLSearchParams(listParams);
-                    next.set("page", String(page - 1));
-                    setListParams(next);
-                  }}
-                >
-                  Previous
-                </Button>
-                <span>
-                  Page {page} of {query.data?.totalPages}
-                </span>
-                <Button
-                  disabled={page >= (query.data?.totalPages ?? 1)}
-                  onClick={() => {
-                    const next = new URLSearchParams(listParams);
-                    next.set("page", String(page + 1));
-                    setListParams(next);
-                  }}
-                >
-                  Next
-                </Button>
-              </div>
-            )}
-          </>
-        )}
-      </QueryState>
+  const isPast = (item: (typeof milestones)[number]) =>
+    parseApplicantDate(item.date).getTime() < today.getTime();
+  const actionable = milestones.filter((item) => item.actionable !== false);
+  const overdueCount = actionable.filter(isPast).length;
+  const upcoming = actionable.filter((item) => !isPast(item)).slice(0, 4);
+  const comingUp = (
+    <AppsCard
+      className="apl-side-card"
+      title="Coming up"
+      action={
+        milestones.length > 0 && (
+          <Link className="satx-link" to={`${LIST}?tab=timeline`}>
+            All deadlines
+          </Link>
+        )
+      }
+    >
+      {overdueCount > 0 && (
+        <Link className="apl-overdue" to={`${LIST}?tab=timeline`}>
+          {plural(overdueCount, "overdue date")}
+          <ArrowRight size={15} aria-hidden />
+        </Link>
+      )}
+      {upcoming.length ? (
+        <ul className="fs-list apl-coming">
+          {upcoming.map((item) => {
+            const left = deadlineCountdown(item.date);
+            return (
+              <li key={item.id} className="fs-row">
+                <DateTile iso={isoOf(item.date)} hot={!!left && left.days <= 7} />
+                <div className="fs-row__main">
+                  <Link className="fs-row__title" to={item.path}>
+                    {item.title}
+                  </Link>
+                  <p className={`fs-row__meta${left && left.days <= 7 ? " is-late" : ""}`}>
+                    {item.detail}
+                    {left ? ` · ${left.label}` : ""}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="satx-muted apl-side-empty">
+          {tasks.isLoading ? "Loading dates…" : "No upcoming dates."}
+        </p>
+      )}
+    </AppsCard>
+  );
+  const plansCard = (mentorPlans.isError || !!mentorPlans.data?.data.length) && (
+    <AppsCard
+      className="apl-side-card"
+      title={counselorOnly ? "Application plans" : "Mentor application plans"}
+    >
       {mentorPlans.isError && (
         <Alert
           type="warning"
-          message={counselorOnly ? "Application plans are temporarily unavailable." : "Mentor plans are temporarily unavailable."}
+          message={
+            counselorOnly
+              ? "Application plans are temporarily unavailable."
+              : "Mentor plans are temporarily unavailable."
+          }
           action={
-            <Button onClick={() => void mentorPlans.refetch()}>Retry</Button>
+            <Button size="small" onClick={() => void mentorPlans.refetch()}>
+              Retry
+            </Button>
           }
         />
       )}
       {!!mentorPlans.data?.data.length && (
-        <details className="applicant-panel application-details">
-          <summary>
-            {counselorOnly ? "Application plans" : "Mentor application plans"} · {mentorPlans.data.data.length}
-          </summary>
+        <ul className="fs-list">
           {mentorPlans.data.data.map((plan) => (
-            <div key={plan.id} className="application-deadline-row">
-              <strong>{plan.program}</strong>
-              <span>
-                {plan.stage} · {plan.status}
+            <li key={plan.id} className="fs-row">
+              <div className="fs-row__main">
+                <span className="fs-row__title">{plan.program}</span>
+                <p className="fs-row__meta">
+                  {plan.stage} · {plan.status}
+                </p>
+              </div>
+              <span className="fs-row__end satx-muted apl-plan-date">
+                {displayDate(plan.deadline)}
               </span>
-              <span>{displayDate(plan.deadline)}</span>
-            </div>
+            </li>
           ))}
-        </details>
+        </ul>
       )}
-    </ApplicantPage>
+    </AppsCard>
+  );
+  const activeSide = (
+    <>
+      {comingUp}
+      <NextStepCard variant="card" />
+      {counselor && <SchoolCounselorCard counselor={counselor} />}
+      {plansCard}
+    </>
+  );
+
+  return shell(
+    <QueryState
+      hasData={query.data !== undefined}
+      loading={query.isLoading}
+      error={query.isError}
+      retry={query.refetch}
+    >
+      <AppsColumns
+        main={listCard}
+        side={
+          collection === "active" && applications.length ? activeSide : undefined
+        }
+      />
+    </QueryState>,
+  );
+}
+
+/** Segmented chips with a sliding thumb (status and type filters). */
+function Segmented({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string; count?: number }[];
+  onChange: (value: string) => void;
+}) {
+  const lens = useSegmentLens<HTMLDivElement>(".is-on", [
+    value,
+    options.map((option) => `${option.value}:${option.count ?? ""}`).join(),
+  ]);
+  return (
+    <div className="apl-seg__scroller">
+      <div ref={lens.ref} className="apl-seg" role="group" aria-label={label}>
+        <span className="apl-seg__lens" style={lens.lensStyle} aria-hidden />
+        {options.map((option) => {
+          const on = option.value === value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              className={`apl-seg__btn${on ? " is-on" : ""}`}
+              aria-pressed={on}
+              onClick={() => onChange(option.value)}
+            >
+              {option.label}
+              {option.count != null && <small>{option.count}</small>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
 function DeadlineRow({
   milestone,
-  counselorOnly,
+  hot = false,
 }: {
-  counselorOnly: boolean;
   milestone: ReturnType<typeof buildApplicationMilestones>[number];
+  hot?: boolean;
 }) {
-  const kind = milestoneType(milestone.id);
   return (
-    <div className="application-deadline-row">
-      <strong>{displayDate(milestone.date)}</strong>
-      <div>
-        <Tag>{counselorOnly && kind === "Mentor work" ? "Assigned work" : kind}</Tag>
-        <strong>{milestone.title}</strong>
-        <small>{milestone.detail}</small>
+    <li className="fs-row apl-deadline">
+      <DateTile iso={isoOf(milestone.date)} hot={hot} />
+      <div className="fs-row__main">
+        <Link className="fs-row__title" to={milestone.path}>
+          {milestone.title}
+        </Link>
+        <p className="fs-row__meta">
+          {displayDate(milestone.date)} · {milestone.detail}
+        </p>
       </div>
-      <Link to={milestone.path}>View details →</Link>
-    </div>
-  );
-}
-
-function MasterApplicationsEmpty() {
-  return (
-    <div className="applicant-master-empty">
-      <section
-        className="applicant-master-empty__hero"
-        aria-labelledby="applications-empty-title"
-      >
-        <div className="applicant-master-empty__hero-copy">
-          <span className="applicant-master-empty__eyebrow">
-            Your application workspace
-          </span>
-          <h2 id="applications-empty-title">No applications yet</h2>
-          <p>
-            Choose a university to create your first workspace.
-            <br />
-            Add your program and plan what comes next.
-          </p>
-          <div className="applicant-master-empty__actions">
-            <Link
-              className="applicant-master-empty__primary"
-              to="/student-hub/applications/new"
-            >
-              Start an application <ArrowRight size={17} />
-            </Link>
-            <Link
-              className="applicant-master-empty__secondary"
-              to="/student-hub/universities"
-            >
-              Explore programs <ArrowRight size={17} />
-            </Link>
-          </div>
-        </div>
-        <div
-          className="applicant-master-empty__illustration"
-          aria-hidden="true"
-        >
-          <span className="applicant-master-empty__illustration-halo" />
-          <span className="applicant-master-empty__sheet applicant-master-empty__sheet--back">
-            <span />
-            <span />
-            <span />
-          </span>
-          <span className="applicant-master-empty__sheet applicant-master-empty__sheet--front">
-            <span />
-            <span />
-            <span />
-          </span>
-          <span className="applicant-master-empty__folder">
-            <FileText size={24} />
-            <span>
-              <i />
-              <i />
-            </span>
-          </span>
-          <span className="applicant-master-empty__plus">
-            <Plus size={27} strokeWidth={1.8} />
-          </span>
-          <small>A workspace for every application</small>
-        </div>
-      </section>
-      <section
-        className="applicant-master-empty__steps"
-        aria-labelledby="applications-steps-title"
-      >
-        <h2 id="applications-steps-title">
-          From your first choice to your next step
-        </h2>
-        <div className="applicant-master-empty__step-grid">
-          <article className="applicant-master-empty__step-card">
-            <span className="applicant-master-empty__step-meta">
-              <span className="applicant-master-empty__step-icon applicant-master-empty__step-icon--choice">
-                <Building2 size={18} />
-              </span>
-              01 · Choose
-            </span>
-            <h3>Choose your university</h3>
-            <p>
-              Start a workspace for the university and program you want to apply
-              to.
-            </p>
-          </article>
-          <article className="applicant-master-empty__step-card">
-            <span className="applicant-master-empty__step-meta">
-              <span className="applicant-master-empty__step-icon applicant-master-empty__step-icon--prepare">
-                <FileText size={18} />
-              </span>
-              02 · Prepare
-            </span>
-            <h3>Prepare your materials</h3>
-            <p>Keep your drafts, documents and application tasks together.</p>
-          </article>
-          <article className="applicant-master-empty__step-card">
-            <span className="applicant-master-empty__step-meta">
-              <span className="applicant-master-empty__step-icon applicant-master-empty__step-icon--track">
-                <ListChecks size={18} />
-              </span>
-              03 · Track
-            </span>
-            <h3>Track your next steps</h3>
-            <p>
-              Record deadlines and update your application status as you go.
-            </p>
-          </article>
-        </div>
-      </section>
-      <aside className="applicant-master-empty__notice">
-        <span className="applicant-master-empty__notice-icon">
-          <ExternalLink size={19} />
-        </span>
-        <span>
-          <strong>Prepare here. Submit through the university.</strong>
-          <small>
-            Creating a workspace does not send an application. Use the
-            university’s official platform to submit.
-          </small>
-        </span>
-      </aside>
-    </div>
+      <ChevronRight className="apl-row__chev" size={18} aria-hidden />
+    </li>
   );
 }
 
@@ -1098,10 +1134,13 @@ function GraduateComparisonCard({
     skip: !app.programId,
   });
   const verified = program.data;
+  const universityName = verified?.university.name
+    ? getTranslation(verified.university.name)
+    : app.universityName;
   const fields = [
     ["Intake", verified?.intake || app.intake || "Verification needed"],
     [
-      verified?.deadline ? "Official deadline" : "My planning deadline",
+      verified?.deadline ? "Official deadline" : "Planning date",
       verified?.deadline
         ? displayDate(verified.deadline)
         : displayDate(app.deadline),
@@ -1118,752 +1157,56 @@ function GraduateComparisonCard({
   ];
   return (
     <section
-      className="applicant-panel applicant-program-comparison"
+      className="satx-card apx-card apl-compare-card"
       aria-label={app.major || app.universityName || "Program"}
     >
-      <div>
-        <UniversityIdentity
-          id={app.universityId}
-          name={verified?.programName || app.major || app.universityName}
-          preferName
-          subtitle={
-            verified?.university.name
-              ? getTranslation(verified.university.name)
-              : app.universityName
+      <div className="apl-compare-card__head">
+        <UniversityMark universityId={app.universityId} name={universityName} />
+        <div>
+          <strong>
+            {verified?.programName || app.major || app.universityName || "Program"}
+          </strong>
+          {universityName && <p className="satx-muted">{universityName}</p>}
+        </div>
+      </div>
+      {program.isError && (
+        <Alert
+          type="warning"
+          message="Verified facts unavailable."
+          action={
+            <Button size="small" onClick={() => program.refetch()}>
+              Retry
+            </Button>
           }
         />
-        {program.isError && (
-          <Alert
-            type="warning"
-            message="Verified facts unavailable."
-            action={<Button onClick={() => program.refetch()}>Retry</Button>}
-          />
-        )}
-      </div>
-      {fields.map(([label, value]) => (
-        <div className="application-comparison-field" key={label}>
-          <strong>{label}</strong>
-          {program.isLoading ? (
-            <LoadingMark size={18} />
-          ) : (
-            <p>{value}</p>
-          )}
-        </div>
-      ))}
-      <div className="applicant-actions">
-        <Button type="primary" onClick={onOpen}>
-          Open workspace
-        </Button>
-        <Button onClick={onRemove}>Remove</Button>
+      )}
+      <dl className="apl-compare-card__fields">
+        {fields.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{program.isLoading ? <LoadingMark size={18} /> : value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="apl-compare-card__actions">
+        <button
+          type="button"
+          className="satx-btn satx-btn--outline satx-btn--sm"
+          onClick={onOpen}
+        >
+          View details
+        </button>
+        <button
+          type="button"
+          className="satx-btn satx-btn--outline satx-btn--sm"
+          onClick={onRemove}
+        >
+          Remove
+        </button>
       </div>
     </section>
   );
 }
 
-export function ApplicantApplicationPage() {
-  const counselor = useCounselorOnly();
-  const location = useLocation();
-  const returnTo = applicationListReturnTo(location.state);
-  const returnState = { applicationListReturnTo: returnTo };
-  const { applicationId = "" } = useParams();
-  const query = useGetCollegeApplicationQuery(applicationId, {
-    skip: !applicationId,
-    pollingInterval: 10000,
-    refetchOnMountOrArgChange: true,
-  });
-  const tasks = useGetApplicationTasksQuery({ page: 1, limit: 100 });
-  const essays = useGetStudentEssaysQuery({ page: 1, limit: 100 });
-  const [update, { isLoading: saving }] = useUpdateCollegeApplicationMutation();
-  const [params, setParams] = useSearchParams();
-  const isSaved = query.data?.data?.status === "researching";
-  const selectedWorkspaceTab = ["checklist", "writing", "details"].includes(
-    params.get("tab") || "",
-  )
-    ? params.get("tab")!
-    : isSaved
-      ? "details"
-      : "checklist";
-  const workspaceLens = useSegmentLens<HTMLDivElement>(".is-active", [
-    selectedWorkspaceTab,
-  ]);
-  const changeWorkspaceTab = (key: string) => {
-    const next = new URLSearchParams(params);
-    next.set("tab", key);
-    setParams(next, { replace: true, state: location.state });
-  };
-  const [status, setStatus] = useState<CollegeApplication["status"]>();
-  const [notes, setNotes] = useState("");
-  const [submissionDate, setSubmissionDate] = useState<Dayjs | null>(null);
-  const [statusSnapshot, setStatusSnapshot] = useState<CollegeApplication>();
-  const navigate = useNavigate();
-  const app = query.data?.data;
-  const applicationCounselor = app?.mentorId ? null : counselor;
-  const startApplication = async () => {
-    if (!app || app.status !== "researching" || saving) return;
-    try {
-      await update({
-        id: app.id,
-        data: { status: "applying", expectedUpdatedAt: app.updatedAt },
-      }).unwrap();
-      changeWorkspaceTab("checklist");
-      message.success("Application started. Your saved details are ready.");
-    } catch {
-      message.error("Could not start this application. Please retry.");
-    }
-  };
-  const action = params.get("action");
-  useEffect(() => {
-    if (action === "status" && app && !statusSnapshot) {
-      setStatusSnapshot(app);
-      setSubmissionDate(app.submittedAt ? dayjs(app.submittedAt) : null);
-      setStatus(app.status);
-      setNotes("");
-    }
-  }, [action, app?.id, app?.status, statusSnapshot]);
-  const nextTask = tasks.data?.data
-    .filter(
-      (task) =>
-        task.collegeApplicationId === applicationId &&
-        !["completed", "cancelled"].includes(task.status),
-    )
-    .sort((a, b) =>
-      (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"),
-    )[0];
-  const linkedEssays = (essays.data?.data ?? []).filter(
-    (item) => item.collegeApplicationId === applicationId,
-  );
-  const closeStatus = (saved = false) => {
-    if (
-      !saved &&
-      ((status && status !== app?.status) ||
-        notes.trim() ||
-        (submissionDate?.format("YYYY-MM-DD") ?? "") !==
-          (statusSnapshot?.submittedAt ? dayjs(statusSnapshot.submittedAt).format("YYYY-MM-DD") : "")) &&
-      !window.confirm("Discard your unsaved status changes?")
-    )
-      return;
-    setStatusSnapshot(undefined);
-    const next = new URLSearchParams(params);
-    next.delete("action");
-    setParams(next, { state: location.state });
-  };
-  const saveStatus = async () => {
-    if (!app || !status) return;
-    try {
-      await update({
-        id: app.id,
-        data: {
-          status,
-          expectedUpdatedAt: statusSnapshot?.updatedAt,
-          ...submissionDateFields(
-            status,
-            submissionDate?.format("YYYY-MM-DD"),
-            statusSnapshot?.submittedAt,
-          ),
-          ...(notes.trim()
-            ? {
-                notes: [statusSnapshot?.notes, notes.trim()]
-                  .filter(Boolean)
-                  .join("\n"),
-              }
-            : {}),
-        },
-      }).unwrap();
-      message.success("Application status updated.");
-      closeStatus(true);
-    } catch {
-      message.error(
-        "Could not update the status. Your changes are still here.",
-      );
-    }
-  };
-  return (
-    <ApplicantPage
-      className={`application-workspace${isSaved ? " application-workspace--saved" : ""}`}
-    >
-      <Link className="application-workspace-back" to={returnTo}>
-        <ArrowLeft size={16} aria-hidden="true" /> Applications
-      </Link>
-      <QueryState
-        hasData={!!app}
-        loading={query.isLoading}
-        error={query.isError || (!query.isLoading && !app)}
-        retry={query.refetch}
-      >
-        {app && (
-          <>
-            <header className="application-workspace-header">
-              <div>
-                <h1>{app.universityName || app.major || "Application"}</h1>
-                <p>
-                  {[
-                    app.major || (isSaved ? "Program not chosen" : undefined),
-                    app.degreeLevel === "master"
-                      ? "Master’s"
-                      : app.degreeLevel === "bachelor"
-                        ? "Bachelor’s"
-                        : undefined,
-                    isSaved ? app.intake : undefined,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              </div>
-              <div className="application-workspace-actions">
-                <span
-                  className={`application-workspace-status application-workspace-status--${app.status}`}
-                >
-                  {applicationStatusLabels[app.status] ?? app.status}
-                </span>
-                {isSaved && (
-                  <Button
-                    type="primary"
-                    loading={saving}
-                    onClick={startApplication}
-                  >
-                    Start application
-                  </Button>
-                )}
-                <Dropdown
-                  trigger={["click"]}
-                  menu={{
-                    items: [
-                      ...(!isSaved
-                        ? [{ key: "status", label: "Update status" }]
-                        : []),
-                      {
-                        key: "edit",
-                        label: isSaved ? "Edit details" : "Edit application",
-                      },
-                    ],
-                    onClick: ({ key }) => {
-                      if (key === "edit")
-                        navigate(`/student-hub/applications/${app.id}/edit`, {
-                          state: returnState,
-                        });
-                      else {
-                        const next = new URLSearchParams(params);
-                        next.set("action", "status");
-                        setParams(next, { state: location.state });
-                      }
-                    },
-                  }}
-                >
-                  <Button
-                    type="text"
-                    aria-label="Application options"
-                    icon={<MoreHorizontal size={20} />}
-                  />
-                </Dropdown>
-              </div>
-            </header>
-            {!isSaved &&
-              (app.intake ||
-                app.submittedAt ||
-                (app.deadline && app.status === "applying")) && (
-                <div className="application-workspace-meta">
-                  {app.intake && <span>{app.intake}</span>}
-                  {app.deadline &&
-                    ["researching", "applying"].includes(app.status) && (
-                      <span>
-                        Planning date{" "}
-                        <strong>{displayDate(app.deadline)}</strong>
-                      </span>
-                    )}
-                  {app.submittedAt && (
-                    <span>
-                      Submitted <strong>{displayDate(app.submittedAt)}</strong>
-                    </span>
-                  )}
-                </div>
-              )}
-            {!["researching", "applying"].includes(app.status) && (
-              <section
-                className="application-workspace-outcome"
-                aria-label="Application outcome tracking"
-              >
-                <div>
-                  <h2>
-                    {["submitted", "under_review"].includes(app.status)
-                      ? "Track your outcome"
-                      : `Decision: ${applicationStatusLabels[app.status] ?? app.status}`}
-                  </h2>
-                  <p>
-                    {["submitted", "under_review"].includes(app.status)
-                      ? "Record updates from the university as they arrive."
-                      : "Keep your decision and next steps up to date."}
-                  </p>
-                </div>
-                <Button
-                  onClick={() => {
-                    const next = new URLSearchParams(params);
-                    next.set("action", "status");
-                    setParams(next, { state: location.state });
-                  }}
-                >
-                  Update status
-                </Button>
-              </section>
-            )}
-            <Tabs
-              className="application-workspace-tabs"
-              activeKey={selectedWorkspaceTab}
-              onChange={changeWorkspaceTab}
-              renderTabBar={() => (
-                <div
-                  ref={workspaceLens.ref}
-                  className="applicant-view-tabs application-workspace-switcher"
-                  data-lens={
-                    workspaceLens.lensStyle.width != null ? "on" : undefined
-                  }
-                  role="group"
-                  aria-label="Application sections"
-                >
-                  <span
-                    className="applicant-view-tabs__lens"
-                    style={workspaceLens.lensStyle}
-                    aria-hidden
-                  />
-                  {[
-                    ["checklist", "Checklist"],
-                    ["writing", "Writing"],
-                    ["details", "Details"],
-                  ].map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      className={
-                        selectedWorkspaceTab === key ? "is-active" : undefined
-                      }
-                      aria-pressed={selectedWorkspaceTab === key}
-                      onClick={() => changeWorkspaceTab(key)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              items={[
-                {
-                  key: "checklist",
-                  label: "Checklist",
-                  forceRender: true,
-                  children: (
-                    <section
-                      className="applicant-panel application-workspace-checklist"
-                      aria-label="Application checklist"
-                    >
-                      <ApplicationRequirements
-                        compact
-                        heading="Requirements"
-                        setup={
-                          app.status === "applying"
-                            ? {
-                                programName:
-                                  app.major ||
-                                  (app.programId || app.undergraduateDegreeId
-                                    ? "Linked program"
-                                    : undefined),
-                                renderProgramLink: (children) => (
-                                  <Link
-                                    className="application-checklist-step"
-                                    aria-label={
-                                      app.major ||
-                                      app.programId ||
-                                      app.undergraduateDegreeId
-                                        ? "Edit program"
-                                        : "Choose a program"
-                                    }
-                                    to={`/student-hub/applications/${app.id}/edit#major`}
-                                    state={returnState}
-                                  >
-                                    {children}
-                                  </Link>
-                                ),
-                              }
-                            : undefined
-                        }
-                        actions={
-                          <Link to="/student-hub/documents">Documents</Link>
-                        }
-                        key={app.id}
-                        requirements={app.requirements}
-                        updatedAt={app.updatedAt}
-                        onSave={(requirements, expectedUpdatedAt) =>
-                          update({
-                            id: app.id,
-                            data: { requirements, expectedUpdatedAt },
-                          }).unwrap()
-                        }
-                      />
-                    </section>
-                  ),
-                },
-                {
-                  key: "writing",
-                  label: "Writing",
-                  forceRender: true,
-                  children: (
-                    <section
-                      className="applicant-panel application-workspace-writing"
-                      aria-label="Application writing"
-                    >
-                      <div className="application-workspace-section-heading">
-                        <h2>Drafts</h2>
-                        <Link
-                          className="application-workspace-new-draft"
-                          to={`/student-hub/essays/new?application=${app.id}`}
-                        >
-                          <Plus size={15} aria-hidden="true" /> New draft
-                        </Link>
-                      </div>
-                      {essays.isLoading ? (
-                        <LoaderBlock minHeight={96} size={40} />
-                      ) : essays.isError ? (
-                        <Alert
-                          type="warning"
-                          message="Writing could not be loaded."
-                          action={
-                            <Button onClick={() => essays.refetch()}>
-                              Retry
-                            </Button>
-                          }
-                        />
-                      ) : linkedEssays.length ? (
-                        linkedEssays.map((essay) => {
-                          const feedback = Boolean(
-                            getMentorFeedbackText(essay.mentorFeedback),
-                          );
-                          return (
-                            <Link
-                              className="application-workspace-draft"
-                              key={essay.id}
-                              to={`/student-hub/essays/${essay.id}${feedback ? "?feedback=mentor" : ""}`}
-                            >
-                              <strong title={essay.title || "Untitled draft"}>
-                                {essay.title || "Untitled draft"}
-                              </strong>
-                              <span className="application-workspace-draft-meta">
-                                <span
-                                  className={
-                                    feedback
-                                      ? "application-workspace-feedback"
-                                      : undefined
-                                  }
-                                >
-                                  {feedback
-                                    ? "Feedback"
-                                    : essay.status.replaceAll("_", " ")}
-                                </span>
-                                <span>{essay.wordCount ?? 0} words</span>
-                              </span>
-                            </Link>
-                          );
-                        })
-                      ) : (
-                        <p className="application-workspace-empty">
-                          No drafts yet.
-                        </p>
-                      )}
-                    </section>
-                  ),
-                },
-                {
-                  key: "details",
-                  label: "Details",
-                  forceRender: true,
-                  children: (
-                    <section
-                      className="applicant-panel application-workspace-support"
-                      aria-label={applicationCounselor
-                        ? "Application notes, school counselor and activity"
-                        : "Application notes, mentor and activity"}
-                    >
-                      <div className="application-workspace-plan-details">
-                        <div className="application-workspace-section-heading">
-                          <h2>
-                            {isSaved ? "Your plan" : "Application details"}
-                          </h2>
-                          {!isSaved && (
-                            <Link
-                              to={`/student-hub/applications/${app.id}/edit`}
-                              state={returnState}
-                            >
-                              Edit
-                            </Link>
-                          )}
-                        </div>
-                        <dl>
-                          <div>
-                            <dt>Intake</dt>
-                            <dd>
-                              {app.intake ||
-                                (isSaved ? (
-                                  <Link
-                                    to={`/student-hub/applications/${app.id}/edit#intake`}
-                                    state={returnState}
-                                  >
-                                    Choose intake
-                                  </Link>
-                                ) : (
-                                  "Not set"
-                                ))}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt>Personal planning date</dt>
-                            <dd>
-                              {app.deadline ? (
-                                displayDate(app.deadline)
-                              ) : isSaved ? (
-                                <Link
-                                  to={`/student-hub/applications/${app.id}/edit#deadline`}
-                                  state={returnState}
-                                >
-                                  Set planning date
-                                </Link>
-                              ) : (
-                                "Not set"
-                              )}
-                            </dd>
-                          </div>
-                          {!["researching", "applying"].includes(
-                            app.status,
-                          ) && (
-                            <div>
-                              <dt>Submitted</dt>
-                              <dd>
-                                {app.submittedAt
-                                  ? displayDate(app.submittedAt)
-                                  : "Not recorded"}
-                              </dd>
-                            </div>
-                          )}
-                        </dl>
-                        {!isSaved && (
-                          <Link
-                            to={`/student-hub/tasks?application=${encodeURIComponent(app.id)}`}
-                          >
-                            Tasks{nextTask ? ` · ${nextTask.title}` : ""}{" "}
-                            <ArrowRight size={15} aria-hidden="true" />
-                          </Link>
-                        )}
-                        {!isSaved && tasks.isError && (
-                          <Alert
-                            type="warning"
-                            message="Tasks could not be loaded."
-                            action={
-                              <Button onClick={() => tasks.refetch()}>
-                                Retry
-                              </Button>
-                            }
-                          />
-                        )}
-                        {app.universityId && (
-                          <ApplicationSourceLink app={app} />
-                        )}
-                      </div>
-                      {isSaved ? (
-                        <>
-                          <section
-                            className="application-workspace-saved-notes"
-                            aria-label="Application notes"
-                          >
-                            <div className="application-workspace-section-heading">
-                              <h2>Notes</h2>
-                              <Link
-                                to={`/student-hub/applications/${app.id}/edit#application-shared-notes`}
-                                state={returnState}
-                              >
-                                {app.sharedNotes ||
-                                app.notes ||
-                                app.whyThisSchool
-                                  ? "Edit notes"
-                                  : "Add note"}
-                              </Link>
-                            </div>
-                            {app.whyThisSchool && (
-                              <>
-                                <h3>Why this program?</h3>
-                                <p className="application-workspace-note">
-                                  {app.whyThisSchool}
-                                </p>
-                              </>
-                            )}
-                            {app.sharedNotes && (
-                              <>
-                                <h3>{applicationCounselor ? "Shared notes" : "Shared with mentors"}</h3>
-                                <p className="application-workspace-note">
-                                  {app.sharedNotes}
-                                </p>
-                              </>
-                            )}
-                            {app.notes && (
-                              <>
-                                <h3>Private notes</h3>
-                                <p className="application-workspace-note">
-                                  {app.notes}
-                                </p>
-                              </>
-                            )}
-                            {!app.sharedNotes &&
-                              !app.notes &&
-                              !app.whyThisSchool && (
-                                <p className="application-workspace-empty">
-                                  Keep your reasons for applying and questions
-                                  here.
-                                </p>
-                              )}
-                          </section>
-                        </>
-                      ) : (
-                        <>
-                          <details className="application-workspace-details">
-                            <summary>Notes</summary>
-                            <div className="application-workspace-section-heading">
-                              <h3>Shared notes</h3>
-                              <Link
-                                to={`/student-hub/applications/${app.id}/edit#application-shared-notes`}
-                                state={returnState}
-                              >
-                                Edit
-                              </Link>
-                            </div>
-                            <p className="application-workspace-note">
-                              {app.sharedNotes || "No shared notes."}
-                            </p>
-                            {!!app.notes && (
-                              <>
-                                <h3>Private notes</h3>
-                                <p className="application-workspace-note">
-                                  {app.notes}
-                                </p>
-                              </>
-                            )}
-                          </details>
-                        </>
-                      )}
-                      {applicationCounselor ? (
-                        <SchoolCounselorCard key={app.id} counselor={applicationCounselor} />
-                      ) : isSaved ? (
-                        <section
-                          className="application-workspace-saved-mentor"
-                          aria-label="Mentor support"
-                        >
-                          <h2>Mentor</h2>
-                          <ApplicationMentor key={app.id} application={app} />
-                        </section>
-                      ) : (
-                        <details className="application-workspace-details application-workspace-mentor">
-                          <summary>Mentor</summary>
-                          <ApplicationMentor key={app.id} application={app} />
-                        </details>
-                      )}
-                      <details className="application-workspace-details">
-                        <summary>Activity</summary>
-                        <ApplicationTimeline
-                          createdAt={app.createdAt}
-                          activity={app.activity}
-                        />
-                      </details>
-                    </section>
-                  ),
-                },
-              ]}
-            />
-            {app.status === "applying" && (
-              <p className="application-workspace-footnote">
-                Submit through the university’s official platform.
-              </p>
-            )}
-            <Modal
-              rootClassName="applicant-modal"
-              title="Update application status"
-              open={params.get("action") === "status"}
-              onCancel={() => closeStatus()}
-              onOk={saveStatus}
-              confirmLoading={saving}
-              okText="Save status"
-              okButtonProps={{ disabled: !status || status === app.status }}
-            >
-              <Form layout="vertical">
-                <Form.Item label="Status" htmlFor="application-status">
-                  <Select
-                    id="application-status"
-                    aria-label="Status"
-                    value={status ?? app.status}
-                    onChange={setStatus}
-                    options={Object.entries(applicationStatusLabels).map(
-                      ([value, label]) => ({ value, label }),
-                    )}
-                  />
-                </Form.Item>
-                {(status === "submitted" || status === "under_review") && (
-                  <Form.Item
-                    label="Submission date (optional)"
-                    extra="Leave blank if the date is unknown."
-                  >
-                    <DatePicker
-                      value={submissionDate}
-                      onChange={setSubmissionDate}
-                      disabledDate={(date) => date.isAfter(dayjs(), "day")}
-                    />
-                  </Form.Item>
-                )}
-                <Form.Item
-                  label="Notes (optional)"
-                  htmlFor="application-status-notes"
-                >
-                  <Input.TextArea
-                    id="application-status-notes"
-                    aria-label="Notes (optional)"
-                    rows={3}
-                    value={notes}
-                    onChange={(event) => setNotes(event.target.value)}
-                  />
-                </Form.Item>
-              </Form>
-              <p>
-                This updates your tracker. It does not submit an application.
-              </p>
-            </Modal>
-          </>
-        )}
-      </QueryState>
-    </ApplicantPage>
-  );
-}
-
-function ApplicationSourceLink({ app }: { app: CollegeApplication }) {
-  const degrees = useGetUndergraduateDegreesQuery(app.universityId ?? "", {
-    skip: !app.universityId || !app.undergraduateDegreeId,
-  });
-  const university = useGetUniversityDetailQuery(app.universityId ?? "", {
-    skip:
-      !app.universityId ||
-      app.degreeLevel !== "bachelor" ||
-      !!app.undergraduateDegreeId ||
-      !app.major,
-  });
-  const degree = degrees.data?.find(
-    (item) => item.id === app.undergraduateDegreeId,
-  );
-  const major = university.data?.majors?.find(
-    (item) =>
-      item.type === "undergraduate" &&
-      getTranslation(item.name).trim().toLowerCase() ===
-        app.major?.trim().toLowerCase(),
-  );
-  const href = degree
-    ? `/student-hub/universities/${app.universityId}/degrees/${degree.slug}`
-    : major
-      ? `/student-hub/universities/${app.universityId}/study-areas/${major.id}`
-      : app.universityId
-        ? `/student-hub/universities/${app.universityId}`
-        : `/student-hub/applications/${app.id}/edit`;
-  return (
-    <Link to={href}>
-      {degree || major || app.programId ? "Program details" : "View university"}
-    </Link>
-  );
-}
+// The single-application workspace lives in ./ApplicantApplicationWorkspace.
+export { ApplicantApplicationPage } from './ApplicantApplicationWorkspace';
