@@ -1,3 +1,4 @@
+import { useVisiblePollingInterval } from 'src/hooks/useVisiblePollingInterval';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { universityApi } from 'src/app/services/universities';
 import {
@@ -107,7 +108,7 @@ function useNavSections() {
   const { isCommunityEnrolled, isEntitlementLoading } = useJourneyExperience();
   const communityLocked = !isEntitlementLoading && !isCommunityEnrolled;
   const programs = useGetMyMentoringProgramsQuery(undefined, {
-    pollingInterval: 30000,
+    pollingInterval: useVisiblePollingInterval(30000),
     refetchOnMountOrArgChange: true,
     refetchOnFocus: true,
   });
