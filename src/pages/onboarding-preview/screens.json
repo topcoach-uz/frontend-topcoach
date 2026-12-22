@@ -1082,8 +1082,13 @@
     "group": "05 · Mentor application",
     "title": "Your academic background.",
     "hero": "Show where\nyour experience\ncomes from.",
-    "intro": "Your university and subject help applicants understand your background.",
+    "intro": "Your university and subject help applicants understand your background. Choose your highest degree completed or currently studying, not the applicants you mentor.",
     "parts": [
+      {
+        "kind": "field",
+        "label": "Your degree level",
+        "value": ""
+      },
       {
         "kind": "field",
         "label": "Languages you can mentor in",

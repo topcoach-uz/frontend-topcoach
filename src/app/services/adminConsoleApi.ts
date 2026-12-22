@@ -268,6 +268,7 @@ export type AdminUserDetailOrganization = {
 };
 
 export type AdminUserDetailMentorProfile = {
+  academicDegree?: 'bachelor' | 'master' | 'doctorate' | 'other' | null;
   mentorshipType?: 'bachelor' | 'master' | 'both';
   showPrice?: boolean;
   title?: string | null;
@@ -636,7 +637,7 @@ export const adminConsoleApi = RtkApi.injectEndpoints({
       providesTags: ['AdminConsoleSessions'],
     }),
 
-    updateAdminMentorDisplay: builder.mutation<{ mentorshipType: 'bachelor' | 'master' | 'both'; showPrice: boolean }, { userId: string; mentorshipType: 'bachelor' | 'master' | 'both'; showPrice: boolean }>({
+    updateAdminMentorDisplay: builder.mutation<{ mentorshipType: 'bachelor' | 'master' | 'both'; showPrice: boolean }, { userId: string; academicDegree?: 'bachelor' | 'master' | 'doctorate' | 'other' | null; mentorshipType: 'bachelor' | 'master' | 'both'; showPrice: boolean }>({
       query: ({ userId, ...body }) => ({ url: `/admin/users/${userId}/mentor-display`, method: 'PATCH', body }),
       invalidatesTags: (_result, error, { userId }) => error ? [] : [{ type: 'AdminConsoleUserDetail', id: userId }, 'GetMentors', 'GetMentorDetail'],
     }),

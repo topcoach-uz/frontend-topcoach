@@ -23,6 +23,7 @@ function hashHue(key: string): number {
 }
 
 interface MentorCardProps {
+  academicDegree?: 'bachelor' | 'master' | 'doctorate' | 'other' | null;
   mentorshipType?: MentorshipType;
   showPrice?: boolean;
   id: string;
@@ -57,12 +58,13 @@ function MentorCard({
   giveawaySessionsCount = 0,
   email,
   cardIndex = 99,
+  academicDegree,
   mentorshipType,
   showPrice,
 }: MentorCardProps) {
   const { colors } = useTypedSelector((state) => state.layout);
   const navigate = useNavigate();
-  const display = mentorDisplay({ mentorshipType, showPrice }, email);
+  const display = mentorDisplay({ academicDegree, mentorshipType, showPrice }, email);
 
   const handleCardClick = () => {
     navigate(`/mentors/${id}`);

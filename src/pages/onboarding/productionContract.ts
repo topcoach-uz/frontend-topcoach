@@ -154,6 +154,7 @@ export function buildStepMutation(screen: string, degree: Degree, values: Values
     fullName: nullable(values['mentor:Full name']), linkedin: nullable(values['mentor:LinkedIn profile']), photoMediaId: nullable(values['mentor:Photo media ID']),
   } };
   if (screen === 'mentor-academic') return { endpoint: 'mentor-academic', payload: {
+    academicDegree: ({ 'Bachelor’s': 'bachelor', 'Master’s': 'master', 'Doctorate / PhD': 'doctorate', 'Other': 'other' } as const)[values['mentor:Your degree level'] as 'Bachelor’s' | 'Master’s' | 'Doctorate / PhD' | 'Other'] ?? null,
     universityCountry: nullable(values['mentor:Country of university']),
     languages: list(values['mentor:Languages you can mentor in']).map(value => LANGUAGE_TO_KEY[value] ?? value), university: nullable(values['mentor:University']),
     major: nullable(values['mentor:Field of study']), startDate: normalizeMonth(values['mentor:Start date · optional']), endDate: normalizeMonth(values['mentor:End date · optional']),
@@ -181,6 +182,7 @@ export function hydrateProductionState(state: OnboardingState): { degree: Degree
     : student.intakeTerm && student.intakeYear ? `${student.intakeTerm === 'autumn' ? 'Autumn' : 'Spring'} ${student.intakeYear}` : '';
   const values: Values = {
     'Country of university': student.universityCountry || '',
+    'mentor:Your degree level': mentor.academicDegree ? ({ bachelor: 'Bachelor’s', master: 'Master’s', doctorate: 'Doctorate / PhD', other: 'Other' } as const)[mentor.academicDegree] : '',
     'mentor:Country of university': mentor.universityCountry || '',
     'First name': student.firstName || '', 'Last name': student.lastName || '', 'Country of residence': student.country || '',
     'Preferred language': KEY_TO_LANGUAGE[student.preferredLanguage || ''] || student.preferredLanguage || '', 'Phone number · optional': student.phoneNumber || '',
