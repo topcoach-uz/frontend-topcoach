@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Dropdown, Input, Modal, Select, message } from "antd";
 import dayjs from "dayjs";
-import { Link, useNavigate } from "react-router-dom";
-import { ChevronDown, Flag, MoreHorizontal, Plus, Search } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ChevronDown, MoreHorizontal, Plus, Search } from "lucide-react";
 import {
   useDeleteScholarshipApplicationMutation,
   useGetScholarshipApplicationsQuery,
@@ -16,7 +16,7 @@ import ScholarshipForm, {
   scholarshipTypes,
 } from "./ScholarshipForm";
 import { parseApplicantDate } from "./applicantDate";
-import { Pill, Tile, type PillTone } from "../my-programs/fsParts";
+import { Pill, type PillTone } from "../my-programs/fsParts";
 import { AppsCard, AppsColumns } from "./applications/applicationsKit";
 import { deadlineCountdown } from "./ApplicationSummaryCard";
 import "./applications/list.scss";
@@ -34,29 +34,34 @@ const scholarshipTone: Record<ScholarshipApplication["status"], PillTone> = {
   expired: "neutral",
 };
 
-const amountLabel = (amount: number, currency = "USD") => {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 0,
-    }).format(amount);
-  } catch {
-    return `${new Intl.NumberFormat().format(amount)} ${currency}`;
-  }
-};
+const amountLabel = (amount: number, currency = "USD") =>
+  `${new Intl.NumberFormat().format(amount)} ${currency}`;
 
 /**
  * Scholarships tab of the Applications page (`?tab=scholarships`). The page
  * renders the shell and tabs; this renders the list and the funding summary.
  */
 export default function ScholarshipManagement() {
-  const navigate = useNavigate();
   const query = useGetScholarshipApplicationsQuery(
     { page: 1, limit: 100 },
     { pollingInterval: 10000 },
   );
-  const [editing, setEditing] = useState<ScholarshipApplication>();
+  // `?edit=<id>` opens a scholarship straight from Deadlines or Coming up.
+  const [params, setParams] = useSearchParams();
+  const editId = params.get("edit");
+  const editing = editId
+    ? query.data?.data.find((item) => item.id === editId)
+    : undefined;
+  const setEditing = (item?: ScholarshipApplication) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (item) next.set("edit", item.id);
+        else next.delete("edit");
+        return next;
+      },
+      { replace: true },
+    );
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [sort, setSort] = useState("deadline");
@@ -82,40 +87,35 @@ export default function ScholarshipManagement() {
             : Infinity),
     );
 
-  // Funding summary: only amounts the student recorded, grouped by currency.
-  const totals = new Map<string, number>();
-  for (const item of all) {
-    if (item.amount == null || ["rejected", "expired"].includes(item.status))
-      continue;
-    const currency = item.currency || "USD";
-    totals.set(currency, (totals.get(currency) ?? 0) + Number(item.amount));
-  }
-  const counts = [
-    [
-      "Preparing",
-      all.filter((s) => ["researching", "eligible", "applying"].includes(s.status))
-        .length,
-    ],
-    [
-      "Applied",
-      all.filter((s) => ["submitted", "under_review"].includes(s.status)).length,
-    ],
-    ["Awarded", all.filter((s) => s.status === "awarded").length],
-  ] as const;
+  // Only amounts the student recorded, grouped by currency.
+  const sumByCurrency = (items: ScholarshipApplication[]) => {
+    const totals = new Map<string, number>();
+    for (const item of items) {
+      if (item.amount == null) continue;
+      const currency = item.currency || "USD";
+      totals.set(currency, (totals.get(currency) ?? 0) + Number(item.amount));
+    }
+    return [...totals].map(([currency, amount]) => amountLabel(amount, currency));
+  };
+  const funding = [
+    { label: "Awarded", amounts: sumByCurrency(all.filter((s) => s.status === "awarded")) },
+    {
+      label: "Not decided yet",
+      amounts: sumByCurrency(
+        all.filter((s) => !["awarded", "rejected", "expired"].includes(s.status)),
+      ),
+    },
+  ].filter((row) => row.amounts.length);
 
   const list = (
-    <AppsCard
-      className="apl-list-card"
-      title="Your scholarships"
-      meta="Funding you’re applying for, with amounts and deadlines."
-    >
+    <AppsCard className="apl-list-card">
       {all.length > 0 && (
         <div className="apl-toolbar" role="search" aria-label="Filter scholarships">
           <Input
             className="apl-search"
             prefix={<Search size={16} aria-hidden="true" />}
             aria-label="Search scholarships"
-            placeholder="Search scholarships or organizations"
+            placeholder="Search"
             allowClear
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -143,8 +143,8 @@ export default function ScholarshipManagement() {
             value={sort}
             onChange={setSort}
             options={[
-              { value: "deadline", label: "Nearest deadline" },
-              { value: "name", label: "Scholarship name" },
+              { value: "deadline", label: "Deadline" },
+              { value: "name", label: "Name" },
             ]}
           />
         </div>
@@ -157,19 +157,14 @@ export default function ScholarshipManagement() {
       >
         {!all.length ? (
           <div className="apl-empty">
-            <Tile icon={Flag} size="lg" />
-            <h3>Find funding for your next step</h3>
+            <h3>No scholarships yet</h3>
             <p className="satx-muted">
-              Save a scholarship now, then add its amount, requirements and
-              deadline as you research.
+              Add one you’ve found to track its amount, requirements and
+              deadline.
             </p>
-            <button
-              type="button"
-              className="satx-btn satx-btn--primary"
-              onClick={() => navigate(NEW_SCHOLARSHIP)}
-            >
-              <Plus size={16} aria-hidden /> Add your first scholarship
-            </button>
+            <Link className="satx-btn satx-btn--primary" to={NEW_SCHOLARSHIP}>
+              <Plus size={16} aria-hidden /> Add scholarship
+            </Link>
           </div>
         ) : !entries.length ? (
           <div className="apl-empty">
@@ -206,16 +201,6 @@ export default function ScholarshipManagement() {
                     aria-label={scholarship.scholarshipName}
                   >
                     <div className="apl-sch__top">
-                      <Tile
-                        icon={Flag}
-                        tone={
-                          ["submitted", "under_review", "awarded"].includes(
-                            scholarship.status,
-                          )
-                            ? "ok"
-                            : "brand"
-                        }
-                      />
                       <div className="apl-row__main">
                         <div className="apl-row__name">
                           <h3 className="apl-sch__title">
@@ -234,11 +219,13 @@ export default function ScholarshipManagement() {
                       <div className="apl-sch__facts">
                         <b>
                           {scholarship.amount != null
-                            ? `${new Intl.NumberFormat().format(Number(scholarship.amount))} ${scholarship.currency ?? "USD"}`
-                            : "Amount not confirmed"}
+                            ? amountLabel(Number(scholarship.amount), scholarship.currency)
+                            : "Amount not set"}
                         </b>
                         <small className={hot ? "is-hot" : undefined}>
-                          Due {displayDate(scholarship.applicationDeadline)}
+                          {scholarship.applicationDeadline
+                            ? `Due ${displayDate(scholarship.applicationDeadline)}`
+                            : "No deadline set"}
                           {countdown ? ` · ${countdown.label}` : ""}
                         </small>
                       </div>
@@ -246,9 +233,10 @@ export default function ScholarshipManagement() {
                         <button
                           type="button"
                           className="satx-btn satx-btn--outline satx-btn--sm"
+                          aria-label={`Edit ${scholarship.scholarshipName || "scholarship"}`}
                           onClick={() => setEditing(scholarship)}
                         >
-                          Edit scholarship
+                          Edit
                         </button>
                         <Dropdown
                           trigger={["click"]}
@@ -320,43 +308,23 @@ export default function ScholarshipManagement() {
             })}
           </ul>
         )}
-        {all.length > 0 && (
-          <Link className="apl-add-row" to={NEW_SCHOLARSHIP}>
-            <Plus size={16} aria-hidden /> Add a scholarship you found
-          </Link>
-        )}
       </QueryState>
     </AppsCard>
   );
 
-  const side = all.length ? (
-    <AppsCard
-      className="apl-funding"
-      title="Funding so far"
-      meta={`Across ${all.length} ${all.length === 1 ? "scholarship" : "scholarships"}`}
-    >
-      {totals.size ? (
-        <div className="apl-funding__total">
-          {[...totals].map(([currency, amount]) => (
-            <b key={currency}>{amountLabel(amount, currency)}</b>
-          ))}
-          <small className="satx-muted">
-            Recorded amounts, excluding closed scholarships
-          </small>
-        </div>
-      ) : (
-        <p className="satx-muted">
-          Add an amount to a scholarship to see your potential funding.
-        </p>
-      )}
-      <dl className="apl-funding__counts">
-        {counts.map(([label, value]) => (
+  const side = funding.length ? (
+    <AppsCard className="apl-side-card" title="Funding">
+      <dl className="apl-funding">
+        {funding.map(({ label, amounts }) => (
           <div key={label}>
             <dt>{label}</dt>
-            <dd>{value}</dd>
+            <dd>{amounts.join(" + ")}</dd>
           </div>
         ))}
       </dl>
+      <p className="satx-muted apl-side-empty">
+        Totals from the amounts you entered.
+      </p>
     </AppsCard>
   ) : undefined;
 

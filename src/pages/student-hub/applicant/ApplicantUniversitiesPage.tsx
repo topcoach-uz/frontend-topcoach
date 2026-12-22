@@ -85,7 +85,7 @@ export default function ApplicantUniversitiesPage() {
   }, [matchedFields, subjectOptions]);
   const majorKey = useMemo(() => subjectKey(major, degreeType), [major, degreeType]);
   const searchExamples = useMemo(() => {
-    const names = (universityQuery.data?.data ?? []).map((row) => String((row as { name?: unknown }).name ?? "").trim()).filter((name) => name && name.length <= 40).slice(0, 4);
+    const names = (universityQuery.data?.data ?? []).map((row) => getTranslation(row.name).trim()).filter((name) => name && name.length <= 40).slice(0, 4);
     const base = names.length >= 2 ? names : ["MIT", "University of Oxford", "Stanford University"];
     return [...base.slice(0, 3), "Computer Science"].map((item) => `Search ${item}…`);
   }, [universityQuery.data]);

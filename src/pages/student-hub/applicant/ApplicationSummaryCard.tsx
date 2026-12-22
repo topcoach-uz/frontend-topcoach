@@ -73,7 +73,6 @@ export default function ApplicationSummaryCard({
   hasCounselor = false,
   returnTo,
   task,
-  tasksLoading,
   tasksError,
   compared,
   comparisonDisabled,
@@ -87,7 +86,6 @@ export default function ApplicationSummaryCard({
   hasCounselor?: boolean;
   returnTo: string;
   task?: ApplicationTask;
-  tasksLoading: boolean;
   tasksError: boolean;
   compared: boolean;
   comparisonDisabled: boolean;
@@ -120,9 +118,11 @@ export default function ApplicationSummaryCard({
     parseApplicantDate(task.dueDate).getTime() < today.getTime();
   const decisionNext: Record<string, string> = {
     accepted: "Review your offer and your response date",
-    rejected: hasCounselor
-      ? "Plan your next option with your school counselor"
-      : "Plan your next option with your mentor",
+    rejected: app.mentorId
+      ? "Plan your next option with your mentor"
+      : hasCounselor
+        ? "Plan your next option with your school counselor"
+        : "Plan your next option",
     waitlisted: "Check your waitlist instructions",
     deferred: "Review the next review round",
   };
@@ -133,7 +133,7 @@ export default function ApplicationSummaryCard({
   const nextLine = saved
     ? app.whyThisSchool
     : preparing && task
-      ? `Next: ${task.title}${task.dueDate ? ` · ${overdue ? "overdue, planned for" : "planned for"} ${displayDate(task.dueDate)}` : ""}`
+      ? `${overdue ? "Overdue" : "Next"}: ${task.title}${task.dueDate ? ` · ${displayDate(task.dueDate)}` : ""}`
       : preparing && tasksError
         ? "Tasks temporarily unavailable"
         : decisionNext[app.status];
@@ -158,19 +158,22 @@ export default function ApplicationSummaryCard({
         />
       </>
     ) : (
-      <span className="apl-row__ready">
-        {tasksLoading ? <LoadingMark size={14} /> : "No checklist yet"}
-      </span>
+      <span className="apl-row__ready apl-row__ready--none">No checklist yet</span>
     )
-  ) : submitted ? (
-    <span className="apl-row__ready">
-      {app.submittedAt
-        ? `Submitted ${displayDate(app.submittedAt)}`
-        : "Waiting for a decision"}
-    </span>
+  ) : submitted && !app.submittedAt ? (
+    <span className="apl-row__ready">Waiting for a decision</span>
   ) : null;
 
-  const date = preparing ? (
+  const date = preparing && !app.deadline ? (
+    <Link
+      className="satx-link apl-row__set-date"
+      to={`${workspace}/edit#deadline`}
+      state={returnState}
+      aria-label={`Set planning date for ${applicationLabel}`}
+    >
+      Set planning date
+    </Link>
+  ) : preparing ? (
     <>
       <b className={hot ? "is-hot" : undefined}>{displayDate(app.deadline)}</b>
       {countdown ? (
@@ -179,9 +182,14 @@ export default function ApplicationSummaryCard({
         <small>Planning date</small>
       )}
     </>
-  ) : app.deadline && (saved || submitted) ? (
+  ) : submitted && app.submittedAt ? (
     <>
-      <b>{saved ? `Due ${displayDate(app.deadline)}` : displayDate(app.deadline)}</b>
+      <b>{displayDate(app.submittedAt)}</b>
+      <small>Submitted</small>
+    </>
+  ) : saved && app.deadline ? (
+    <>
+      <b>{displayDate(app.deadline)}</b>
       <small>Planning date</small>
     </>
   ) : null;
@@ -247,7 +255,7 @@ export default function ApplicationSummaryCard({
             items: [
               {
                 key: "archive",
-                label: "Archive application",
+                label: saved ? "Archive" : "Archive application",
                 icon: <Archive size={15} aria-hidden />,
               },
             ],

@@ -46,7 +46,7 @@ export default function ApplicantShell({ children }: { children: ReactNode }) {
   return (
     <ApplicantOverviewContext.Provider value={query}>
       <ApplicantTopBarContext.Provider value={trailTarget}>
-      <div className={`applicant-shell${isOverviewLocation(pathname, search) ? ' applicant-shell--overview' : ''}${pathname === '/student-hub/applications' && !search.includes('tab=') && !search.includes('view=') ? ' applicant-shell--application-dashboard' : ''}`}>
+      <div className={`applicant-shell${isOverviewLocation(pathname, search) ? ' applicant-shell--overview' : ''}${pathname.startsWith('/student-hub/applications') ? ' applicant-shell--application-dashboard' : ''}${pathname.startsWith('/student-hub/applications/') ? ' applicant-shell--application-detail' : ''}`}>
         <a href="#applicant-content" className="applicant-skip">
           {t('applicant.skip')}
         </a>

@@ -22,15 +22,17 @@ export function FieldLabel({ children, optional }: { children: ReactNode; option
   );
 }
 
-/** Numbered form section: "1 University & program". */
-export function FormSection({ n, title, hint, children }: { n: number; title: ReactNode; hint?: ReactNode; children: ReactNode }) {
+/** Titled form section. Pass `n` only when the order of the sections matters. */
+export function FormSection({ n, title, hint, children }: { n?: number; title: ReactNode; hint?: ReactNode; children: ReactNode }) {
   const id = useId();
   return (
     <section className="apx-fsec" aria-labelledby={id}>
       <h2 id={id} className="apx-fsec__title">
-        <span className="apx-fsec__n" aria-hidden>
-          {n}
-        </span>
+        {n != null && (
+          <span className="apx-fsec__n" aria-hidden>
+            {n}
+          </span>
+        )}
         {title}
       </h2>
       {hint && <p className="apx-fsec__hint">{hint}</p>}
@@ -103,32 +105,9 @@ export function ChoiceGroup<T extends string>({
   );
 }
 
-/** One on/off chip (checkbox underneath). Form.Item child with valuePropName="checked". */
-export function ToggleChip({
-  id,
-  checked,
-  onChange,
-  disabled,
-  children,
-}: {
-  id?: string;
-  checked?: boolean;
-  onChange?: (checked: boolean) => void;
-  disabled?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <label className={cx('apx-chip', checked && 'is-on')}>
-      <input id={id} type="checkbox" checked={!!checked} disabled={disabled} onChange={(e) => onChange?.(e.target.checked)} />
-      {checked ? <Check size={14} strokeWidth={2.2} aria-hidden /> : <Plus size={14} strokeWidth={2} aria-hidden />}
-      <span>{children}</span>
-    </label>
-  );
-}
-
-/** Footer: reassurance on the left, Cancel + primary on the right. */
+/** Footer: Cancel + primary on the right, with an optional note on the left. */
 export function FormFooter({
-  note = 'You can change this later.',
+  note,
   cancelDisabled,
   onCancel,
   submitLabel,
@@ -144,7 +123,7 @@ export function FormFooter({
 }) {
   return (
     <div className="apx-ffoot">
-      <p className="apx-ffoot__note">{note}</p>
+      {note && <p className="apx-ffoot__note">{note}</p>}
       <div className="apx-ffoot__actions">
         <button type="button" className="satx-btn satx-btn--outline" disabled={cancelDisabled} onClick={onCancel}>
           Cancel
@@ -160,44 +139,5 @@ export function FormFooter({
         </button>
       </div>
     </div>
-  );
-}
-
-/** Side-column preview: what the new row will look like in your list. */
-export function PreviewCard({ mark, title, sub, pill, date }: { mark: ReactNode; title: ReactNode; sub?: ReactNode; pill?: ReactNode; date?: ReactNode }) {
-  return (
-    <section className="satx-card apx-preview" aria-label="Preview">
-      <p className="apx-eyebrow">Preview</p>
-      <div className="apx-preview__row" aria-live="polite">
-        {mark}
-        <div className="apx-preview__body">
-          <strong className="apx-preview__title">{title}</strong>
-          {sub && <span className="apx-preview__sub">{sub}</span>}
-          {(pill || date) && (
-            <span className="apx-preview__meta">
-              {pill}
-              {date && <span className="apx-preview__date">{date}</span>}
-            </span>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/** Compact list of icon + title + description rows ("What you'll get"). */
-export function BenefitList({ items }: { items: { icon: ReactNode; title: ReactNode; text: ReactNode }[] }) {
-  return (
-    <ul className="apx-benefits">
-      {items.map((item, i) => (
-        <li key={i}>
-          {item.icon}
-          <div>
-            <strong>{item.title}</strong>
-            <span>{item.text}</span>
-          </div>
-        </li>
-      ))}
-    </ul>
   );
 }

@@ -10,23 +10,12 @@ import { Alert, Button, DatePicker, Dropdown, Form, Input, Modal, message } from
 import {
   ArrowRight,
   ArrowUpRight,
-  Bookmark,
-  BookOpen,
-  CalendarClock,
   CheckCircle2,
-  Clock,
-  FileText,
-  Hourglass,
   Info,
-  ListChecks,
   MoreHorizontal,
   PenLine,
   Plus,
-  RefreshCw,
-  Send,
-  ShieldCheck,
   TriangleAlert,
-  type LucideIcon,
 } from "lucide-react";
 import {
   Link,
@@ -66,7 +55,7 @@ import ApplicationMentor from "./ApplicationMentor";
 import { SchoolCounselorCard, useCounselorOnly } from "./SchoolCounselor";
 import ApplicationTimeline from "../applications/components/ApplicationTimeline";
 import { safeWebUrl } from "../my-programs/programModel";
-import { Avatar, DateTile, FsRing, Pill, Tile, type PillTone } from "../my-programs/fsParts";
+import { Avatar, DateTile, FsRing, Pill, type PillTone } from "../my-programs/fsParts";
 import {
   AppsCard,
   AppsColumns,
@@ -80,17 +69,17 @@ import "./applications/workspace.scss";
 type Status = CollegeApplication["status"];
 
 /** Status dialog: what each real status means, in the student's words. */
-const STATUS_STEPS: { value: Status; icon: LucideIcon; tone: "info" | "brand" | "ok" | "amber" | "muted"; hint: string }[] = [
-  { value: "researching", icon: Bookmark, tone: "muted", hint: "Still deciding whether to apply" },
-  { value: "applying", icon: PenLine, tone: "brand", hint: "Working on documents, tests and essays" },
-  { value: "submitted", icon: Send, tone: "ok", hint: "Application sent to the university" },
-  { value: "under_review", icon: Hourglass, tone: "info", hint: "The university is reviewing it" },
+const STATUS_STEPS: { value: Status; hint: string }[] = [
+  { value: "researching", hint: "Still deciding whether to apply" },
+  { value: "applying", hint: "Working on documents, tests and essays" },
+  { value: "submitted", hint: "You have sent it to the university" },
+  { value: "under_review", hint: "The university has started reviewing it" },
 ];
-const DECISIONS: { value: Status; tone: PillTone }[] = [
-  { value: "accepted", tone: "ok" },
-  { value: "waitlisted", tone: "warn" },
-  { value: "deferred", tone: "warn" },
-  { value: "rejected", tone: "neutral" },
+const DECISIONS: Status[] = [
+  "accepted",
+  "waitlisted",
+  "deferred",
+  "rejected",
 ];
 
 const PLATFORM: Record<string, string> = {
@@ -118,7 +107,9 @@ const localIso = (value?: string | null) => {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 };
 const daysUntil = (value?: string | null) => daysFrom(localIso(value));
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+/** Before the application is sent, planning dates and deadlines still matter. */
+const isOpen = (status: Status) => status === "researching" || status === "applying";
 const hostOf = (url: string) => {
   try {
     return new URL(url).host.replace(/^www\./, "");
@@ -206,7 +197,7 @@ export function ApplicantApplicationPage() {
         data: { status: "applying", expectedUpdatedAt: app.updatedAt },
       }).unwrap();
       changeWorkspaceTab("checklist");
-      message.success("Application started. Your saved details are ready.");
+      message.success("Application started.");
     } catch {
       message.error("Could not start this application. Please retry.");
     }
@@ -237,16 +228,13 @@ export function ApplicantApplicationPage() {
   const linkedEssays = (essays.data?.data ?? []).filter(
     (item) => item.collegeApplicationId === applicationId,
   );
+  const statusDirty =
+    (!!status && status !== app?.status) ||
+    !!notes.trim() ||
+    (submissionDate?.format("YYYY-MM-DD") ?? "") !==
+      (statusSnapshot?.submittedAt ? dayjs(statusSnapshot.submittedAt).format("YYYY-MM-DD") : "");
   const closeStatus = (saved = false) => {
-    if (
-      !saved &&
-      ((status && status !== app?.status) ||
-        notes.trim() ||
-        (submissionDate?.format("YYYY-MM-DD") ?? "") !==
-          (statusSnapshot?.submittedAt ? dayjs(statusSnapshot.submittedAt).format("YYYY-MM-DD") : "")) &&
-      !window.confirm("Discard your unsaved status changes?")
-    )
-      return;
+    if (!saved && statusDirty && !window.confirm("Discard your unsaved status changes?")) return;
     setStatusSnapshot(undefined);
     const next = new URLSearchParams(params);
     next.delete("action");
@@ -287,7 +275,7 @@ export function ApplicantApplicationPage() {
     Modal.confirm({
       title: "Archive this application?",
       content:
-        "The application and its planning tasks leave active lists. Writing and documents stay saved. You can restore it from Archived applications.",
+        "It leaves your active list, along with its tasks. Essays and documents stay saved, and you can restore it from Archived applications.",
       okText: "Archive application",
       onOk: async () => {
         try {
@@ -327,7 +315,7 @@ export function ApplicantApplicationPage() {
     ),
     subtitle:
       [
-        app.major || (isSaved ? "Program not chosen" : undefined),
+        app.major || (app.programId || app.undergraduateDegreeId ? undefined : "Program not chosen"),
         app.degreeLevel === "master"
           ? "Master’s"
           : app.degreeLevel === "bachelor"
@@ -347,7 +335,7 @@ export function ApplicantApplicationPage() {
             target="_blank"
             rel="noopener noreferrer"
           >
-            <ArrowUpRight size={16} aria-hidden /> {facts.portalUrl ? "Open portal" : "Official page"}
+            <ArrowUpRight size={16} aria-hidden /> {facts.portalUrl ? "Application portal" : "Program website"}
           </a>
         )}
         {isSaved ? (
@@ -362,22 +350,20 @@ export function ApplicantApplicationPage() {
           </button>
         ) : (
           <button type="button" className="satx-btn satx-btn--outline" onClick={openStatus}>
-            <RefreshCw size={15} aria-hidden /> Update status
+            Update status
           </button>
         )}
         <Dropdown
           trigger={["click"]}
           menu={{
             items: [
-              ...(!isSaved ? [{ key: "status", label: "Update status" }] : []),
-              { key: "edit", label: isSaved ? "Edit details" : "Edit application" },
+              { key: "edit", label: "Edit details" },
               { type: "divider" as const },
               { key: "archive", label: "Archive application", danger: true },
             ],
             onClick: ({ key }) => {
               if (key === "edit") navigate(editPath, { state: returnState });
-              else if (key === "archive") confirmArchive();
-              else openStatus();
+              else confirmArchive();
             },
           }}
         >
@@ -403,30 +389,19 @@ export function ApplicantApplicationPage() {
         returnState={returnState}
       />
     );
-  const keyDates = app && (
-    <KeyDates
-      app={app}
-      facts={facts}
-      nextTask={nextTask}
-      setDateTo={isSaved || app.status === "applying" ? `${editPath}#deadline` : undefined}
-      returnState={returnState}
-      universityName={name}
-    />
-  );
   const support = app &&
     (applicationCounselor ? (
       <div className="satx-card apx-card apx-ws-counselor">
         <SchoolCounselorCard key={app.id} counselor={applicationCounselor} />
       </div>
     ) : (
-      <AppsCard title={app.mentorId ? "Your mentor" : "Mentor"} className="apx-ws-mentor" labelledBy="apx-ws-mentor-title">
-        <ApplicationMentor key={app.id} application={app} />
-      </AppsCard>
+      <ApplicationMentor key={app.id} application={app} />
     ));
+  const hasFeedback = linkedEssays.some((essay) => getMentorFeedbackText(essay.mentorFeedback));
 
   return (
     <AppsPage
-      back={{ label: "All applications", to: returnTo }}
+      back={{ label: "My applications", to: returnTo }}
       title={header ? header.title : "Application"}
       titleAside={app && <ApplicationStatusPill status={app.status} />}
       subtitle={header?.subtitle}
@@ -441,29 +416,6 @@ export function ApplicantApplicationPage() {
         >
           {app && (
             <>
-              {!["researching", "applying"].includes(app.status) && (
-                <section
-                  className="satx-card apx-ws-outcome"
-                  aria-label="Application outcome tracking"
-                >
-                  <Tile
-                    icon={app.status === "accepted" ? CheckCircle2 : ["submitted", "under_review"].includes(app.status) ? Hourglass : Info}
-                    tone={app.status === "accepted" ? "ok" : app.status === "rejected" ? "muted" : "info"}
-                  />
-                  <div className="apx-ws-outcome__text">
-                    <h2>
-                      {["submitted", "under_review"].includes(app.status)
-                        ? "Track your outcome"
-                        : `Decision: ${applicationStatusLabels[app.status] ?? app.status}`}
-                    </h2>
-                    <p>
-                      {["submitted", "under_review"].includes(app.status)
-                        ? "Record updates from the university as they arrive."
-                        : "Keep your decision and next steps up to date."}
-                    </p>
-                  </div>
-                </section>
-              )}
               <ViewTabs
                 className="satx-seg apx-ws-tabs"
                 ariaLabel="Application sections"
@@ -497,7 +449,7 @@ export function ApplicantApplicationPage() {
                   main={
                     <>
                       {rows.length > 0 && (
-                        <ProgressCard app={app} facts={facts} rows={rows} />
+                        <ProgressCard app={app} officialDeadline={facts.officialDeadline} rows={rows} />
                       )}
                       <section
                         className="satx-card apx-card apx-ws-checklist"
@@ -506,9 +458,8 @@ export function ApplicantApplicationPage() {
                         <ApplicationRequirements
                           compact
                           heading="Requirements"
-                          description={`What ${name} asks for, grouped. Tick items off as you finish them.`}
                           setup={
-                            app.status === "applying"
+                            isOpen(app.status)
                               ? {
                                   programName:
                                     app.major ||
@@ -517,14 +468,7 @@ export function ApplicantApplicationPage() {
                                       : undefined),
                                   renderProgramLink: (children) => (
                                     <Link
-                                      className="application-checklist-step"
-                                      aria-label={
-                                        app.major ||
-                                        app.programId ||
-                                        app.undergraduateDegreeId
-                                          ? "Edit program"
-                                          : "Choose a program"
-                                      }
+                                      className="satx-btn satx-btn--outline"
                                       to={`${editPath}#major`}
                                       state={returnState}
                                     >
@@ -533,11 +477,6 @@ export function ApplicantApplicationPage() {
                                   ),
                                 }
                               : undefined
-                          }
-                          actions={
-                            <Link className="satx-link apx-ws-docs" to="/student-hub/documents">
-                              <FileText size={15} aria-hidden /> Documents
-                            </Link>
                           }
                           rowAction={(row, group) => {
                             if (group === "Essays & writing") {
@@ -569,9 +508,9 @@ export function ApplicantApplicationPage() {
                                 <Link
                                   className="satx-btn satx-btn--outline satx-btn--sm"
                                   to="/student-hub/documents"
-                                  aria-label={`Add a file: ${row.title}`}
+                                  aria-label={`Open documents: ${row.title}`}
                                 >
-                                  Add file
+                                  Open documents
                                 </Link>
                               );
                             return null;
@@ -591,7 +530,13 @@ export function ApplicantApplicationPage() {
                   }
                   side={
                     <>
-                      {keyDates}
+                      <KeyDates
+                        app={app}
+                        facts={facts}
+                        nextTask={nextTask}
+                        setDateTo={`${editPath}#deadline`}
+                        returnState={returnState}
+                      />
                       {notesCard(true)}
                       {support}
                     </>
@@ -605,8 +550,7 @@ export function ApplicantApplicationPage() {
                     <AppsCard
                       className="apx-ws-writing"
                       labelledBy="apx-ws-writing-title"
-                      title={`Essays for ${name}`}
-                      meta="Drafts are saved in Essays and linked to this application."
+                      title="Essays"
                       action={
                         <Link
                           className="satx-btn satx-btn--outline satx-btn--sm"
@@ -621,7 +565,7 @@ export function ApplicantApplicationPage() {
                       ) : essays.isError ? (
                         <Alert
                           type="warning"
-                          message="Writing could not be loaded."
+                          message="Essays could not be loaded."
                           action={
                             <Button onClick={() => essays.refetch()}>
                               Retry
@@ -635,36 +579,16 @@ export function ApplicantApplicationPage() {
                           ))}
                         </ul>
                       ) : (
-                        <div className="apx-ws-empty">
-                          <Tile icon={PenLine} tone="muted" size="lg" />
-                          <p>No drafts yet.</p>
-                          <span className="satx-muted">
-                            Start a draft for this application’s essays and short answers.
-                          </span>
-                        </div>
+                        <p className="apx-ws-muted">
+                          No drafts yet. Start one for each essay or short answer the university asks for.
+                        </p>
                       )}
                     </AppsCard>
                   }
                   side={
-                    <>
+                    hasFeedback && (
                       <LatestFeedback essays={linkedEssays} counselor={!!applicationCounselor} />
-                      <AppsCard title="Before you submit" labelledBy="apx-ws-tips-title" className="apx-ws-tips">
-                        <ul className="apx-ws-checks">
-                          {[
-                            "Answer the exact prompt first",
-                            "Stay within the word limit",
-                            "Make it specific to this program",
-                            applicationCounselor
-                              ? "Ask your counselor for a final read"
-                              : "Ask your mentor for a final read",
-                          ].map((tip) => (
-                            <li key={tip}>
-                              <CheckCircle2 size={16} aria-hidden /> {tip}
-                            </li>
-                          ))}
-                        </ul>
-                      </AppsCard>
-                    </>
+                    )
                   }
                 />
               )}
@@ -676,8 +600,6 @@ export function ApplicantApplicationPage() {
                       <ProgramDetails
                         app={app}
                         facts={facts}
-                        name={name}
-                        isSaved={isSaved}
                         editPath={editPath}
                         returnState={returnState}
                       />
@@ -685,14 +607,11 @@ export function ApplicantApplicationPage() {
                       <AppsCard className="apx-ws-activity">
                         <details>
                           <summary>
-                            <span>
-                              <strong>Activity</strong>
-                              <small>Status changes and checklist updates</small>
-                            </span>
+                            <strong>Activity</strong>
                           </summary>
                           <ApplicationTimeline
                             createdAt={app.createdAt}
-                            activity={app.activity}
+                            activity={readableActivity(app.activity)}
                           />
                         </details>
                       </AppsCard>
@@ -700,16 +619,14 @@ export function ApplicantApplicationPage() {
                   }
                   side={
                     <>
-                      <AppsCard title="Useful links" labelledBy="apx-ws-links-title" className="apx-ws-links">
+                      <AppsCard title="Links" labelledBy="apx-ws-links-title" className="apx-ws-links">
                         <ul className="apx-ws-linklist">
-                          {facts.portalUrl && (
-                            <ExternalRow icon={ArrowUpRight} label="Application portal" url={facts.portalUrl} />
-                          )}
-                          {facts.programUrl && (
-                            <ExternalRow icon={BookOpen} label="Program page" url={facts.programUrl} />
+                          {/* The header button already opens the portal, or this page when there is no portal. */}
+                          {facts.portalUrl && facts.programUrl && (
+                            <ExternalRow label="Program website" url={facts.programUrl} />
                           )}
                           {facts.requirementsUrl && (
-                            <ExternalRow icon={ListChecks} label="Admission requirements" url={facts.requirementsUrl} />
+                            <ExternalRow label="Admission requirements" url={facts.requirementsUrl} />
                           )}
                           {app.universityId && (
                             <li>
@@ -722,10 +639,9 @@ export function ApplicantApplicationPage() {
                                 className="apx-ws-link"
                                 to={`/student-hub/tasks?application=${encodeURIComponent(app.id)}`}
                               >
-                                <Tile icon={Clock} tone="muted" size="sm" />
                                 <span className="apx-ws-link__text">
                                   <strong>Tasks</strong>
-                                  <small>{nextTask ? `Next: ${nextTask.title}` : "Planning tasks for this application"}</small>
+                                  {nextTask && <small>Next: {nextTask.title}</small>}
                                 </span>
                                 <ArrowRight size={15} aria-hidden="true" />
                               </Link>
@@ -733,10 +649,8 @@ export function ApplicantApplicationPage() {
                           )}
                           <li>
                             <Link className="apx-ws-link" to="/student-hub/documents">
-                              <Tile icon={FileText} tone="muted" size="sm" />
                               <span className="apx-ws-link__text">
                                 <strong>Documents</strong>
-                                <small>Transcripts, scores and letters</small>
                               </span>
                               <ArrowRight size={15} aria-hidden="true" />
                             </Link>
@@ -754,11 +668,7 @@ export function ApplicantApplicationPage() {
                           />
                         )}
                       </AppsCard>
-                      {keyDates}
                       {support}
-                      <button type="button" className="apx-ws-remove" onClick={confirmArchive}>
-                        Archive this application
-                      </button>
                     </>
                   }
                 />
@@ -766,29 +676,24 @@ export function ApplicantApplicationPage() {
 
               {app.status === "applying" && (
                 <p className="apx-ws-footnote">
-                  <Info size={14} aria-hidden /> Submit through the university’s official platform.
+                  <Info size={14} aria-hidden /> TopCoach doesn’t submit applications. Submit on the university’s official platform.
                 </p>
               )}
 
               <Modal
                 rootClassName="applicant-modal apx-ws-modal"
                 width={520}
-                title={
-                  <span className="apx-ws-modal__title">
-                    Update application status
-                    <small>{[name, app.major].filter(Boolean).join(" · ")}</small>
-                  </span>
-                }
+                title="Update status"
                 open={params.get("action") === "status"}
                 onCancel={() => closeStatus()}
                 onOk={saveStatus}
                 confirmLoading={saving}
                 okText="Save status"
-                okButtonProps={{ disabled: !status || status === app.status }}
+                okButtonProps={{ disabled: !status || !statusDirty }}
                 footer={(_, { OkBtn, CancelBtn }) => (
                   <div className="apx-ws-modal__foot">
                     <p>
-                      <Info size={14} aria-hidden /> This updates your tracker only. It does not submit an application.
+                      This only updates your tracker. It doesn’t submit an application.
                     </p>
                     <CancelBtn />
                     <OkBtn />
@@ -807,7 +712,6 @@ export function ApplicantApplicationPage() {
                         saved={app.status}
                         onSelect={setStatus}
                       >
-                        <Tile icon={step.icon} tone={step.tone} size="sm" />
                         <span className="apx-ws-status__text">
                           <strong>{applicationStatusLabels[step.value]}</strong>
                           <small>{step.hint}</small>
@@ -815,32 +719,27 @@ export function ApplicantApplicationPage() {
                       </StatusOption>
                     ))}
                   </div>
-                  <p className="apx-ws-eyebrow" aria-hidden>
-                    Got a decision?
-                  </p>
+                  <p className="apx-ws-status__label">Decision</p>
                   <div className="apx-ws-status__decisions">
                     {DECISIONS.map((decision) => (
                       <StatusOption
-                        key={decision.value}
+                        key={decision}
                         chip
-                        value={decision.value}
+                        value={decision}
                         current={status ?? app.status}
                         saved={app.status}
                         onSelect={setStatus}
                       >
-                        <span className={`apx-ws-dot apx-ws-dot--${decision.tone}`} aria-hidden />
-                        {applicationStatusLabels[decision.value]}
+                        {applicationStatusLabels[decision]}
                       </StatusOption>
                     ))}
                   </div>
                 </fieldset>
                 <Form layout="vertical" className="apx-ws-status__form">
                   {(status === "submitted" || status === "under_review") && (
-                    <Form.Item
-                      label="Submission date (optional)"
-                      extra="Leave blank if the date is unknown."
-                    >
+                    <Form.Item label="Submission date (optional)" htmlFor="application-submission-date">
                       <DatePicker
+                        id="application-submission-date"
                         value={submissionDate}
                         onChange={setSubmissionDate}
                         disabledDate={(date) => date.isAfter(dayjs(), "day")}
@@ -848,13 +747,13 @@ export function ApplicantApplicationPage() {
                     </Form.Item>
                   )}
                   <Form.Item
-                    label="Notes (optional)"
+                    label="Add a private note (optional)"
                     htmlFor="application-status-notes"
                   >
                     <Input.TextArea
                       id="application-status-notes"
-                      aria-label="Notes (optional)"
-                      rows={3}
+                      aria-label="Add a private note (optional)"
+                      rows={2}
                       placeholder="e.g. Interview invite arrived by email"
                       value={notes}
                       onChange={(event) => setNotes(event.target.value)}
@@ -899,76 +798,73 @@ function StatusOption({
         checked={on}
         onChange={() => onSelect(value)}
       />
+      {!chip && <span className="apx-ws-option__radio" aria-hidden />}
       {children}
       {saved === value && <span className="apx-ws-option__now">Current</span>}
-      {!chip && <span className="apx-ws-option__radio" aria-hidden />}
     </label>
   );
 }
 
 function ProgressCard({
   app,
-  facts,
+  officialDeadline,
   rows,
 }: {
   app: CollegeApplication;
-  facts: ProgramFacts;
+  officialDeadline?: string;
   rows: ReturnType<typeof requirementRows>;
 }) {
-  const left = rows.filter((row) => !row.completed);
-  const done = rows.length - left.length;
-  const deadline = app.deadline || facts.officialDeadline;
-  const days = daysUntil(deadline);
-  const titles = left.slice(0, 2).map((row) => row.title);
-  const platform = app.applicationType ? PLATFORM[app.applicationType] : undefined;
+  const done = rows.filter((row) => row.completed).length;
+  const left = rows.length - done;
+  const plan = daysUntil(app.deadline);
+  const official = daysUntil(officialDeadline);
+  // Count down to whichever date comes first.
+  const planFirst = !!plan && (!official || plan.days <= official.days);
+  const due = isOpen(app.status) ? (planFirst ? plan : official) : null;
+  const dateName = planFirst ? "Your planning date" : "The official deadline";
   return (
     <section className="satx-card apx-ws-progress" aria-labelledby="apx-ws-progress-title">
       <FsRing
-        size={124}
-        value={rows.length ? done / rows.length : 0}
+        size={84}
+        value={done / rows.length}
         label={`${done}/${rows.length}`}
-        caption="ready"
         ariaLabel={`${done} of ${rows.length} requirements done`}
       />
       <div className="apx-ws-progress__body">
         <h2 id="apx-ws-progress-title">
-          {left.length
-            ? `${plural(left.length, "thing")} left${deadline && days && days.days >= 0 ? ` before ${displayDate(deadline)}` : ""}`
-            : "Every requirement is ticked off"}
+          {!left
+            ? "All requirements done"
+            : isOpen(app.status)
+              ? `${plural(left, "requirement")} left`
+              : `${done} of ${rows.length} requirements done`}
         </h2>
-        <p>
-          {left.length
-            ? `Next: ${titles.join(" and ")}${left.length > 2 ? ` and ${left.length - 2} more` : ""}.`
-            : app.status === "applying"
-              ? "When you have submitted through the university, update the status here."
-              : "Keep your status up to date as you hear back."}
-        </p>
-        <div className="apx-ws-chips">
-          {days && (
-            <span className={`apx-ws-chip${days.days < 0 ? " is-late" : ""}`}>
-              <CalendarClock size={14} aria-hidden />
-              {days.days > 1
-                ? `${days.days} days left`
-                : days.days >= 0
-                  ? `Due ${days.label}`
-                  : `Date passed ${days.label}`}
-            </span>
-          )}
-          {facts.fee && (
-            <span className="apx-ws-chip">
-              <FileText size={14} aria-hidden /> Fee {facts.fee}
-            </span>
-          )}
-          {platform && (
-            <span className="apx-ws-chip">
-              <ArrowUpRight size={14} aria-hidden /> {platform}
-            </span>
-          )}
-        </div>
+        {!left && app.status === "applying" ? (
+          <p>Once you have submitted, update your status.</p>
+        ) : (
+          left > 0 && due && (
+            <p className={due.days < 0 ? "is-late" : undefined}>
+              {dateName} {due.days < 0 ? "was" : "is"} {due.label}.
+            </p>
+          )
+        )}
       </div>
     </section>
   );
 }
+
+/** Timeline labels print the raw status, so give them the names used on screen. */
+const readableActivity = (activity: CollegeApplication["activity"]) =>
+  activity?.map((event) =>
+    event.type === "status_changed" && typeof event.payload?.to === "string"
+      ? {
+          ...event,
+          payload: {
+            ...event.payload,
+            to: applicationStatusLabels[event.payload.to] ?? event.payload.to,
+          },
+        }
+      : event,
+  );
 
 type KeyDate = { id: string; iso: string; title: string; meta: string; done?: boolean; plan?: boolean };
 
@@ -978,14 +874,12 @@ function KeyDates({
   nextTask,
   setDateTo,
   returnState,
-  universityName,
 }: {
   app: CollegeApplication;
   facts: ProgramFacts;
   nextTask?: { title: string; dueDate?: string | null };
-  setDateTo?: string;
+  setDateTo: string;
   returnState: unknown;
-  universityName: string;
 }) {
   const entries: KeyDate[] = [];
   const add = (id: string, value: string | null | undefined, title: string, meta?: string, extra?: Partial<KeyDate>) => {
@@ -994,49 +888,79 @@ function KeyDates({
     const rel = daysFrom(iso)?.label;
     entries.push({ id, iso, title, meta: [rel, meta].filter(Boolean).join(" · "), ...extra });
   };
-  if (["researching", "applying"].includes(app.status))
-    add("plan", app.deadline, "Your planning date", undefined, { plan: true });
-  add("official", facts.officialDeadline, "Official deadline", facts.deadlineNote, { plan: true });
+  const open = isOpen(app.status);
+  if (open) {
+    add("plan", app.deadline, "Planning date", undefined, { plan: true });
+    add(
+      "official",
+      facts.officialDeadline,
+      "Official deadline",
+      [facts.deadlineNote, "confirm on the university website"].filter(Boolean).join(" · "),
+      { plan: true },
+    );
+  }
   add("submitted", app.submittedAt, "Submitted", undefined, { done: true });
   if (nextTask) add("task", nextTask.dueDate, nextTask.title, "Next task");
   entries.sort((a, b) => a.iso.localeCompare(b.iso));
   const hot = entries.find((entry) => entry.plan && (daysFrom(entry.iso)?.days ?? -1) >= 0);
+  if (!open && !entries.length) return null;
   return (
     <AppsCard
       title="Key dates"
-      meta={`Planning dates · confirm with ${universityName}`}
+      action={
+        open && (
+          <Link className="satx-link apx-ws-edit" to={setDateTo} state={returnState}>
+            {app.deadline ? "Edit" : "Set planning date"}
+          </Link>
+        )
+      }
       labelledBy="apx-ws-dates-title"
       className="apx-ws-dates"
     >
       {entries.length ? (
         <ul className="fs-list fs-list--tight apx-ws-datelist">
           {entries.map((entry) => {
-            const past = (daysFrom(entry.iso)?.days ?? 0) < 0;
+            const past = !entry.done && (daysFrom(entry.iso)?.days ?? 0) < 0;
+            // The student can still act on their own dates; a passed official deadline is only a fact.
+            const overdue = past && entry.id !== "official";
             return (
-              <li key={entry.id} className={`fs-row${past && !entry.done ? " is-past" : ""}`}>
+              <li key={entry.id} className={`fs-row${past && !overdue ? " is-past" : ""}`}>
                 <DateTile iso={entry.iso} hot={entry === hot} />
                 <span className="fs-row__main">
                   <span className="fs-row__title">{entry.title}</span>
-                  <span className={`fs-row__meta${entry === hot ? " is-hot" : ""}`}>{entry.meta}</span>
+                  <span className={`fs-row__meta${entry === hot || overdue ? " is-hot" : ""}`}>
+                    {overdue ? `Overdue · ${entry.meta}` : entry.meta}
+                  </span>
                 </span>
-                {(entry.done || (past && entry.id !== "task")) && (
-                  <CheckCircle2 className="apx-ws-datelist__done" size={17} aria-label="Passed" />
+                {entry.done && (
+                  <CheckCircle2 className="apx-ws-datelist__done" size={17} aria-hidden />
                 )}
               </li>
             );
           })}
         </ul>
       ) : (
-        <p className="apx-ws-muted">
-          No dates yet.{" "}
-          {setDateTo && (
-            <Link className="satx-link" to={setDateTo} state={returnState}>
-              Set planning date
-            </Link>
-          )}
-        </p>
+        <p className="apx-ws-muted">Choose the day you want this application ready to submit.</p>
       )}
+      <LatePlanWarning app={app} officialDeadline={facts.officialDeadline} />
     </AppsCard>
+  );
+}
+
+/** Only shown when the student's own date would miss, or land on, the real deadline. */
+function LatePlanWarning({ app, officialDeadline }: { app: CollegeApplication; officialDeadline?: string }) {
+  const plan = localIso(app.deadline);
+  const official = localIso(officialDeadline);
+  if (!isOpen(app.status) || !plan || !official) return null;
+  const late = Math.round((Date.parse(plan) - Date.parse(official)) / 86_400_000);
+  if (late < 0) return null;
+  return (
+    <p className="apx-ws-notice" role="note">
+      <TriangleAlert size={16} aria-hidden />
+      {late === 0
+        ? "Your planning date is the day of the official deadline. Plan to finish a few days earlier."
+        : `Your planning date is ${plural(late, "day")} after the official deadline. Move it earlier.`}
+    </p>
   );
 }
 
@@ -1055,22 +979,20 @@ function NotesCard({
 }) {
   const sections = [
     ["Why this program?", app.whyThisSchool],
-    [counselor ? "Shared notes" : "Shared with mentors", app.sharedNotes],
+    ["Shared notes", app.sharedNotes],
     ["Private notes", app.notes],
   ].filter((entry): entry is [string, string] => Boolean(entry[1]?.trim()));
   const hasNotes = sections.length > 0;
+  if (compact && !hasNotes) return null;
   return (
     <section
       className={`satx-card apx-card apx-ws-notes${compact ? " is-compact" : ""}`}
       aria-label="Application notes"
     >
       <div className="satx-card-head apx-card__head">
-        <div>
-          <h2>{compact ? "Notes" : "Why this program & notes"}</h2>
-          <p className="satx-muted">Keep your story consistent across essays.</p>
-        </div>
+        <h2>Notes</h2>
         <Link className="satx-link apx-ws-edit" to={editTo} state={returnState}>
-          {hasNotes ? "Edit" : "Add note"}
+          {hasNotes ? "Edit" : "Add notes"}
         </Link>
       </div>
       {hasNotes ? (
@@ -1081,7 +1003,7 @@ function NotesCard({
           </div>
         ))
       ) : (
-        <p className="apx-ws-muted">Keep your reasons for applying and questions here.</p>
+        <p className="apx-ws-muted">Write down why you want this program and what you still need to ask.</p>
       )}
     </section>
   );
@@ -1090,15 +1012,11 @@ function NotesCard({
 function ProgramDetails({
   app,
   facts,
-  name,
-  isSaved,
   editPath,
   returnState,
 }: {
   app: CollegeApplication;
   facts: ProgramFacts;
-  name: string;
-  isSaved: boolean;
   editPath: string;
   returnState: unknown;
 }) {
@@ -1108,34 +1026,31 @@ function ProgramDetails({
     </Link>
   );
   const fields: [string, ReactNode][] = [
-    ["University", name],
-    ...(facts.location ? [["Location", facts.location] as [string, ReactNode]] : []),
     ["Program", app.major || (app.programId || app.undergraduateDegreeId ? "Linked program" : choose("major", "Choose a program"))],
     ["Degree", app.degreeLevel === "master" ? "Master’s" : "Bachelor’s"],
-    ["Intake", app.intake || (isSaved ? choose("intake", "Choose intake") : "Not set")],
-    ...(app.category ? [["List category", CATEGORY[app.category] ?? app.category] as [string, ReactNode]] : []),
-    ["Your planning date", app.deadline ? displayDate(app.deadline) : isSaved ? choose("deadline", "Set planning date") : "Not set"],
+    ["Intake", app.intake || choose("intake", "Choose intake")],
+    ...(app.category ? [["Category", CATEGORY[app.category] ?? app.category] as [string, ReactNode]] : []),
+    ...(app.deadline || isOpen(app.status)
+      ? [["Planning date", app.deadline ? displayDate(app.deadline) : choose("deadline", "Set planning date")] as [string, ReactNode]]
+      : []),
     ...(facts.officialDeadline
-      ? [["Official deadline", `${displayDate(facts.officialDeadline)} · confirm on the university website`] as [string, ReactNode]]
+      ? [["Official deadline", `${displayDate(facts.officialDeadline)}${isOpen(app.status) ? " · confirm on the university website" : ""}`] as [string, ReactNode]]
       : []),
     ...(app.applicationType ? [["Application platform", PLATFORM[app.applicationType] ?? app.applicationType] as [string, ReactNode]] : []),
     ...(facts.fee ? [["Application fee", facts.fee] as [string, ReactNode]] : []),
-    ...(!["researching", "applying"].includes(app.status)
+    ...(facts.location ? [["Location", facts.location] as [string, ReactNode]] : []),
+    ...(!isOpen(app.status)
       ? [["Submitted", app.submittedAt ? displayDate(app.submittedAt) : "Not recorded"] as [string, ReactNode]]
       : []),
   ];
-  const plan = localIso(app.deadline);
-  const official = localIso(facts.officialDeadline);
-  const gap = plan && official ? Math.round((Date.parse(official) - Date.parse(plan)) / 86_400_000) : null;
   return (
     <AppsCard
-      title={isSaved ? "Your plan" : "Program"}
-      meta="The basics of this application"
+      title="Application details"
       labelledBy="apx-ws-program-title"
       className="apx-ws-program"
       action={
         <Link className="satx-btn satx-btn--outline satx-btn--sm" to={editPath} state={returnState}>
-          <PenLine size={14} aria-hidden /> {isSaved ? "Edit details" : "Edit plan"}
+          Edit details
         </Link>
       }
     >
@@ -1147,16 +1062,7 @@ function ProgramDetails({
           </div>
         ))}
       </dl>
-      {gap !== null && (
-        <p className={`apx-ws-notice apx-ws-notice--${gap > 0 ? "ok" : "warn"}`} role="note">
-          {gap > 0 ? <ShieldCheck size={16} aria-hidden /> : <TriangleAlert size={16} aria-hidden />}
-          {gap > 0
-            ? `Your planning date is ${plural(gap, "day")} before the official deadline. That’s a good buffer.`
-            : gap === 0
-              ? "Your planning date is the official deadline day. Plan to finish a few days earlier."
-              : `Your planning date is ${plural(-gap, "day")} after the official deadline. Move it earlier so you don’t miss it.`}
-        </p>
-      )}
+      <LatePlanWarning app={app} officialDeadline={facts.officialDeadline} />
     </AppsCard>
   );
 }
@@ -1172,7 +1078,6 @@ function EssayCard({ essay }: { essay: StudentEssay }) {
   return (
     <li className="apx-ws-essay">
       <div className="apx-ws-essay__top">
-        <Tile icon={PenLine} tone={tone === "ok" ? "ok" : tone === "info" ? "info" : "brand"} size="sm" />
         <div className="apx-ws-essay__id">
           <Link className="apx-ws-essay__title" to={`${to}${feedback ? "?feedback=mentor" : ""}`} title={title}>
             {title}
@@ -1205,7 +1110,6 @@ function EssayCard({ essay }: { essay: StudentEssay }) {
             to={to}
             aria-label={`${writing ? "Continue writing" : "Open essay"}: ${title}`}
           >
-            {writing ? <PenLine size={14} aria-hidden /> : <ArrowRight size={14} aria-hidden />}
             {writing ? "Continue writing" : "Open essay"}
           </Link>
         </div>
@@ -1238,17 +1142,16 @@ function LatestFeedback({ essays, counselor }: { essays: StudentEssay[]; counsel
       </div>
       <blockquote className="apx-ws-feedback__quote">“{getMentorFeedbackText(fb)}”</blockquote>
       <Link className="satx-btn satx-btn--outline satx-btn--sm" to={`/student-hub/essays/${latest.id}?feedback=mentor`}>
-        Open feedback
+        Read feedback
       </Link>
     </AppsCard>
   );
 }
 
-function ExternalRow({ icon, label, url }: { icon: LucideIcon; label: string; url: string }) {
+function ExternalRow({ label, url }: { label: string; url: string }) {
   return (
     <li>
       <a className="apx-ws-link" href={url} target="_blank" rel="noopener noreferrer">
-        <Tile icon={icon} tone="muted" size="sm" />
         <span className="apx-ws-link__text">
           <strong>{label}</strong>
           <small>{hostOf(url)}</small>
@@ -1288,10 +1191,9 @@ function ApplicationSourceLink({ app }: { app: CollegeApplication }) {
         : `/student-hub/applications/${app.id}/edit`;
   return (
     <Link className="apx-ws-link" to={href}>
-      <Tile icon={BookOpen} tone="muted" size="sm" />
       <span className="apx-ws-link__text">
-        <strong>{degree || major || app.programId ? "Program details" : "View university"}</strong>
-        <small>In TopCoach</small>
+        <strong>{degree || major ? "Program page" : "University page"}</strong>
+        <small>On TopCoach</small>
       </span>
       <ArrowRight size={15} aria-hidden="true" />
     </Link>

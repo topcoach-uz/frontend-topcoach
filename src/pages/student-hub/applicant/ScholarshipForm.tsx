@@ -1,17 +1,16 @@
 import { useState } from "react";
-import { DatePicker, Form, Input, InputNumber, Select } from "antd";
+import { Checkbox, DatePicker, Form, Input, InputNumber, Select } from "antd";
 import type { FormInstance } from "antd";
 import type { Dayjs } from "dayjs";
+import { CalendarDays, ChevronDown } from "lucide-react";
 import type { CreateScholarshipApplicationRequest } from "src/app/services/student-hub/types";
 import { useUnsavedApplicationChanges } from "./useUnsavedApplicationChanges";
 import { daysFrom } from "./applications/applicationsKit";
 import {
-  ChoiceGroup,
   FieldLabel,
   FieldRow,
   FormFooter,
   FormSection,
-  ToggleChip,
 } from "./applications/formParts";
 
 export const scholarshipStatuses = [
@@ -33,7 +32,14 @@ export const scholarshipTypes = [
   { value: "major", label: "Major-specific" },
   { value: "other", label: "Other" },
 ];
+/** Same words as applications where the meaning is the same. */
+const STATUS_LABELS: Record<string, string> = {
+  researching: "Saved for later",
+  applying: "Preparing",
+  rejected: "Not accepted",
+};
 export const scholarshipLabel = (value: string) =>
+  STATUS_LABELS[value] ??
   value.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 export type ScholarshipFormValues = Omit<
   CreateScholarshipApplicationRequest,
@@ -41,10 +47,15 @@ export type ScholarshipFormValues = Omit<
 > & { applicationDeadline?: Dayjs | null };
 type Values = ScholarshipFormValues;
 
+const caret = <ChevronDown size={16} aria-hidden />;
+
 function deadlineHint(deadline?: Dayjs | null) {
-  const rel = deadline ? daysFrom(deadline.format("YYYY-MM-DD")) : null;
-  if (!rel) return "Leave blank if the deadline isn’t confirmed yet.";
-  if (rel.days < 0) return `This date has passed (${rel.label}).`;
+  const rel = deadline ? daysFrom(deadline.toISOString()) : null;
+  if (!rel) return undefined;
+  if (rel.days < 0)
+    return (
+      <span className="apx-hint--warn">This date has passed ({rel.label}).</span>
+    );
   return `Due ${rel.label}. Confirm it with the organization.`;
 }
 
@@ -106,51 +117,62 @@ export default function ScholarshipForm({
         }
       }}
     >
-      <FormSection n={1} title="Scholarship">
+      <FormSection title="Scholarship">
         <FieldRow>
           <Form.Item
             name="scholarshipName"
             label="Scholarship name"
-            rules={[{ required: true, whitespace: true, max: 255 }]}
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                message: "Enter the scholarship name.",
+              },
+            ]}
           >
             <Input maxLength={255} placeholder="e.g. Global Scholars Award" />
           </Form.Item>
           <Form.Item
             name="organization"
             label="Organization"
-            rules={[{ required: true, whitespace: true, max: 255 }]}
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                message: "Enter the organization offering it.",
+              },
+            ]}
           >
             <Input
               maxLength={255}
-              placeholder="University, foundation or organization"
+              placeholder="e.g. a university or foundation"
             />
           </Form.Item>
         </FieldRow>
-        <Form.Item
-          name="scholarshipType"
-          label={<FieldLabel optional>Scholarship type</FieldLabel>}
-        >
-          <ChoiceGroup
-            variant="chips"
-            allowClear
-            aria-label="Scholarship type"
-            options={scholarshipTypes}
-          />
-        </Form.Item>
-        <Form.Item name="status" label="Status" rules={[{ required: true }]}>
-          <Select
-            options={scholarshipStatuses.map((value) => ({
-              value,
-              label: scholarshipLabel(value),
-            }))}
-          />
-        </Form.Item>
+        <FieldRow>
+          <Form.Item
+            name="scholarshipType"
+            label={<FieldLabel optional>Type</FieldLabel>}
+          >
+            <Select
+              allowClear
+              suffixIcon={caret}
+              placeholder="Choose a type"
+              options={scholarshipTypes}
+            />
+          </Form.Item>
+          <Form.Item name="status" label="Status" rules={[{ required: true }]}>
+            <Select
+              suffixIcon={caret}
+              options={scholarshipStatuses.map((value) => ({
+                value,
+                label: scholarshipLabel(value),
+              }))}
+            />
+          </Form.Item>
+        </FieldRow>
       </FormSection>
-      <FormSection
-        n={2}
-        title="Funding & deadline"
-        hint="You can save this scholarship while the amount or deadline is still unknown."
-      >
+      <FormSection title="Funding and deadline">
         <FieldRow>
           <Form.Item
             name="amount"
@@ -161,7 +183,7 @@ export default function ScholarshipForm({
               max={9999999999.99}
               precision={2}
               style={{ width: "100%" }}
-              placeholder="Not confirmed yet"
+              placeholder="e.g. 5000"
             />
           </Form.Item>
           <Form.Item
@@ -188,20 +210,19 @@ export default function ScholarshipForm({
           label={<FieldLabel optional>Application deadline</FieldLabel>}
           extra={deadlineHint(deadline)}
         >
-          <DatePicker format="ddd D MMM YYYY" />
+          <DatePicker
+            format="ddd D MMM YYYY"
+            suffixIcon={<CalendarDays size={16} aria-hidden />}
+          />
         </Form.Item>
       </FormSection>
-      <FormSection n={3} title="What it needs">
-        <Form.Item
-          name="essayRequired"
-          valuePropName="checked"
-          extra="Tick what applies. Add the details below."
-        >
-          <ToggleChip>Essay required</ToggleChip>
+      <FormSection title="Requirements and notes">
+        <Form.Item name="essayRequired" valuePropName="checked">
+          <Checkbox>Essay required</Checkbox>
         </Form.Item>
         <Form.Item
           name="eligibility"
-          label={<FieldLabel optional>Eligibility requirements</FieldLabel>}
+          label={<FieldLabel optional>Eligibility</FieldLabel>}
         >
           <Input.TextArea rows={3} maxLength={10000} />
         </Form.Item>
@@ -209,7 +230,7 @@ export default function ScholarshipForm({
           name="essayPrompt"
           label={
             <FieldLabel optional>
-              Application requirements / essay prompt
+              Application requirements or essay prompt
             </FieldLabel>
           }
         >
@@ -223,7 +244,6 @@ export default function ScholarshipForm({
         </Form.Item>
       </FormSection>
       <FormFooter
-        note="You can change all of this later."
         cancelDisabled={saving}
         onCancel={() => {
           if (canLeave()) onCancel();

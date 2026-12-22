@@ -28,19 +28,18 @@ describe("workspace requirement visibility", () => {
     expect(completed).toContain(done.title);
     expect(html).not.toMatch(/<details[^>]*\sopen(?:=|\s|>)/);
   });
-  it("reports the unfinished count rather than a completion fraction", () => {
+  it("leaves the count to the progress card", () => {
     const html = render([
       done,
       pending,
       { ...pending, id: "second", title: "Request reference" },
     ]);
-    expect(html).toContain("2 remaining");
-    expect(html).toContain('aria-label="2 requirements remaining"');
+    expect(html).toContain("Request reference");
+    expect(html).not.toContain("remaining");
     expect(html).not.toContain("1/3");
   });
   it("keeps completed work available when every requirement is done", () => {
     const html = render([done]);
-    expect(html).not.toContain("0 remaining");
     expect(html).not.toContain("All requirements complete.");
     expect(html).toContain("Checklist complete · 1 item");
     expect(html).toContain(done.title);
@@ -62,26 +61,24 @@ describe("workspace requirement visibility", () => {
 describe("new application checklist setup", () => {
   const setup = (programName?: string, items: (typeof pending)[] = []) => renderToStaticMarkup(
     <ApplicationRequirements compact requirements={{ custom: { items } }} onSave={async () => undefined}
-      setup={{ programName, renderProgramLink: (children) => <a className="application-checklist-step" aria-label={programName ? "Edit program" : "Choose program"} href="/edit#major">{children}</a> }} />,
+      setup={{ programName, renderProgramLink: (children) => <a href="/edit#major">{children}</a> }} />,
   );
   it("guides an empty application to choose its program and add real requirements", () => {
     const html = setup();
-    expect(html).toContain("Choose program");
+    expect(html).toContain("Choose a program");
     expect(html).toContain("Add requirements");
     expect(html).toContain("official requirements");
     expect(html).not.toContain("No requirements added yet.");
     expect(html).not.toContain('aria-label="Edit checklist"');
   });
-  it("acknowledges the selected program while leaving requirements actionable", () => {
+  it("drops the program prompt once a program is chosen", () => {
     const html = setup("Economics");
-    expect(html).toContain("Program selected");
-    expect(html).toContain("Economics");
+    expect(html).not.toContain("Choose a program");
     expect(html).toContain("Add requirements");
   });
   it("replaces setup guidance with the checklist once requirements exist", () => {
     const html = setup("Economics", [pending]);
     expect(html).toContain(pending.title);
-    expect(html).toContain("1 remaining");
     expect(html).not.toContain("Build your application checklist");
   });
 });

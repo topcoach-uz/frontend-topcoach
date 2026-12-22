@@ -1,5 +1,6 @@
 import React from 'react';
 import { Timeline, Typography } from 'antd';
+import { appLocale } from '../../applicant/applicantDate';
 import UnifiedIcon from '../../../../components/common/icons/UnifiedIcon';
 import type { ApplicationActivityEvent } from '../../../../app/services/student-hub/types';
 
@@ -8,7 +9,7 @@ const { Text } = Typography;
 function formatDate(iso: string): string {
   try {
     const d = new Date(iso);
-    return d.toLocaleDateString(undefined, {
+    return d.toLocaleString(appLocale(), {
       month: 'short',
       day: 'numeric',
       year: 'numeric',

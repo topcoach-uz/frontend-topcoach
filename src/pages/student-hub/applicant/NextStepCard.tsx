@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useGetLatestMm3ReportQuery, useGetMajorMatchStatusQuery } from "src/app/services/student-hub/majorMatchApi";
 import { useGetCollegeApplicationsQuery } from "src/app/services/student-hub/applicationTrackingApi";
 import { useGetStudentEssaysQuery } from "src/app/services/student-hub/essayManagementApi";
@@ -39,13 +39,11 @@ function NextStepCardContent({ current, overview, variant }: { current?: NextSte
     documentCount: documents.data?.data?.length,
   }) : null;
   if (!next || next.key === current) return null;
-  // Glass side card used by the redesigned Applications list.
   if (variant === "card")
     return <aside className="satx-card apl-next" aria-label="Suggested next step">
-      <span className="apl-next__eyebrow"><Sparkles size={13} aria-hidden /> Your next step <small>· Step {next.step} of {next.total}</small></span>
       <strong>{next.title}</strong>
       <p>{next.body}</p>
-      <Link className="satx-btn satx-btn--primary satx-btn--sm" to={next.to}>{next.cta} <ArrowRight size={15} aria-hidden="true" /></Link>
+      <Link className="satx-btn satx-btn--outline satx-btn--sm" to={next.to}>{next.cta} <ArrowRight size={15} aria-hidden="true" /></Link>
     </aside>;
   return <aside className="applicant-next-step" aria-label="Suggested next step">
     <div>

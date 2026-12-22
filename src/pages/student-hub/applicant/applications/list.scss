@@ -1,5 +1,5 @@
 // Applications list pages (/student-hub/applications): default list, Saved,
-// Scholarships, Archived, Deadline timeline, Compare and Shortlist.
+// Scholarships, Archived, Deadlines and Compare.
 // Builds on satx.scss + fs.scss + applications.scss; only list layout lives here.
 // Hover styles stay behind fine pointers; layout follows the satx container.
 
@@ -54,58 +54,6 @@
     }
   }
 
-  // ─── Summary strip ────────────────────────────────────────────────
-  .apl-summary {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    padding: 18px 8px;
-  }
-  .apl-stat {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    min-width: 0;
-    padding: 2px 18px;
-    + .apl-stat {
-      border-left: 1px solid var(--tc-line);
-    }
-    > div {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      min-width: 0;
-    }
-    > div > b {
-      color: var(--tc-ink);
-      font-size: 16px;
-      font-weight: 500;
-      line-height: 1.3;
-    }
-    > div > span {
-      display: -webkit-box;
-      overflow: hidden;
-      color: var(--tc-ink);
-      font-size: 13px;
-      line-height: 1.35;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-    }
-    > div > small {
-      color: var(--tc-muted);
-      font-size: 12px;
-      line-height: 1.35;
-      &.is-late {
-        color: var(--tc-danger);
-      }
-    }
-    &--hot {
-      b,
-      small {
-        color: var(--tc-brand);
-      }
-    }
-  }
-
   // ─── List card and toolbar ────────────────────────────────────────
   .apl-list-card {
     gap: 14px;
@@ -115,7 +63,13 @@
       padding: 2px 6px 0;
     }
   }
+  // One height for every control in the row (chips, search, sort).
+  .apl-toolbar,
+  .apl-seg {
+    --apl-control-h: 38px;
+  }
   .apl-toolbar {
+    container: apl-toolbar / inline-size;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -135,11 +89,12 @@
   .apl-search.ant-input-affix-wrapper {
     flex: 1 1 180px;
     min-width: 0;
-    height: 36px;
+    height: var(--apl-control-h);
+    min-height: 0;
     padding: 0 12px;
     border-color: var(--tc-line);
     border-radius: var(--tc-radius-pill);
-    background: rgba(255, 255, 255, 0.78);
+    background: #fff;
     box-shadow: none;
     font-size: 14px;
     .ant-input {
@@ -156,20 +111,24 @@
   }
   .apl-select.ant-select {
     min-width: 0;
-    height: 36px;
+    height: var(--apl-control-h);
+    min-height: 0;
     .ant-select-selector {
-      height: 36px;
+      height: 100%;
+      align-items: center;
       padding: 0 14px;
       border-color: var(--tc-line) !important;
       border-radius: var(--tc-radius-pill);
-      background: #fff;
+      // The workspace glass rule for AntD selects is more specific.
+      background: #fff !important;
       box-shadow: none !important;
       font-size: 14px;
       font-weight: 500;
     }
     .ant-select-selection-item {
-      line-height: 34px;
       padding-inline-end: 20px;
+      font-weight: 500;
+      line-height: calc(var(--apl-control-h) - 2px);
     }
     .ant-select-arrow {
       color: var(--tc-muted);
@@ -183,6 +142,8 @@
   .apl-seg__scroller {
     max-width: 100%;
     overflow-x: auto;
+    // A row that still scrolls ends in the pill shape, not a square cut.
+    border-radius: var(--tc-radius-pill);
     scrollbar-width: none;
     &::-webkit-scrollbar {
       display: none;
@@ -191,6 +152,8 @@
   .apl-seg {
     position: relative;
     display: inline-flex;
+    box-sizing: border-box;
+    height: var(--apl-control-h);
     gap: 2px;
     padding: 3px;
     border: 1px solid var(--fs-inset-line);
@@ -212,9 +175,10 @@
     &__btn {
       display: inline-flex;
       flex-shrink: 0;
-      align-items: center;
+      // Label and count share a baseline; the line height centres them.
+      align-items: baseline;
+      justify-content: center;
       gap: 6px;
-      height: 30px;
       padding: 0 12px;
       border: 0;
       border-radius: var(--tc-radius-pill);
@@ -222,6 +186,7 @@
       color: var(--tc-muted);
       font-size: 13.5px;
       font-weight: 500;
+      line-height: 30px;
       white-space: nowrap;
       cursor: pointer;
       transition:
@@ -231,6 +196,7 @@
         color: var(--tc-muted);
         font-size: 11.5px;
         font-weight: 600;
+        font-variant-numeric: tabular-nums;
       }
       &.is-on {
         color: var(--tc-ink);
@@ -295,12 +261,16 @@
       gap: 3px;
       min-width: 0;
     }
+    // The status always sits under the name, so names keep the full width.
     &__name {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 4px 10px;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 5px;
       min-width: 0;
+    }
+    &__pill:empty {
+      display: none;
     }
     &__link,
     &__title {
@@ -331,13 +301,14 @@
     }
     &__meta,
     &__next {
+      display: -webkit-box;
       margin: 0;
       overflow: hidden;
       color: var(--tc-muted);
       font-size: 13px;
       line-height: 1.4;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
     }
     &__next {
       color: var(--tc-text);
@@ -350,12 +321,12 @@
     }
     &__progress {
       display: flex;
-      flex: 0 0 132px;
+      flex: 0 0 96px;
       flex-direction: column;
       gap: 6px;
       min-width: 0;
       .satx-meter {
-        max-width: 120px;
+        max-width: 96px;
       }
     }
     &__ready {
@@ -369,9 +340,14 @@
         }
       }
     }
+    &__set-date {
+      position: relative;
+      z-index: 1;
+      font-size: 13.5px;
+    }
     &__date {
       display: flex;
-      flex: 0 0 124px;
+      flex: 0 0 116px;
       flex-direction: column;
       gap: 2px;
       min-width: 0;
@@ -476,9 +452,6 @@
     gap: 10px;
     padding: 36px 16px 32px;
     text-align: center;
-    > .fs-tile {
-      margin-bottom: 6px;
-    }
     h3 {
       color: var(--tc-ink);
       font-size: 17px;
@@ -491,6 +464,12 @@
     }
     .satx-btn {
       margin-top: 4px;
+    }
+    &__actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
     }
   }
 
@@ -519,16 +498,21 @@
   .apl-plan-date {
     font-size: 12.5px;
   }
-  .apl-promo {
-    align-items: flex-start;
-    h3 {
-      color: var(--tc-ink);
-      font-size: 17px;
-      font-weight: 500;
-    }
-    p {
-      font-size: 13.5px;
-      line-height: 1.5;
+  .apl-overdue {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 12px;
+    background: var(--tc-blush);
+    color: var(--tc-danger) !important;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    &:focus-visible {
+      outline: 2px solid var(--tc-brand);
+      outline-offset: 2px;
     }
   }
   .apl-next {
@@ -537,23 +521,6 @@
     align-items: flex-start;
     gap: 8px;
     padding: 20px;
-    &__eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      color: var(--tc-brand);
-      font-size: 11.5px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      small {
-        color: var(--tc-muted);
-        font-size: 11.5px;
-        font-weight: 500;
-        letter-spacing: 0;
-        text-transform: none;
-      }
-    }
     strong {
       color: var(--tc-ink);
       font-size: 16.5px;
@@ -567,119 +534,6 @@
     }
     .satx-btn {
       margin-top: 6px;
-    }
-  }
-
-  // ─── Empty hero ───────────────────────────────────────────────────
-  .apl-hero {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    padding: 44px 32px 32px;
-    text-align: center;
-    &__icon {
-      display: grid;
-      place-items: center;
-      width: 52px;
-      height: 52px;
-      margin-bottom: 4px;
-      border-radius: 16px;
-      background: var(--tc-blush);
-      color: var(--tc-brand);
-    }
-    &__eyebrow {
-      color: var(--tc-brand);
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
-    h2 {
-      color: var(--tc-ink);
-      font-size: 26px;
-      font-weight: 400;
-      letter-spacing: -0.015em;
-    }
-    &__body {
-      max-width: 520px;
-      color: var(--tc-muted);
-      font-size: 15px;
-      line-height: 1.55;
-    }
-    &__actions {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
-      margin-top: 6px;
-    }
-    &__steps {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
-      width: 100%;
-      margin: 22px 0 0;
-      padding: 0;
-      list-style: none;
-      text-align: left;
-    }
-    &__step {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding: 18px;
-      border: 1px solid var(--fs-inset-line);
-      border-radius: 18px;
-      background: var(--fs-inset);
-      box-shadow: var(--satx-inset-shadow);
-      h3 {
-        color: var(--tc-ink);
-        font-size: 15.5px;
-        font-weight: 500;
-      }
-      p {
-        color: var(--tc-muted);
-        font-size: 13.5px;
-        line-height: 1.5;
-      }
-    }
-    &__step-meta {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      color: var(--tc-brand);
-      font-size: 11.5px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
-    &__notice {
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-      width: 100%;
-      margin-top: 4px;
-      padding: 14px 18px;
-      border-radius: 16px;
-      background: var(--tc-blush);
-      color: var(--tc-brand);
-      text-align: left;
-      > span {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-      strong {
-        color: var(--tc-ink);
-        font-size: 14px;
-        font-weight: 600;
-      }
-      small {
-        color: var(--tc-muted);
-        font-size: 13px;
-        line-height: 1.45;
-      }
     }
   }
 
@@ -722,7 +576,7 @@
       }
     }
     &__details {
-      margin: 8px 0 0 58px;
+      margin: 8px 0 0;
       color: var(--tc-text);
       font-size: 13.5px;
       line-height: 1.5;
@@ -755,65 +609,28 @@
       }
     }
   }
-  .apl-add-row {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 46px;
-    border: 1.5px dashed rgba(139, 0, 0, 0.22);
-    border-radius: 16px;
-    color: var(--tc-brand) !important;
-    font-size: 14px;
-    font-weight: 600;
-    text-decoration: none;
-    transition: background-color var(--tc-dur-2) ease;
-    @media (hover: hover) and (pointer: fine) {
-      &:hover {
-        background: rgba(139, 0, 0, 0.04);
-      }
-    }
-  }
   .apl-funding {
-    gap: 14px;
-    padding: 20px;
-    .apx-card__head {
-      margin-bottom: 0;
-    }
-    &__total {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    > div {
       display: flex;
-      flex-direction: column;
-      gap: 2px;
-      b {
-        color: var(--tc-ink);
-        font-size: 30px;
-        font-weight: 400;
-        line-height: 1.15;
-        letter-spacing: -0.02em;
-      }
-      small {
-        font-size: 12.5px;
-      }
-    }
-    &__counts {
-      display: flex;
-      flex-direction: column;
-      margin: 0;
-      > div {
-        display: flex;
-        justify-content: space-between;
-        padding: 9px 0;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 0;
+      font-size: 14px;
+      + div {
         border-top: 1px solid var(--tc-line);
-        font-size: 14px;
       }
-      dt {
-        color: var(--tc-muted);
-      }
-      dd {
-        margin: 0;
-        color: var(--tc-ink);
-        font-weight: 500;
-      }
+    }
+    dt {
+      color: var(--tc-muted);
+    }
+    dd {
+      margin: 0;
+      color: var(--tc-ink);
+      font-weight: 500;
+      text-align: right;
     }
   }
 
@@ -824,8 +641,14 @@
       margin-bottom: 6px;
     }
   }
-  .apl-deadline .fs-row__end {
-    gap: 14px;
+  // The whole row opens the item.
+  .apl-deadline {
+    position: relative;
+    .fs-row__title::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
   }
   .apl-past summary {
     display: flex;
@@ -856,7 +679,8 @@
     display: grid;
     grid-template-columns: repeat(var(--comparison-count, 2), minmax(240px, 1fr));
     gap: var(--satx-gap, 20px);
-    overflow-x: auto;
+    padding-bottom: 12px;
+    overflow: auto hidden;
   }
   .apl-compare-card {
     &__head {
@@ -883,10 +707,8 @@
       }
       dt {
         color: var(--tc-muted);
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
+        font-size: 13px;
+        font-weight: 500;
       }
       dd {
         margin: 4px 0 0;
@@ -905,15 +727,35 @@
   }
 }
 
-// ─── Narrower: summary in two rows ──────────────────────────────────
-@container satx (max-width: 900px) {
+// ─── Toolbar too narrow for one row ─────────────────────────────────
+// Chips and search stack, so both rows run the full width of the card.
+@container apl-toolbar (max-width: 680px) {
   .apx {
-    .apl-summary {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      row-gap: 14px;
+    .apl-seg__scroller {
+      flex: 1 1 100%;
     }
-    .apl-stat:nth-child(3) {
-      border-left: 0;
+    .apl-seg {
+      display: flex;
+      width: max-content;
+      min-width: 100%;
+      &__btn {
+        flex: 1 0 auto;
+      }
+    }
+    .apl-toolbar__tools {
+      flex-basis: 100%;
+    }
+  }
+}
+
+// Phone: tighter chips so all four statuses fit without scrolling.
+@container apl-toolbar (max-width: 380px) {
+  .apx .apl-seg {
+    gap: 0;
+    &__btn {
+      gap: 4px;
+      padding: 0 6px;
+      font-size: 13px;
     }
   }
 }
@@ -921,45 +763,36 @@
 // ─── Phone: stacked rows become cards (Figma "Mobile list") ─────────
 @container satx (max-width: 600px) {
   .apx {
-    .apl-head-secondary,
     .apl-add-full {
       display: none;
     }
     .apl-add-short {
       display: inline;
     }
-    // Phone: a compact 2×2 grid so the list stays near the top.
-    .apl-summary {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0;
-      padding: 6px;
+    .satx-head:has(.apl-icon-btn--glass) .apx-head__title {
+      grid-area: row;
+      align-self: center;
     }
-    .apl-stat {
-      gap: 10px;
-      padding: 10px 10px;
-      + .apl-stat {
-        border-left: 0;
+    // List pages keep their one action beside the title, above the tabs.
+    .fs-head__actions:has(.apl-icon-btn--glass) {
+      display: flex;
+      flex-wrap: nowrap;
+      grid-area: row;
+      align-self: center;
+      justify-self: end;
+      width: auto;
+      margin: 0;
+      .satx-btn {
+        width: auto;
       }
-      &:nth-child(odd) {
-        border-right: 1px solid var(--tc-line);
-      }
-      &:nth-child(n + 3) {
-        border-top: 1px solid var(--tc-line);
-      }
-      > svg,
-      > .fs-tile,
-      > span:first-child:not(:only-child) {
-        display: none;
-      }
-      > div > b {
-        font-size: 14.5px;
-      }
-      > div > span {
-        font-size: 12px;
-      }
-      > div > small {
-        display: none;
-      }
+    }
+    .apl-icon-btn {
+      width: 40px;
+      height: 40px;
+    }
+    // The hint explains the disabled Compare button, so phones keep it.
+    .apl-list-card .satx-card-head > div > p.satx-muted {
+      display: block;
     }
     .apl-list-card {
       padding: 12px;
@@ -970,8 +803,18 @@
     .apl-seg__scroller {
       width: 100%;
     }
-    .apl-search.ant-input-affix-wrapper {
+    .apl-toolbar .apl-search.ant-input-affix-wrapper {
       flex: 1 1 140px;
+    }
+    .apl-toolbar__tools .apl-select {
+      flex-shrink: 0;
+    }
+    // Scholarships: search on its own row, the two selects share the next.
+    .apl-toolbar > .apl-search.ant-input-affix-wrapper {
+      flex-basis: 100%;
+    }
+    .apl-toolbar > .apl-select {
+      flex: 1 1 0;
     }
     .apl-toolbar__tools {
       flex-basis: 100%;
@@ -1015,6 +858,12 @@
       &__progress {
         flex: 1 1 96px;
       }
+      &__progress:has(.apl-row__ready--none) {
+        display: none;
+      }
+      &__set-date {
+        padding: 8px 0;
+      }
       &__date {
         flex: 0 0 auto;
         align-items: flex-end;
@@ -1040,36 +889,15 @@
     .apl-sch__top {
       flex-wrap: wrap;
       .apl-row__main {
-        flex-basis: calc(100% - 110px);
+        flex-basis: 100%;
       }
     }
     .apl-sch__facts {
-      flex: 1 1 100%;
+      flex: 1 1 0;
       order: 3;
-      padding-left: 58px;
     }
-    .apl-sch__details {
-      margin-left: 0;
-    }
-    .apl-hero {
-      padding: 32px 18px 20px;
-      h2 {
-        font-size: 22px;
-      }
-      &__steps {
-        grid-template-columns: minmax(0, 1fr);
-      }
-    }
-    .apl-deadline {
-      flex-wrap: wrap;
-      .fs-row__main {
-        flex-basis: calc(100% - 64px);
-      }
-      .fs-row__end {
-        width: 100%;
-        justify-content: space-between;
-        padding-left: 60px;
-      }
+    .apl-sch__actions {
+      order: 4;
     }
     .apl-pager {
       justify-content: space-between;

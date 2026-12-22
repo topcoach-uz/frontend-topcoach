@@ -220,7 +220,7 @@ export default function SharedApplications({
               </div>
               <Tag>{label(app.status)}</Tag>
               <div className="mc-shared-app-date">
-                <small>Planning deadline</small>
+                <small>Planning date</small>
                 <span>{formatDate(app.deadline ?? null)}</span>
               </div>
               <Space>
@@ -386,7 +386,7 @@ export default function SharedApplications({
                   <Select options={statuses} />
                 </Form.Item>
               </div>
-              <Form.Item name="deadline" label="Planning deadline">
+              <Form.Item name="deadline" label="Planning date">
                 <DatePicker style={{ width: "100%" }} />
               </Form.Item>
               <Form.Item
@@ -411,7 +411,7 @@ export default function SharedApplications({
           <>
             <p>{[viewed.major, viewed.intake].filter(Boolean).join(" · ")}</p>
             <p>
-              <Tag>{label(viewed.status)}</Tag>Planning deadline:{" "}
+              <Tag>{label(viewed.status)}</Tag>Planning date:{" "}
               {formatDate(viewed.deadline ?? null)}
             </p>
             <ApplicationRequirements

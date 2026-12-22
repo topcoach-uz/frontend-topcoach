@@ -22,7 +22,7 @@ export function displayApplicantDate(value?: string | null) {
 }
 
 /** Dates follow the app's chosen language, not the browser's. */
-function appLocale(): string {
+export function appLocale(): string {
   const lang = (i18n.language || "en").toLowerCase();
   if (lang.startsWith("ru")) return "ru-RU";
   if (lang.startsWith("uz")) return "uz-UZ";

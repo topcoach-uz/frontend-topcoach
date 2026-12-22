@@ -157,17 +157,19 @@ $ease-out: var(--tc-ease); // iOS-style deceleration
 }
 
 // While the panel is open, rail and panel join: square the touching corners
-// and keep a hairline between them.
-.applicant-shell__grid:has(.applicant-panel-slot:not(.is-collapsed)) {
-  .applicant-rail {
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
-    border-right-color: rgba(48, 43, 40, 0.06);
-  }
-  .applicant-section-panel {
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
-    border-left-color: transparent;
+// and keep a hairline between them. Below 1200px the panel is not shown.
+@media (min-width: 1200px) {
+  .applicant-shell__grid:has(.applicant-panel-slot:not(.is-collapsed)) {
+    .applicant-rail {
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+      border-right-color: rgba(48, 43, 40, 0.06);
+    }
+    .applicant-section-panel {
+      border-top-left-radius: 0;
+      border-bottom-left-radius: 0;
+      border-left-color: transparent;
+    }
   }
 }
 .applicant-section-panel {

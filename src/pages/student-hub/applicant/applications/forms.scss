@@ -10,9 +10,9 @@
   flex-direction: column;
   gap: 28px;
 
-  // Labels above fields, compact rhythm.
+  // Labels above fields. Spacing comes from the section and row gaps.
   .ant-form-item {
-    margin-bottom: 18px;
+    margin-bottom: 0;
   }
   .ant-form-item-label {
     padding-bottom: 6px !important;
@@ -33,6 +33,7 @@
     line-height: 1.45;
   }
   .ant-form-item-extra {
+    min-height: 0;
     color: var(--tc-muted, #6f6760);
   }
 
@@ -53,6 +54,7 @@
   .ant-input-affix-wrapper,
   .ant-input-number,
   .ant-picker,
+  .ant-select-single,
   .ant-select:not(.ant-select-multiple) .ant-select-selector {
     height: 46px !important;
     min-height: 46px;
@@ -76,8 +78,28 @@
   .ant-input-number-input {
     height: 44px !important;
   }
-  .ant-input-number-input {
+  .ant-input-number .ant-input-number-input-wrap .ant-input-number-input {
     padding-inline: 14px !important;
+  }
+  .ant-select-arrow,
+  .ant-picker-suffix {
+    color: var(--tc-muted, #6f6760);
+  }
+  .ant-select-arrow {
+    height: 16px;
+    margin-top: -8px;
+  }
+  .ant-checkbox-wrapper {
+    color: var(--tc-ink, #221d1a);
+    font-size: 14px;
+  }
+  .ant-checkbox-inner {
+    border: 1.5px solid rgba(48, 43, 40, 0.45) !important;
+    border-radius: 5px !important;
+  }
+  .ant-checkbox-checked .ant-checkbox-inner {
+    border-color: var(--tc-brand, #8b0000) !important;
+    background: var(--tc-brand, #8b0000) !important;
   }
   .ant-picker {
     width: 100%;
@@ -110,22 +132,20 @@
     }
   }
   .ant-input[disabled],
-  .ant-select-disabled .ant-select-selector,
+  .ant-select-disabled:not(.ant-select-multiple) .ant-select-selector,
   .ant-picker-disabled {
     background: rgba(48, 43, 40, 0.04) !important;
     color: var(--tc-muted, #6f6760);
   }
   .ant-alert {
-    margin-bottom: 16px;
+    margin-bottom: 0;
     border-radius: 14px;
   }
 }
 
 .apx-label {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
   &__opt {
+    margin-left: 8px;
     color: var(--tc-muted, #6f6760);
     font-size: 12px;
     font-style: normal;
@@ -133,20 +153,20 @@
   }
 }
 
-// Numbered sections
 .apx-fsec {
   display: flex;
   flex-direction: column;
+  gap: 18px;
   min-width: 0;
   & + & {
-    padding-top: 24px;
+    padding-top: 28px;
     border-top: 1px solid rgba(48, 43, 40, 0.07);
   }
   &__title {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin: 0 0 18px !important;
+    margin: 0 !important;
     color: var(--tc-ink, #221d1a);
     font-size: 16px !important;
     font-weight: 600;
@@ -165,7 +185,7 @@
     font-weight: 700;
   }
   &__hint {
-    margin: -10px 0 16px;
+    margin: -12px 0 0;
     color: var(--tc-muted, #6f6760);
     font-size: 13px;
   }
@@ -174,25 +194,14 @@
 .apx-frow {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 16px;
+  gap: 18px 16px;
 }
 
-// Selected university confirmation tile
+// The university an existing application belongs to
 .apx-uni {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: -4px 0 18px;
-  padding: 12px 14px;
-  border: 1px solid rgba(139, 0, 0, 0.16);
-  border-radius: 14px;
-  background: rgba(248, 233, 231, 0.55);
-  animation: apx-fade-in 200ms var(--satx-out, ease-out) both;
-  &--locked {
-    margin-top: 0;
-    border-color: rgba(48, 43, 40, 0.08);
-    background: rgba(255, 255, 255, 0.72);
-  }
   &__body {
     display: flex;
     flex: 1 1 auto;
@@ -213,16 +222,6 @@
       color: var(--tc-muted, #6f6760);
       font-size: 12.5px;
     }
-  }
-  &__check {
-    flex-shrink: 0;
-    color: var(--tc-brand, #8b0000);
-  }
-}
-@keyframes apx-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
   }
 }
 
@@ -332,16 +331,6 @@
 .apx-chip {
   position: relative;
 }
-.apx-helper {
-  margin: 8px 0 0;
-  color: var(--tc-muted, #6f6760);
-  font-size: 12.5px;
-}
-
-// Helper tones for date hints
-.apx-hint--ok {
-  color: var(--tc-success, #1f7a4d);
-}
 .apx-hint--warn {
   color: var(--tc-warning, #9a5b00);
 }
@@ -351,16 +340,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding-top: 20px;
+  gap: 16px 24px;
+  padding-top: 24px;
   border-top: 1px solid rgba(48, 43, 40, 0.07);
   &__note {
+    max-width: 44ch;
     margin: 0;
     color: var(--tc-muted, #6f6760);
     font-size: 13px;
   }
   &__actions {
     display: flex;
+    flex-shrink: 0;
+    margin-left: auto;
     gap: 10px;
   }
 }
@@ -373,86 +365,6 @@
   }
 }
 
-// Side column
-.apx-eyebrow {
-  margin: 0 0 12px;
-  color: var(--tc-muted, #6f6760);
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.apx-preview__row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--satx-inset-line, rgba(48, 43, 40, 0.07));
-  border-radius: 16px;
-  background: var(--satx-inset-bg, rgba(255, 255, 255, 0.72));
-  box-shadow: var(--satx-inset-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.95));
-}
-.apx-preview__body {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-.apx-preview__title {
-  color: var(--tc-ink, #221d1a);
-  font-size: 14.5px;
-  font-weight: 600;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-.apx-preview__sub {
-  color: var(--tc-muted, #6f6760);
-  font-size: 12.5px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-.apx-preview__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-}
-.apx-preview__date {
-  color: var(--tc-brand, #8b0000);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.apx-benefits {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  li {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-  }
-  div {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-  strong {
-    color: var(--tc-ink, #221d1a);
-    font-size: 13.5px;
-    font-weight: 600;
-  }
-  span {
-    color: var(--tc-muted, #6f6760);
-    font-size: 12.5px;
-    line-height: 1.45;
-  }
-}
 .apx-checklist {
   display: flex;
   flex-direction: column;
@@ -477,28 +389,25 @@
     }
   }
 }
-.apx-side-card {
-  h2 {
-    margin: 0 0 4px;
-    font-size: 15.5px;
-    font-weight: 600;
-  }
-  > p {
-    margin: 0 0 14px;
+// Quiet archive action under the edit form
+.apx-archive {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  max-width: 760px;
+  padding-inline: 28px;
+  p {
+    margin: 0;
     color: var(--tc-muted, #6f6760);
     font-size: 13px;
-    line-height: 1.45;
   }
-  .fs-tile {
-    margin-bottom: 12px;
-  }
-}
-.apx-remove-btn {
-  align-self: flex-start;
-  color: var(--tc-brand, #8b0000) !important;
 }
 
 .apx-form-card {
+  width: 100%;
+  max-width: 760px;
   padding: 28px;
 }
 
@@ -510,14 +419,22 @@
   .apx-seg:not(.is-disabled) .apx-seg__opt:not(.is-on):hover {
     color: var(--tc-ink, #221d1a);
   }
-  .apx-remove-btn:hover:not(:disabled) {
-    border-color: rgba(139, 0, 0, 0.3) !important;
-    background: var(--tc-blush, #f8e9e7) !important;
+}
+
+// Below 16px, iOS zooms the page when a field is focused.
+@media (max-width: 640px) {
+  .apx-form {
+    .ant-input,
+    .ant-input-number-input,
+    .ant-picker-input > input,
+    .ant-select .ant-select-selector,
+    .ant-select .ant-select-selection-search-input {
+      font-size: 16px !important;
+    }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .apx-uni,
   .apx-spin {
     animation: none;
   }
@@ -537,6 +454,9 @@
   .apx-form-card {
     padding: 20px;
   }
+  .apx-archive {
+    padding-inline: 20px;
+  }
   .apx-ffoot {
     flex-direction: column-reverse;
     align-items: stretch;
@@ -545,14 +465,12 @@
     }
     &__actions {
       flex-direction: column-reverse;
+      margin-left: 0;
       .satx-btn {
         width: 100%;
         height: 46px;
       }
     }
-  }
-  .apx-side .apx-benefits-card {
-    display: none;
   }
 }
 @container apx-form (max-width: 440px) {
@@ -561,6 +479,7 @@
     align-items: stretch;
     &__actions {
       flex-direction: column-reverse;
+      margin-left: 0;
       .satx-btn {
         width: 100%;
       }
