@@ -1,4 +1,5 @@
-import { Button, message } from 'antd';
+import { Button } from 'antd';
+import { useVerificationResend } from '../useVerificationResend';
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
@@ -41,27 +42,11 @@ export default function VerificationPage() {
 
   const isVerified = verified ?? false;
 
-  const [isResendDisabled, setIsResendDisabled] = useState(false);
-  const [countdown, setCountdown] = useState(30);
+  const resend = useVerificationResend();
+  const initial = searchParams.get('delivery');
+  const delivery = resend.status ?? (initial === 'failed' || initial === 'accepted' ? initial : 'pending');
   const [isProcessing, setIsProcessing] = useState(false);
   const [verificationError, setVerificationError] = useState('');
-
-  useEffect(() => {
-    if (isResendDisabled) {
-      const timer = setInterval(() => {
-        setCountdown((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer);
-            setIsResendDisabled(false);
-            return 30;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-
-      return () => clearInterval(timer);
-    }
-  }, [isResendDisabled]);
 
   // Handle token verification
   useEffect(() => {
@@ -86,7 +71,6 @@ export default function VerificationPage() {
           }
         })
         .catch((error) => {
-          console.error('Verification error:', error);
           setVerificationError(error?.response?.data?.message || 'Verification failed. Please try again.');
           setIsProcessing(false);
         });
@@ -103,17 +87,6 @@ export default function VerificationPage() {
     return () => clearTimeout(timer);
   }, [verified, redirectTo, navigate]);
 
-  const handleResend = () => {
-    setIsResendDisabled(true);
-    api.auth
-      .resendEmail({ email })
-      .then(() => {
-        message.success('Email has been sent successfully');
-      })
-      .catch((err) => {
-        message.error(err?.response?.data?.message);
-      });
-  };
   return (
     <div className={styles.container}>
       <div className={styles.wrapper}>
@@ -140,7 +113,7 @@ export default function VerificationPage() {
               ? t('signUp.verified') 
               : verificationError 
                 ? 'Verification Failed' 
-                : t('signUp.emailSend')}
+                : t('verification.heading')}
         </CustomText>
         <CustomText
           color={colors.colorTextDescription}
@@ -153,7 +126,7 @@ export default function VerificationPage() {
               ? t('signUp.rediredToLogin')
               : verificationError
                 ? verificationError
-                : t('signUp.emailVerification').replace('{{email}}', email)}
+                : <span role="status">{t(`verification.${delivery}`, { email })}</span>}
         </CustomText>
         {isProcessing ? (
           <div style={{ textAlign: 'center', marginTop: '20px' }}>
@@ -215,11 +188,12 @@ export default function VerificationPage() {
               <Button
                 type="link"
                 className={styles.link}
-                onClick={handleResend}
-                disabled={isResendDisabled}
+                onClick={() => resend.send(email)}
+                loading={resend.busy}
+                disabled={!email || resend.busy || resend.seconds > 0}
               >
-                {isResendDisabled
-                  ? `${t('signUp.resend')} (${countdown}s)`
+                {resend.seconds > 0
+                  ? `${t('signUp.resend')} (${resend.seconds}s)`
                   : t('signUp.resend')}
               </Button>
               {t('signIn.or')}

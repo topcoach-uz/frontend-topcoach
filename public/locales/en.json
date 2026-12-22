@@ -1,4 +1,9 @@
 {
+  "verification.heading": "Verify your email",
+  "verification.accepted": "Check {{email}} and your spam folder for the verification link.",
+  "verification.pending": "We’re processing your request. Check {{email}} in a few minutes.",
+  "verification.failed": "We couldn’t send a link to {{email}}. Check the address and try again or contact support.",
+  "verification.unknown": "We couldn’t confirm the send. Check your inbox before trying again.",
   "accountNav.accountConnections": "Account & connections",
   "settings.majorMatch.description": "Discover majors that fit your strengths and interests.",
   "settings.majorMatch.start": "Start assessment",

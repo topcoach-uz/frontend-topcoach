@@ -102,6 +102,7 @@ export default function StudentRegistrationPage() {
             return;
           }
           const params = new URLSearchParams({ email });
+          if (response.data?.emailStatus) params.set('delivery', response.data.emailStatus);
           if (redirectTo) params.set('redirect', redirectTo);
           navigate(`/auth/verification?${params.toString()}`);
         })

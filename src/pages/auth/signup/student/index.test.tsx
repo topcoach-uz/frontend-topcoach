@@ -46,6 +46,14 @@ describe('Invitation password setup', () => {
     expect(state.dispatch).not.toHaveBeenCalled();
     expect(state.register.mock.calls[0][0]).not.toHaveProperty('invitationToken');
   });
+  it('offers a retry when registration succeeded but mail dispatch failed', async () => {
+    state.params.delete('invitationToken');
+    state.register.mockResolvedValue({ data: { emailVerificationRequired: true, emailStatus: 'failed' } });
+    renderToStaticMarkup(<StudentRegistrationPage />);
+    state.props.formButtonsProps.onNext();
+    await vi.waitFor(() => expect(state.navigate).toHaveBeenCalledWith('/auth/verification?email=student%40example.test&delivery=failed&redirect=%2Fjoin%2Ftoken'));
+    expect(state.dispatch).not.toHaveBeenCalled();
+  });
   it('preserves the sign-in fallback for clients receiving no session tokens', async () => {
     state.register.mockResolvedValue({ data: { emailVerificationRequired: false } });
     renderToStaticMarkup(<StudentRegistrationPage />);
