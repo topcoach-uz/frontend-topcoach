@@ -35,6 +35,10 @@ const student: MentorRosterStudent = {
   ],
 };
 describe("Mentor program identity and budgets", () => {
+  it('preserves dynamic program names and does not invent missing usage', () => {
+    expect(studentProgramLabel({ programs: [{ ...student.programs![0], program: 'custom-program', name: 'Portfolio Support' }] })).toBe('Portfolio Support');
+    expect(programHours({ usedMinutes: null })).toBe('Recorded hours unavailable');
+  });
   it("shows actual program budgets without calling every assigned student Full Support", () => {
     expect(studentProgramLabel(student)).toBe("Customized Program · Research");
     expect(studentHoursLabel(student)).toBe(

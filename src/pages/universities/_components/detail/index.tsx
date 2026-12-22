@@ -21,8 +21,10 @@ import { getUniversityFlag } from 'src/utils/countryFlags';
 import { getLocalizedText } from 'src/utils/translationUtils';
 import UniversityMajorSection from '../majors';
 import { useGetMentorsQuery } from 'src/app/services/mentors';
+import type { VerifiedProgramLink } from 'src/app/services/universities';
 
 interface IUniversityDetail extends Partial<UniversitiesSchema> {
+  verifiedProgramLinks?: VerifiedProgramLink[];
   isLoading: boolean;
   handleLike: () => void;
   handleClose: () => void;
@@ -34,6 +36,7 @@ const UniversityDetailSection = React.memo(({
   id,
   name,
   majors,
+  verifiedProgramLinks,
   isLoading,
   media,
   content,
@@ -219,7 +222,7 @@ const UniversityDetailSection = React.memo(({
         <div className={styles.majorTitle}>
           <h2>Majors</h2>
         </div>
-        <UniversityMajorSection majors={majors} isLoading={isLoading} />
+        <UniversityMajorSection majors={majors} isLoading={isLoading} verifiedProgramLinks={verifiedProgramLinks} />
         {/* <div className={styles.allMajors}>
           {majors?.map((major, index) => (
             <div key={index} className={styles.major}>

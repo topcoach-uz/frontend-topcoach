@@ -22,9 +22,10 @@ export function hours(minutes: number) {
   return `${Number((minutes / 60).toFixed(2))}h`;
 }
 export function programHours(program: {
-  usedMinutes: number;
-  allocatedMinutes: number | null;
+  usedMinutes?: number | null;
+  allocatedMinutes?: number | null;
 }) {
+  if (program.usedMinutes == null) return 'Recorded hours unavailable';
   return program.allocatedMinutes == null
     ? `${hours(program.usedMinutes)} recorded · No hour limit`
     : `${hours(program.usedMinutes)} of ${hours(program.allocatedMinutes)} used`;
@@ -33,7 +34,7 @@ export function studentProgramLabel(
   student: Pick<MentorRosterStudent, "programs" | "hasLegacyFullSupport">,
 ) {
   const labels = new Set(
-    (student.programs ?? []).map((p) => PROGRAM_LABELS[p.program]),
+    (student.programs ?? []).map((p) => p.name || PROGRAM_LABELS[p.program as AcademicProgram] || p.program),
   );
   if (student.hasLegacyFullSupport || student.programs === undefined)
     labels.add("Full Support");
@@ -46,7 +47,7 @@ export function studentHoursLabel(
   >,
 ) {
   const summaries = (student.programs ?? []).map(
-    (p) => `${PROGRAM_LABELS[p.program]}: ${programHours(p)}`,
+    (p) => `${p.name || PROGRAM_LABELS[p.program as AcademicProgram] || p.program}: ${programHours(p)}`,
   );
   if (student.hasLegacyFullSupport || student.programs === undefined) {
     summaries.push(
