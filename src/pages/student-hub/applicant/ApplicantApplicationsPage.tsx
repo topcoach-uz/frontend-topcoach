@@ -818,7 +818,7 @@ export default function ApplicantApplicationsPage() {
       <div className={`apl-stat${nextDeadline ? " apl-stat--hot" : ""}`}>
         <Tile icon={AlarmClock} size="sm" tone={nextDeadline ? "brand" : "muted"} />
         <div>
-          <b>{nextDeadline ? "Next deadline" : "No upcoming deadline"}</b>
+          <b>{nextDeadline ? "Next deadline" : "No deadlines yet"}</b>
           {nextDeadline ? (
             <>
               <span>
@@ -899,8 +899,21 @@ export default function ApplicantApplicationsPage() {
     filtering ? "matching" : collection === "saved" ? "saved" : "active"
   } ${visibleApplications.length === 1 ? "application" : "applications"}`;
 
+  // Search and sort only help once this tab has something to search.
+  const collectionHasItems = applications.some((app) =>
+    collection === "saved"
+      ? app.status === "researching"
+      : app.status !== "researching",
+  );
+  const showToolbar = collectionHasItems || filtering;
+
   const emptyList = (
     <div className="apl-empty">
+      <Tile
+        icon={filtering ? Search : collection === "saved" ? Bookmark : ListChecks}
+        size="lg"
+        tone={filtering ? "muted" : "brand"}
+      />
       <h3>
         {filtering
           ? "No matching applications"
@@ -917,7 +930,7 @@ export default function ApplicantApplicationsPage() {
       </p>
       <button
         type="button"
-        className="satx-btn satx-btn--outline satx-btn--sm"
+        className={`satx-btn ${filtering ? "satx-btn--outline" : "satx-btn--primary"}`}
         onClick={() => {
           if (filtering) updateFilters({ q: "", status: "all" });
           else if (collection === "active") navigate(tabHref("saved"));
@@ -929,6 +942,7 @@ export default function ApplicantApplicationsPage() {
           : collection === "active"
             ? "View saved choices"
             : "Explore programs"}
+        {!filtering && <ArrowRight size={16} aria-hidden />}
       </button>
     </div>
   );
@@ -994,42 +1008,50 @@ export default function ApplicantApplicationsPage() {
         ) : undefined
       }
     >
-      <div className="apl-toolbar" role="search" aria-label="Filter applications">
-        {collection === "active" && (
-          <Segmented
-            label="Application status"
-            value={statusFilter}
-            onChange={setStatusFilter}
-            options={[
-              { value: "all", label: "All" },
-              { value: "preparing", label: "Preparing" },
-              { value: "submitted", label: "Submitted" },
-              { value: "decisions", label: "Decisions" },
-            ].map((option) => ({ ...option, count: statusCounts(option.value) }))}
-          />
-        )}
-        <Input
-          className="apl-search"
-          prefix={<Search size={16} aria-hidden="true" />}
-          aria-label="Search applications"
-          placeholder="Search"
-          allowClear
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <Select
-          className="apl-select"
-          popupMatchSelectWidth={false}
-          suffixIcon={<ChevronDown size={15} aria-hidden />}
-          aria-label="Sort applications"
-          value={sort}
-          onChange={setSort}
-          options={[
-            { value: "deadline", label: "Planning date" },
-            { value: "name", label: "University name" },
-          ]}
-        />
-      </div>
+      {showToolbar && (
+        <div
+          className={`apl-toolbar${collection === "active" ? "" : " apl-toolbar--plain"}`}
+          role="search"
+          aria-label="Filter applications"
+        >
+          {collection === "active" && (
+            <Segmented
+              label="Application status"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: "all", label: "All" },
+                { value: "preparing", label: "Preparing" },
+                { value: "submitted", label: "Submitted" },
+                { value: "decisions", label: "Decisions" },
+              ].map((option) => ({ ...option, count: statusCounts(option.value) }))}
+            />
+          )}
+          <div className="apl-toolbar__tools">
+            <Input
+              className="apl-search"
+              prefix={<Search size={16} aria-hidden="true" />}
+              aria-label="Search applications"
+              placeholder="Search"
+              allowClear
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <Select
+              className="apl-select"
+              popupMatchSelectWidth={false}
+              suffixIcon={<ChevronDown size={15} aria-hidden />}
+              aria-label="Sort applications"
+              value={sort}
+              onChange={setSort}
+              options={[
+                { value: "deadline", label: "Planning date" },
+                { value: "name", label: "University name" },
+              ]}
+            />
+          </div>
+        </div>
+      )}
       <p className="satx-sr" role="status" aria-live="polite" aria-atomic="true">
         {resultText}
       </p>
