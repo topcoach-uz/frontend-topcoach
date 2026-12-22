@@ -36,7 +36,7 @@
 // Main + side columns
 .apx-cols {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 344px;
+  grid-template-columns: minmax(0, 1fr) 320px;
   align-items: start;
   gap: var(--satx-gap, 20px);
   &--single {
@@ -105,7 +105,7 @@
   }
 }
 
-@container satx (max-width: 1040px) {
+@container satx (max-width: 880px) {
   .apx-cols {
     grid-template-columns: minmax(0, 1fr);
   }
