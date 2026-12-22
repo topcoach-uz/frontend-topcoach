@@ -1,10 +1,11 @@
-import { Breadcrumb, Flex, message, Skeleton, Modal } from 'antd';
+import { Breadcrumb, message, Modal } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { MEDIA_TAGS } from 'src/app/api/Api';
 import { useGetMentorDetailQuery } from 'src/app/services/mentors';
 import { useTypedSelector } from 'src/app/store';
 import { useScreenSize } from 'src/hooks/useScreenSize';
+import { LoaderBlock } from 'src/components/loader';
 import { getLatestVideo } from 'src/utils';
 import Avatar from './_components/avatar';
 import Background from './_components/background';
@@ -495,20 +496,7 @@ const Fallback = () => {
   return (
     <main className={styles.main}>
       <div className={'container ' + styles.container}>
-        <Flex gap={50} vertical className={styles.skeletonFallback}>
-          <Flex gap={10} align="center" wrap="wrap" className={styles.skeletonHeader}>
-            <Skeleton.Avatar
-              active
-              className={styles.skeletonAvatar}
-            />
-            <Skeleton active paragraph={{ rows: 3 }} className={styles.skeletonMeta} />
-          </Flex>
-          <Skeleton active paragraph={{ rows: 4 }} />
-          <Flex gap={30} wrap="wrap" className={styles.skeletonVideos}>
-            <Skeleton.Node active className={styles.videoFallback} />
-            <Skeleton.Node active className={styles.videoFallback} />
-          </Flex>
-        </Flex>
+        <LoaderBlock minHeight={640} />
       </div>
     </main>
   );

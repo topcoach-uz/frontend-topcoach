@@ -1,0 +1,23 @@
+.ut-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  .ant-select {
+    width: 235px;
+    max-width: 100%;
+  }
+  color: #6b655f;
+  font-size: 13px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  a {
+    margin-left: auto;
+    color: #82180f;
+  }
+}
+
+@media (max-width: 760px) {
+  .ut-preview {
+    gap: 4px;
+  }
+}

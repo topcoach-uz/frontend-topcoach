@@ -27,6 +27,9 @@
   --satx-inset-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
   --satx-rw: var(--tc-warning);
 
+  // Layout responds to the space SAT Prep actually has, not the window: the
+  // My learning panel (272px) can be open or folded at any window width.
+  container: satx / inline-size;
   position: relative;
   isolation: isolate;
   display: flex;
@@ -138,8 +141,10 @@
     white-space: nowrap;
     transition: color var(--tc-dur-2) ease;
 
-    &:hover {
-      color: var(--tc-ink);
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        color: var(--tc-ink);
+      }
     }
     &.is-active {
       color: var(--tc-brand);
@@ -379,17 +384,21 @@
   &--primary {
     background: var(--tc-brand);
     color: #fff !important;
-    &:hover:not(:disabled) {
-      background: #730000;
+    @media (hover: hover) and (pointer: fine) {
+      &:hover:not(:disabled) {
+        background: #730000;
+      }
     }
   }
   &--outline {
     border-color: var(--tc-line);
     background: #fff;
     color: var(--tc-ink) !important;
-    &:hover:not(:disabled) {
-      border-color: #d6cfc6;
-      background: var(--tc-surface-tonal);
+    @media (hover: hover) and (pointer: fine) {
+      &:hover:not(:disabled) {
+        border-color: #d6cfc6;
+        background: var(--tc-surface-tonal);
+      }
     }
   }
   &--sm {
@@ -423,8 +432,10 @@
   cursor: pointer;
   transition: opacity var(--tc-dur-1) ease;
 
-  &:hover:not(:disabled) {
-    opacity: 0.78;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      opacity: 0.78;
+    }
   }
   &:disabled {
     opacity: 0.5;
@@ -457,8 +468,10 @@
     background-color var(--tc-dur-2) ease,
     transform var(--tc-dur-1) var(--satx-out);
 
-  &:hover:not(:disabled) {
-    background: var(--tc-surface-tonal);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled) {
+      background: var(--tc-surface-tonal);
+    }
   }
   &:active:not(:disabled) {
     transform: scale(0.97);
@@ -1840,10 +1853,16 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
 
+    // Plain text flow: a narrow column wraps "Reading & Writing · 64 min ·
+    // 54 questions" as one line of text, not as separate ragged flex boxes.
     > span {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+      display: block;
+      padding: 8px 0;
+      line-height: 1.45;
+      svg {
+        margin-right: 6px;
+        vertical-align: -2px;
+      }
     }
     small {
       font-size: 12px;
@@ -2677,10 +2696,12 @@
     inset 0 1px 1px rgba(255, 255, 255, 0.95),
     0 1px 2px rgba(48, 43, 40, 0.05);
 }
-.satx-btn--outline:hover:not(:disabled),
-.satx-mini-btn:hover:not(:disabled) {
-  border-color: rgba(48, 43, 40, 0.14);
-  background: rgba(255, 255, 255, 0.88);
+@media (hover: hover) and (pointer: fine) {
+  .satx-btn--outline:hover:not(:disabled),
+  .satx-mini-btn:hover:not(:disabled) {
+    border-color: rgba(48, 43, 40, 0.14);
+    background: rgba(255, 255, 255, 0.88);
+  }
 }
 // Primary stays flat solid brand red (lg-tint): a solid border in the same
 // red and one soft shadow. No inner highlight: on red it reads as a ring.
@@ -2766,7 +2787,7 @@
 
 // The sticky set card never grows past the window: its bottom (Start) stays
 // reachable, and it scrolls inside itself when the selection is long.
-@media (min-width: 1101px) {
+@container satx (min-width: 801px) {
   .satx-practice__side {
     max-height: calc(100dvh - 32px);
     overflow-y: auto;
@@ -2891,6 +2912,33 @@
   }
   &[aria-disabled='true'] {
     cursor: default;
+  }
+}
+
+// Narrow set card (practice column beside the skills on tablets / with the
+// panel open): drop the tick so "Medium" and its count fit; on/off still
+// reads from the tint versus the outline.
+.satx-set {
+  container: satx-set / inline-size;
+}
+@container satx-set (max-width: 300px) {
+  .satx-diff {
+    grid-template-columns: minmax(0, auto);
+    grid-template-areas:
+      'label'
+      'count';
+    padding-inline: 6px;
+    text-align: center;
+    &:not(:has(small)) {
+      grid-template-areas: 'label';
+    }
+    .satx-diff__check {
+      display: none;
+    }
+    .satx-diff__label,
+    small {
+      text-align: center;
+    }
   }
 }
 
@@ -3216,7 +3264,8 @@
   justify-content: flex-start;
   flex-wrap: wrap;
   .satx-search {
-    flex: 0 1 340px;
+    flex: 1 1 180px;
+    max-width: 340px;
     height: 38px; // same height as the switcher beside it
   }
 }
@@ -3224,12 +3273,14 @@
   // Phones: the switcher fills the row, so search takes the full row below.
   .satx-libbar .satx-search {
     flex: 1 1 100%;
+    max-width: none;
     height: 44px;
   }
 }
 
 // ═══ Tablet ══════════════════════════════════════════════════════════
-@media (max-width: 1280px) {
+// Container widths (the page column), so they hold with the panel open too.
+@container satx (max-width: 1124px) {
   .satx-score {
     gap: 24px;
   }
@@ -3247,24 +3298,34 @@
   }
 }
 
-@media (max-width: 1100px) {
+@container satx (max-width: 952px) {
   .satx-grid--main,
-  .satx-grid--practice,
   .satx-grid--mocks {
     grid-template-columns: minmax(0, 1fr);
   }
   .satx-grid--library {
     grid-template-columns: 240px minmax(0, 1fr);
   }
-  .satx-practice__side {
-    position: static;
+  .satx-grid--practice {
+    grid-template-columns: minmax(0, 1fr) 320px;
   }
   .satx-focus__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 900px) {
+// Practice: the set card (and its Start button) stays beside the skills
+// until the column is too narrow for both.
+@container satx (max-width: 800px) {
+  .satx-grid--practice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .satx-practice__side {
+    position: static;
+  }
+}
+
+@container satx (max-width: 752px) {
   .satx-grid--library {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3703,86 +3764,6 @@
       }
     }
   }
-  .satx-table {
-    padding: 0;
-    overflow: visible;
-    border: 0;
-    background: none;
-    box-shadow: none;
-
-    &__head {
-      display: none;
-    }
-    &__rows {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    &__row,
-    &.is-single .satx-table__row {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 10px;
-      padding: 14px;
-      border: 1px solid var(--tc-line);
-      border-radius: 16px;
-      background: #fff;
-      &:last-child {
-        border-bottom: 1px solid var(--tc-line);
-      }
-    }
-    &__test {
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      strong {
-        font-size: 15px;
-      }
-      > span {
-        font-size: 12px;
-      }
-    }
-  }
-  .satx-cell,
-  .satx-cell.is-none {
-    border: 1px solid var(--satx-inset-line);
-    border-radius: 12px;
-    background: var(--satx-inset-bg);
-  }
-  .satx-cell {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'section btn'
-      'body btn';
-    gap: 4px 12px;
-    padding: 10px 10px 10px 12px;
-
-    &__section {
-      grid-area: section;
-      display: inline-flex;
-      font-size: 12px;
-    }
-    &__body {
-      grid-area: body;
-      flex-wrap: wrap;
-      gap: 4px 8px;
-      > .satx-pill {
-        height: 22px;
-        font-size: 11.5px;
-      }
-    }
-    &__meter {
-      flex-basis: 100%;
-      max-width: 72px;
-    }
-    > .satx-btn {
-      grid-area: btn;
-      align-self: center;
-    }
-  }
-
   // Review
   .satx-breakdown__sections {
     gap: 10px;
@@ -3974,5 +3955,107 @@
     transition:
       opacity 200ms ease,
       visibility 0s;
+  }
+}
+
+// Mock table as cards when the page column is narrow (phones, or the
+// My learning panel open on a small laptop): a container query, not the window.
+@container satx (max-width: 680px) {
+  .satx-table {
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
+    box-shadow: none;
+
+    &__head {
+      display: none;
+    }
+    &__rows {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    &__row,
+    &.is-single .satx-table__row {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      padding: 14px;
+      border: 1px solid var(--tc-line);
+      border-radius: 16px;
+      background: #fff;
+      &:last-child {
+        border-bottom: 1px solid var(--tc-line);
+      }
+    }
+    &__test {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      strong {
+        font-size: 15px;
+      }
+      > span {
+        font-size: 12px;
+      }
+    }
+  }
+  .satx-cell,
+  .satx-cell.is-none {
+    border: 1px solid var(--satx-inset-line);
+    border-radius: 12px;
+    background: var(--satx-inset-bg);
+  }
+  .satx-cell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'section btn'
+      'body btn';
+    gap: 4px 12px;
+    padding: 10px 10px 10px 12px;
+
+    &__section {
+      grid-area: section;
+      display: inline-flex;
+      font-size: 12px;
+    }
+    &__body {
+      grid-area: body;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      > .satx-pill {
+        height: 22px;
+        font-size: 11.5px;
+      }
+    }
+    &__meter {
+      flex-basis: 100%;
+      max-width: 72px;
+    }
+    > .satx-btn {
+      grid-area: btn;
+      align-self: center;
+    }
+  }
+}
+
+// Touch screens: text links and the 20px skill checkboxes get a ~44px tap
+// area without changing the layout (padding offset by negative margin, or an
+// invisible hit area around the box).
+@media (pointer: coarse) {
+  .satx-link {
+    padding-block: 12px;
+    margin-block: -12px;
+  }
+  .satx-check {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -12px;
+    }
   }
 }

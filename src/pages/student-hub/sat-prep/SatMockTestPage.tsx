@@ -32,7 +32,7 @@ import {
   FileQuestion,
   Flag,
   Grid3x3,
-  Highlighter,
+  StickyNote,
   Plus,
   Rocket,
   RotateCcw,
@@ -50,7 +50,7 @@ import {
 import { useGetSatStudyGoalQuery } from 'src/app/services/sat-prep/study-goal';
 import { scoreBreakdown, resultInsights } from './sat-overview-model';
 import { SatScoringState } from './SatScoringState';
-import { answeredCount, clearRun, loadRun, runKey, saveRun } from './satRunState';
+import { answeredCount, clearRun, loadNotes, loadRun, runKey, saveNotes, saveRun, startTest } from './satRunState';
 import {
   useAddVocabularyMutation,
   useGetMarkedQuestionIdsQuery,
@@ -74,6 +74,7 @@ interface TestMeta {
   durationMin?: number;
   mode?: 'practice' | 'mock' | 'pack';
   mockId?: string;
+  startId?: string;
 }
 
 const STORAGE_KEY = 'sat-mock-test';
@@ -122,7 +123,8 @@ const SatMockTestPage: React.FC = () => {
   const [vocabOpen, setVocabOpen] = useState(false);
   const [vocabInput, setVocabInput] = useState('');
   const [notesOpen, setNotesOpen] = useState(false);
-  const [passageNotes, setPassageNotes] = useState('');
+  // Scratch notes, one per question, kept with the run so a reload keeps them.
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const [directionsOpen, setDirectionsOpen] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
@@ -133,7 +135,7 @@ const SatMockTestPage: React.FC = () => {
   const { data: goal } = useGetSatStudyGoalQuery();
   const runKeyRef = useRef<string | null>(null);
   const endsAtRef = useRef<number | null>(null);
-  const pendingRef = useRef<{ perQ: Record<string, boolean>; durationSec: number } | null>(null);
+  const pendingRef = useRef<{ perQ: Record<string, boolean>; perAnswer: Record<string, string>; durationSec: number } | null>(null);
   const reviewListRef = useRef<HTMLDivElement | null>(null);
   const startedAtRef = useRef<number | null>(null);
   const draggingRef = useRef(false);
@@ -151,6 +153,7 @@ const SatMockTestPage: React.FC = () => {
       setMeta(m);
       const key = runKey(parsed, m);
       runKeyRef.current = key;
+      setNotes(loadNotes(key));
       const saved = loadRun(key);
       if (saved && saved.phase === 'taking') {
         // Resume after a reload: restore answers and continue the clock
@@ -158,7 +161,9 @@ const SatMockTestPage: React.FC = () => {
         setAnswers(saved.answers);
         setMarked(saved.marked);
         setIdx(Math.min(saved.idx, parsed.length - 1));
-        startedAtRef.current = saved.startedAt ?? Date.now();
+        // Time away (after "Leave & resume later") isn't time on the test.
+        const away = Math.max(0, Date.now() - (saved.savedAt ?? Date.now()));
+        startedAtRef.current = (saved.startedAt ?? Date.now()) + away;
         endsAtRef.current = saved.endsAt;
         if (saved.endsAt != null) {
           setSecondsLeft(Math.max(0, Math.ceil((saved.endsAt - Date.now()) / 1000)));
@@ -218,6 +223,7 @@ const SatMockTestPage: React.FC = () => {
       recordSession({
         questions,
         perQuestionCorrect: pending.perQ,
+        perQuestionAnswer: pending.perAnswer,
         mode: meta.mode ?? 'practice',
         section: meta.section ?? questions[0]?.section ?? 'math',
         title: meta.title ?? 'SAT Practice',
@@ -240,11 +246,15 @@ const SatMockTestPage: React.FC = () => {
 
   const beginSubmit = () => {
     const perQ: Record<string, boolean> = {};
+    const perAnswer: Record<string, string> = {};
     for (const q of questions) {
-      perQ[q.id] = isCorrect(q, answers[q.id] ?? { letter: null, spr: '' });
+      const a = answers[q.id] ?? { letter: null, spr: '' };
+      perQ[q.id] = isCorrect(q, a);
+      const given = a.letter ?? a.spr.trim();
+      if (given) perAnswer[q.id] = given;
     }
     const startedAt = startedAtRef.current ?? Date.now();
-    pendingRef.current = { perQ, durationSec: Math.round((Date.now() - startedAt) / 1000) };
+    pendingRef.current = { perQ, perAnswer, durationSec: Math.round((Date.now() - startedAt) / 1000) };
     setPhase('scoring');
     void attemptSave();
   };
@@ -270,24 +280,14 @@ const SatMockTestPage: React.FC = () => {
   const toggleMark = (rowId: string, questionId: string) => {
     if (!questionId) {
       message.error('Cannot mark — missing question id.');
-      // eslint-disable-next-line no-console
-      console.warn('[mark] missing questionId for row', rowId);
       return;
     }
     const wasMarked = !!marked[rowId];
     setMarked((p) => ({ ...p, [rowId]: !wasMarked }));
-    // eslint-disable-next-line no-console
-    console.log('[mark] firing', wasMarked ? 'unmark' : 'mark', 'for', questionId);
     const op = wasMarked ? unmarkQuestion(questionId) : markQuestion({ questionId });
     op.unwrap()
-      .then((res) => {
-        // eslint-disable-next-line no-console
-        console.log('[mark] persisted ok', res);
-      })
       .catch((err) => {
         setMarked((p) => ({ ...p, [rowId]: wasMarked }));
-        // eslint-disable-next-line no-console
-        console.error('[mark] persistence failed', err);
         const msg = err?.data?.message || err?.error || 'Could not save the mark.';
         message.error(typeof msg === 'string' ? msg : 'Could not save the mark.');
       });
@@ -527,11 +527,16 @@ const SatMockTestPage: React.FC = () => {
                 <button
                   className="sat-btn sat-btn--ghost"
                   onClick={() => {
-                    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(questions));
-                    sessionStorage.setItem(META_KEY, JSON.stringify(meta));
+                    if (runKeyRef.current) clearRun(runKeyRef.current);
+                    const fresh = startTest(questions, { ...meta, title: meta.title ?? 'SAT Practice', mode: meta.mode ?? 'practice' });
+                    setMeta(fresh);
+                    runKeyRef.current = runKey(questions, fresh);
                     setAnswers({});
-                    setMarked({});
+                    // Keep the marks saved on the server (they outlive the attempt).
+                    const saved = new Set(markedIds ?? []);
+                    setMarked(Object.fromEntries(questions.filter((q) => saved.has(q.questionId)).map((q) => [q.id, true])));
                     setCrossedOut({});
+                    setNotes({});
                     setIdx(0);
                     setReviewIdx(0);
                     if (meta.durationMin) setSecondsLeft(meta.durationMin * 60);
@@ -540,7 +545,6 @@ const SatMockTestPage: React.FC = () => {
                     tickedDownRef.current = false;
                     setSavedSession(null);
                     setSaveFailed(false);
-                    if (runKeyRef.current) clearRun(runKeyRef.current);
                     setPhase(meta.mode === 'mock' ? 'briefing' : 'taking');
                   }}
                 >
@@ -748,10 +752,12 @@ const SatMockTestPage: React.FC = () => {
           <button
             className={`sat-runner__icon-btn ${notesOpen ? 'sat-runner__icon-btn--active' : ''}`}
             onClick={() => setNotesOpen((v) => !v)}
-            title="Highlights & Notes"
+            title="Notes"
+            aria-label="Notes"
+            aria-expanded={notesOpen}
           >
-            <Highlighter size={15} />
-            <span>Highlights & Notes</span>
+            <StickyNote size={15} />
+            <span>Notes</span>
           </button>
           <button
             className={`sat-runner__abc-btn ${eliminatorMode ? 'sat-runner__abc-btn--active' : ''}`}
@@ -814,7 +820,7 @@ const SatMockTestPage: React.FC = () => {
               crossSet={crossSet}
               eliminatorMode={eliminatorMode}
               marked={!!marked[current.id]}
-              onToggleMark={() => setMarked((p) => ({ ...p, [current.id]: !p[current.id] }))}
+              onToggleMark={() => toggleMark(current.id, current.questionId)}
               onPickLetter={(l) => {
                 if (crossSet.has(l)) return;
                 update({ letter: l });
@@ -830,24 +836,29 @@ const SatMockTestPage: React.FC = () => {
       {notesOpen && (
         <aside className="sat-runner__notes-panel">
           <div className="sat-runner__notes-header">
-            <span><Highlighter size={14} /> Highlights & Notes</span>
-            <button className="sat-runner__icon-btn" onClick={() => setNotesOpen(false)}>
+            <span><StickyNote size={14} /> Notes</span>
+            <button className="sat-runner__icon-btn" onClick={() => setNotesOpen(false)} aria-label="Close notes">
               <X size={14} />
             </button>
           </div>
           <div className="sat-runner__notes-body">
-            <div className="sat-runner__notes-section-label">Passage notes</div>
+            <label className="sat-runner__notes-section-label" htmlFor="sat-runner-note">
+              Question {idx + 1}
+            </label>
             <textarea
+              id="sat-runner-note"
               className="sat-runner__notes-textarea"
-              value={passageNotes}
-              onChange={(e) => setPassageNotes(e.target.value)}
-              placeholder="Add general notes about this passage…"
+              value={current ? (notes[current.id] ?? '') : ''}
+              onChange={(e) => {
+                if (!current) return;
+                const next = { ...notes, [current.id]: e.target.value };
+                setNotes(next);
+                if (runKeyRef.current) saveNotes(runKeyRef.current, next);
+              }}
+              placeholder="Jot down your working or what to check before submitting…"
               rows={6}
             />
-            <div className="sat-runner__notes-section-label" style={{ marginTop: 16 }}>
-              Highlights (0)
-            </div>
-            <p className="sat-runner__notes-hint">Select text in the passage to create highlights.</p>
+            <p className="sat-runner__notes-hint">Notes stay with each question until you submit. They aren’t scored.</p>
           </div>
         </aside>
       )}
@@ -997,7 +1008,7 @@ const SatMockTestPage: React.FC = () => {
               </li>
               <li className="rm-directions__rule">
                 <span className="rm-directions__rule-num">4</span>
-                <span className="rm-directions__rule-text">Open <strong>Highlights &amp; Notes</strong> to take passage notes during the test.</span>
+                <span className="rm-directions__rule-text">Open <strong>Notes</strong> to keep scratch notes for each question.</span>
               </li>
             </ul>
 

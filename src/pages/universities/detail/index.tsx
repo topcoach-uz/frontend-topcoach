@@ -1,4 +1,4 @@
-import { Breadcrumb, Skeleton } from 'antd';
+import { Breadcrumb } from 'antd';
 import { useScreenSize } from 'src/hooks/useScreenSize';
 import UniversityDetailSection from '../_components/detail';
 import UnivercityDetailOverview from '../_components/overview';
@@ -35,15 +35,12 @@ function UniversityDetailPage() {
 
   return (
     <div className={styles.detail}>
+      {/* Breadcrumb items are static, so they render even while loading. */}
       {screenSize < 768 && (
-        isLoading ? (
-          <Skeleton active style={{ marginTop: 20, marginBottom: 20 }} />
-        ) : (
-          <Breadcrumb
-            items={breadcrumbItems}
-            style={{ marginTop: 20, marginBottom: 20 }}
-          />
-        )
+        <Breadcrumb
+          items={breadcrumbItems}
+          style={{ marginTop: 20, marginBottom: 20 }}
+        />
       )}
       <UnivercityDetailOverview
         isLoading={isLoading}

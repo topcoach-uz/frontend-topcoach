@@ -3,6 +3,7 @@ import { Card, List, Badge, Button, Space, Tag, message, Empty } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import FontAwesomeIcon from '../../../components/common/icons/FontAwesomeIcon';
+import Loader from 'src/components/loader';
 import { useStudentHub } from '../../../hooks/useStudentHub';
 import { formatTimeAgo } from '../../../utils/dateFormatter';
 import './NotificationsPage.scss';
@@ -101,14 +102,7 @@ const NotificationsPage: React.FC = () => {
 
   // Show loading state
   if (isLoading) {
-    return (
-      <div className="notifications-loading">
-        <div className="loading-spinner">
-          <FontAwesomeIcon icon="spinner" spin />
-        </div>
-        <p>Loading your notifications...</p>
-      </div>
-    );
+    return <Loader height="70vh" />;
   }
 
   return (

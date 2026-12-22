@@ -6,39 +6,6 @@
   @include application-form-editorial;
 }
 
-.edit-application-loading {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  min-height: 400px;
-  
-  .loading-spinner {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-    text-align: center;
-    
-    .spinner {
-      width: 40px;
-      height: 40px;
-      border: 4px solid $border-light;
-      border-top: 4px solid $primary-500;
-      border-radius: 50%;
-      animation: spin 1s linear infinite;
-      margin: 0;
-    }
-    
-    p {
-      color: $text-secondary;
-      font-size: $text-lg;
-      margin: 0;
-    }
-  }
-}
-
 .edit-application-error {
   display: flex;
   justify-content: center;

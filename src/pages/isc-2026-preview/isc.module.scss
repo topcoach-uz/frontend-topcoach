@@ -1217,7 +1217,7 @@ $serif: 'Iowan Old Style', 'Charter', 'Georgia', 'Times New Roman', serif;
   letter-spacing: 0.02em;
 }
 
-/* Bulk AI scoring: live progress chip + spinner. */
+/* Bulk AI scoring: live progress chip. */
 .aiProgress {
   display: inline-flex;
   align-items: center;
@@ -1230,17 +1230,6 @@ $serif: 'Iowan Old Style', 'Charter', 'Georgia', 'Times New Roman', serif;
   font-size: 0.82rem;
   font-weight: 600;
   white-space: nowrap;
-}
-.aiSpinner {
-  width: 13px;
-  height: 13px;
-  border: 2px solid rgba(123, 31, 47, 0.25);
-  border-top-color: $crimson;
-  border-radius: 50%;
-  animation: ai-spin 0.7s linear infinite;
-}
-@keyframes ai-spin {
-  to { transform: rotate(360deg); }
 }
 
 /* ── AI structured assessment ─────────────────────────────────────── */

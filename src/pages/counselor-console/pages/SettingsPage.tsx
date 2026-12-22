@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Button, Form, Input, Skeleton, message } from 'antd';
+import { Button, Form, Input, message } from 'antd';
 import { Lock, RotateCcw, Save } from 'lucide-react';
 
 import { useCounselorConsole } from '../CounselorConsoleContext';
@@ -13,6 +13,7 @@ import {
 } from 'src/app/services/orgAdminApi';
 import { BranchesCard } from './BranchesCard';
 import { PairingCodesCard } from './PairingCodesCard';
+import { LoaderBlock } from 'src/components/loader';
 import './SettingsPage.scss';
 
 interface SettingsFormValues {
@@ -155,7 +156,7 @@ export default function CounselorConsoleSettingsPage() {
 
       <div className="cc-settings-card">
         {isLoading ? (
-          <Skeleton active title paragraph={{ rows: 8 }} />
+          <LoaderBlock minHeight={340} />
         ) : isError ? (
           <div className="cc-settings-error">
             <div className="cc-settings-error-title">Couldn’t load settings</div>

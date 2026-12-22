@@ -1,5 +1,7 @@
 import { RtkApi } from "./api";
 
+export type AcademicProgram = 'admissions' | 'full_support' | 'research' | 'customized' | 'bootcamp';
+
 export type FullSupportEnrollmentMe = {
   enrolled: boolean;
   mentorName?: string;

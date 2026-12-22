@@ -6,10 +6,12 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { studentSchoolLabel } from './studentSchoolLabel';
 import { Dropdown, Input, Spin, type MenuProps } from 'antd';
 import {
   LayoutDashboard,
+  Inbox,
   Users,
   BarChart3,
   FileBarChart2,
@@ -42,6 +44,7 @@ import './CounselorConsoleLayout.scss';
 type NavKey =
   | 'dashboard'
   | 'students'
+  | 'reviews'
   | 'analytics'
   | 'reports'
   | 'announcements'
@@ -88,6 +91,8 @@ const ORG_SEARCH_THRESHOLD = 8;
 export default function CounselorConsoleLayout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const student = useMatch('/counselor-console/students/:userId');
+  const displayLabel = studentSchoolLabel(student?.params.userId);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [orgQuery, setOrgQuery] = useState('');
@@ -130,11 +135,12 @@ export default function CounselorConsoleLayout() {
     ?.filter((m) => m?.tags?.includes(MEDIA_TAGS.ProfilePicture) || m?.tags === null)
     ?.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     ?.[0]?.url;
-  const displayName = cleanDisplayName(
+  const originalName = cleanDisplayName(
     currentUser?.profile?.name,
     currentUser?.email,
     'Counselor',
   );
+  const displayName = displayLabel(originalName);
 
   // SuperAdmin is a platform-level (management) role, detected the same way the
   // gate does — from the user's `managementRole`, NOT from an org membership.
@@ -163,6 +169,12 @@ export default function CounselorConsoleLayout() {
         label: 'Students',
         icon: <Users size={18} strokeWidth={1.75} />,
         path: '/counselor-console/students',
+      },
+      {
+        key: 'reviews',
+        label: 'Review inbox',
+        icon: <Inbox size={18} strokeWidth={1.75} />,
+        path: '/counselor-console/reviews',
       },
     ];
 
@@ -233,6 +245,7 @@ export default function CounselorConsoleLayout() {
 
   const activeKey = useMemo((): NavKey | null => {
     const p = location.pathname;
+    if (p.startsWith('/counselor-console/reviews')) return 'reviews';
     if (p.startsWith('/counselor-console/students')) return 'students';
     if (p.startsWith('/counselor-console/analytics')) return 'analytics';
     if (p.startsWith('/counselor-console/reports')) return 'reports';
@@ -260,7 +273,7 @@ export default function CounselorConsoleLayout() {
   const query = orgQuery.trim().toLowerCase();
   const filteredOrgs =
     orgSearchEnabled && query
-      ? orgs.filter((m) => m.organization.name.toLowerCase().includes(query))
+      ? orgs.filter((m) => displayLabel(m.organization.name).toLowerCase().includes(query))
       : orgs;
 
   const orgMenuItems: MenuProps['items'] = filteredOrgs.length
@@ -269,7 +282,7 @@ export default function CounselorConsoleLayout() {
         label: (
           <span className="counselor-console-org-option">
             <span className="counselor-console-org-option-name">
-              {m.organization.name}
+              {displayLabel(m.organization.name)}
             </span>
             {m.organization.id === orgId ? (
               <Check size={14} className="counselor-console-org-option-check" />
@@ -417,7 +430,7 @@ export default function CounselorConsoleLayout() {
                     <>
                       <span className="counselor-console-orgswitch-meta">
                         <span className="counselor-console-orgswitch-name">
-                          {org?.name ?? 'Select organization'}
+                          {displayLabel(org?.name ?? 'Select organization')}
                         </span>
                         <span className="counselor-console-orgswitch-sub">
                           {org ? ORG_STATUS_LABEL[org.status] ?? org.status : ''}
@@ -437,7 +450,7 @@ export default function CounselorConsoleLayout() {
                 {showLabels && (
                   <span className="counselor-console-orgswitch-meta">
                     <span className="counselor-console-orgswitch-name">
-                      {org?.name ?? 'Organization'}
+                      {displayLabel(org?.name ?? 'Organization')}
                     </span>
                     <span className="counselor-console-orgswitch-sub">
                       {org ? ORG_STATUS_LABEL[org.status] ?? org.status : ''}
@@ -498,7 +511,8 @@ export default function CounselorConsoleLayout() {
               <>
                 <div className="counselor-console-user-meta">
                   <div className="counselor-console-user-name">{displayName}</div>
-                  <div className="counselor-console-user-role">{roleLabel}</div>
+                  {(displayName === originalName || displayName !== roleLabel) &&
+                    <div className="counselor-console-user-role">{roleLabel}</div>}
                 </div>
                 <button
                   type="button"
@@ -573,7 +587,7 @@ export default function CounselorConsoleLayout() {
               <Menu size={22} strokeWidth={2} />
             </button>
             <span className="counselor-console-mobile-bar-title">
-              {branch && org ? `${org.name} · ${branch.name}` : 'Counselor console'}
+              {branch && org ? `${displayLabel(org.name)} · ${branch.name}` : 'Counselor console'}
             </span>
           </div>
         ) : null}

@@ -25,7 +25,8 @@
  */
 
 import { useMemo, useState } from 'react';
-import { Input, Skeleton } from 'antd';
+import { Input } from 'antd';
+import { LoaderBlock } from 'src/components/loader';
 import { X, Sparkles, GraduationCap, SlidersHorizontal, ChevronDown, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -414,6 +415,7 @@ export default function CommunityMentorsView() {
           major={mentor?.mentorProfile?.major}
           university={(mentor as any).displayUniversity || mentor?.mentorProfile?.university || ''}
           level={mentor.mentorProfile?.level}
+          academicDegree={mentor.mentorProfile?.academicDegree}
           mentorshipType={mentor.mentorProfile?.mentorshipType}
           showPrice={mentor.mentorProfile?.showPrice}
           availableSessions={mentor.sessionStats?.availableSessions || 0}
@@ -446,16 +448,6 @@ export default function CommunityMentorsView() {
     );
   };
 
-  const renderSkeletons = (count: number) =>
-    Array.from({ length: count }, (_, i) => (
-      <div key={`sk-${i}`} className="communityMentors__cardSkeleton">
-        <Skeleton.Image active style={{ width: '100%', height: 320 }} />
-        <div className="communityMentors__cardSkeletonBody">
-          <Skeleton active title={{ width: '60%' }} paragraph={{ rows: 2, width: ['90%', '40%'] }} />
-        </div>
-      </div>
-    ));
-
   return (
     <ApplicantPage
       title={t('studentHub.communityMentors.title', 'Mentors for you')}
@@ -471,7 +463,7 @@ export default function CommunityMentorsView() {
         </div>
       )}
 
-      {isLoading && <div className="communityMentors__cards">{renderSkeletons(8)}</div>}
+      {isLoading && <LoaderBlock minHeight={480} />}
 
       {!isLoading && isError && (
         <p className="communityMentors__cardsError">

@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Skeleton } from 'antd';
 import {
   AlertTriangle,
   TrendingUp,
@@ -35,6 +34,7 @@ import {
   ccTooltipFormatter,
   type EChartsCoreOption,
 } from '../charts/ccEcharts';
+import { LoaderBlock } from 'src/components/loader';
 import './AnalyticsPage.scss';
 
 /* ── One chart system ──────────────────────────────────────────────────────
@@ -1130,24 +1130,7 @@ export default function CounselorConsoleAnalyticsPage() {
     return (
       <div className="cc-analytics">
         {header}
-        <div className="cc-stat-grid" aria-hidden>
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="cc-analytics-skel-stat">
-              <Skeleton
-                active
-                title={{ width: '52%' }}
-                paragraph={{ rows: 2, width: ['80%', '40%'] }}
-              />
-            </div>
-          ))}
-        </div>
-        <div className="cc-analytics-grid">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="cc-analytics-card">
-              <Skeleton active title paragraph={{ rows: 6 }} />
-            </div>
-          ))}
-        </div>
+        <LoaderBlock minHeight={640} />
       </div>
     );
   }

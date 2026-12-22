@@ -2297,40 +2297,6 @@
 .ielts-workspace .practice.no-answer-pane {
   grid-template-columns: minmax(0, 1fr);
 }
-.ielts-workspace .practice-skeleton {
-  display: grid;
-  gap: 12px;
-  padding: 16px 0;
-}
-.ielts-workspace .sk-line,
-.ielts-workspace .sk-block {
-  background: linear-gradient(90deg, var(--soft) 25%, var(--line) 37%, var(--soft) 63%);
-  background-size: 400% 100%;
-  animation: ielts-skeleton 1.4s ease infinite;
-  border-radius: 8px;
-  height: 16px;
-}
-.ielts-workspace .sk-title {
-  height: 28px;
-  width: 45%;
-}
-.ielts-workspace .sk-short {
-  width: 60%;
-}
-.ielts-workspace .sk-block {
-  height: 120px;
-  border-radius: 12px;
-}
-@keyframes ielts-skeleton {
-  0% { background-position: 100% 50%; }
-  100% { background-position: 0 50%; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ielts-workspace .sk-line,
-  .ielts-workspace .sk-block {
-    animation: none;
-  }
-}
 .ielts-workspace .sr-only {
   position: absolute;
   width: 1px;

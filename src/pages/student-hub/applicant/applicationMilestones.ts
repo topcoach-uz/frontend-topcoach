@@ -5,6 +5,7 @@ import type {
 } from "src/app/services/student-hub/types";
 import type { PipelineDto, TaskDto } from "src/app/services/fullSupportApi";
 import { parseApplicantDate } from "./applicantDate";
+import { schoolLabelFor } from "./schoolTaskLabels";
 
 export type ApplicationMilestone = {
   id: string;
@@ -21,6 +22,7 @@ export function buildApplicationMilestones(
   scholarships: ScholarshipApplication[],
   assigned: TaskDto[],
   pipeline: PipelineDto[],
+  counselorOnly = false,
 ): ApplicationMilestone[] {
   const entries: Array<
     Omit<ApplicationMilestone, "date"> & { date?: string | null }
@@ -63,7 +65,7 @@ export function buildApplicationMilestones(
         id: `mentor-task-${task.id}`,
         date: task.deadline,
         title: task.task,
-        detail: `Assigned task · ${task.mentorName || "Advisor"}`,
+        detail: `Assigned task · ${schoolLabelFor(task.studentUserId)(task.mentorName || "Advisor")}`,
         path: `/student-hub/tasks?mentorTask=${encodeURIComponent(task.id)}`,
       })),
     ...pipeline
@@ -77,7 +79,7 @@ export function buildApplicationMilestones(
         id: `pipeline-${row.id}`,
         date: row.deadline,
         title: row.program,
-        detail: `Mentor plan · ${row.stage} · ${row.status}`,
+        detail: `${counselorOnly ? "Application plan" : "Mentor plan"} · ${row.stage} · ${row.status}`,
         path: `/student-hub/applications?tab=timeline&milestone=pipeline-${encodeURIComponent(row.id)}`,
       })),
   ];

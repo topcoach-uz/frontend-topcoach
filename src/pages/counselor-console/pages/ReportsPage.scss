@@ -210,23 +210,6 @@
   color: var(--cc-text-secondary);
 }
 
-.cc-preview-spin {
-  color: var(--cc-accent);
-  animation: cc-preview-spin 0.9s linear infinite;
-}
-
-@keyframes cc-preview-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cc-preview-spin {
-    animation: none;
-  }
-}
-
 .cc-preview-retry {
   margin-top: 8px;
   height: 34px;

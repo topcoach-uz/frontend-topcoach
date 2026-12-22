@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Button, Card, Empty, Skeleton } from 'antd';
+import { Alert, Button, Card, Empty } from 'antd';
+import { LoaderBlock } from 'src/components/loader';
 import {
   useGetLiveClassSessionsQuery,
   useGetMyLiveLessonsQuery,
@@ -35,7 +36,7 @@ export default function CourseClassesPage() {
       </div>
 
       {isLoading ? (
-        <Skeleton active paragraph={{ rows: 4 }} />
+        <LoaderBlock minHeight={200} />
       ) : isError ? (
         <Alert
           type="error"

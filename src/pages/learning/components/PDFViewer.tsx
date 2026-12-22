@@ -18,6 +18,7 @@ import { ACCESS_TOKEN } from 'src/constants/storage';
 import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
 import './pdfWorker';
+import { LoaderBlock } from 'src/components/loader';
 import './PDFViewer.scss';
 
 /**
@@ -359,19 +360,13 @@ const PDFViewer: React.FC<PDFViewerProps> = ({
             </div>
           </div>
         ) : fileProp == null ? (
-          <p className="pdf-frame__loading">
-            <em>Loading PDF…</em>
-          </p>
+          <LoaderBlock minHeight={400} />
         ) : (
           <Document
             file={fileProp}
             onLoadSuccess={onDocumentLoadSuccess}
             onLoadError={onDocumentLoadError}
-            loading={
-              <p className="pdf-frame__loading">
-                <em>Loading PDF…</em>
-              </p>
-            }
+            loading={<LoaderBlock minHeight={400} />}
             error={
               <p className="pdf-frame__loading">
                 <em>Couldn't render this PDF.</em>

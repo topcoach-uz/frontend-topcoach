@@ -80,6 +80,7 @@ import {
 } from "./scores.js";
 import { booksFor, testCount } from "./model.js";
 import { nextAvailableTest, isSkillAvailable } from "./catalog.js";
+import { LoaderBlock } from "../../../components/loader";
 import "./style.css";
 import IeltsBrowse from "./IeltsBrowse";
 import {
@@ -829,12 +830,23 @@ function Clock({ r, timer, setModal, go, mark }) {
     }
   }, [remaining, clock?.deadline]);
   const start = (minutes, mode = "part") => {
-    setClock({
-      deadline: Date.now() + minutes * 60000,
-      mode,
-    });
-    setChoice("started");
+    const value = { deadline: Date.now() + minutes * 60000, mode };
     setOpen(false);
+    if (mode === "full" && !mock) {
+      // The whole section runs on the mock page, whose clock has its own key
+      // (no task part): store it there, not on this task's clock.
+      const mockKey = `${storagePrefix}workspace:clock:${r.type}:${r.book}:${r.test}:${r.skill}`;
+      try {
+        localStorage.setItem(mockKey, JSON.stringify(value));
+        localStorage.setItem(mockKey.replace(":clock:", ":timer-choice:"), JSON.stringify("started"));
+      } catch {
+        /* storage blocked: the mock page will offer the timer again */
+      }
+      go(testPath(r, r.skill, r.part) + "?mode=mock");
+      return;
+    }
+    setClock(value);
+    setChoice("started");
     if (mode === "full") go(testPath(r, r.skill, r.part) + "?mode=mock");
   };
   const mmss = `${pad(Math.floor(remaining / 60))} : ${pad(remaining % 60)}`;
@@ -1068,19 +1080,8 @@ function ListeningAudio({ src }) {
     </>
   );
 }
-function PracticeSkeleton({ skill }) {
-  return (
-    <div className="practice-skeleton" role="status" aria-live="polite" aria-busy="true">
-      <span className="sr-only">Loading {skill} test…</span>
-      <div className="sk-line sk-title" />
-      <div className="sk-line" />
-      <div className="sk-line" />
-      <div className="sk-line sk-short" />
-      <div className="sk-block" />
-      <div className="sk-line" />
-      <div className="sk-line sk-short" />
-    </div>
-  );
+function PracticeSkeleton() {
+  return <LoaderBlock minHeight={350} />;
 }
 function Practice({ r, go, setModal, setToast, mark, timer }) {
   const { storagePrefix, onStorageError, listeningLibrary, readingLibrary, writingLibrary, speakingLibrary } = useContext(WorkspaceContext);
@@ -1313,7 +1314,7 @@ function Practice({ r, go, setModal, setToast, mark, timer }) {
         <section className="pane left">
           {r.skill !== "writing" && r.skill !== "speaking" && tools}
           {!imported ? (
-            ["listening", "reading", "writing", "speaking"].includes(r.skill) ? library?.loading ? <PracticeSkeleton skill={r.skill} /> : <div className="empty" role="status"><p>{"This part isn't available yet."}</p>{library?.error && <button onClick={() => library.retry()}>Try again</button>}</div> : <Missing r={r} />
+            ["listening", "reading", "writing", "speaking"].includes(r.skill) ? library?.loading ? <PracticeSkeleton /> : <div className="empty" role="status"><p>{"This part isn't available yet."}</p>{library?.error && <button onClick={() => library.retry()}>Try again</button>}</div> : <Missing r={r} />
           ) : r.skill === "reading" ? (
             <>
               <h2>

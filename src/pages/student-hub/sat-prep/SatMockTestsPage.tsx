@@ -17,7 +17,7 @@ import { SatxHeaderActions } from "src/components/sat-prep/satx/SatxHeader";
 import { Card, Meter, TrendChart, rise } from "src/components/sat-prep/satx/primitives";
 import { MOCK_TESTS, isMathMock, shortRelease, type MockTest } from "./sat-mock-catalog";
 import { mockTimeline, sectionTrend } from "./sat-overview-model";
-import { answeredCount, findResumableRun } from "./satRunState";
+import { answeredCount, findResumableRun, startTest as beginRun } from "./satRunState";
 
 interface MockAttempt {
   score: number | null;
@@ -109,17 +109,13 @@ const SatMockTestsPage: React.FC = () => {
         message.warning("Could not compose this test.");
         return;
       }
-      sessionStorage.setItem("sat-mock-test", JSON.stringify(result));
-      sessionStorage.setItem(
-        "sat-mock-test-meta",
-        JSON.stringify({
-          title: mock.title,
-          section: isMath ? "math" : "reading-writing",
-          durationMin: mock.durationMin,
-          mode: "mock",
-          mockId: mock.id,
-        }),
-      );
+      beginRun(result, {
+        title: mock.title,
+        section: isMath ? "math" : "reading-writing",
+        durationMin: mock.durationMin,
+        mode: "mock",
+        mockId: mock.id,
+      });
       navigate("/student-hub/sat-prep/runner");
     } catch {
       message.error("Could not start test.");

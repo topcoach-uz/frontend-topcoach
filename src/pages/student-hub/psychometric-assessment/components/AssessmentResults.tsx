@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingMark } from 'src/components/loader';
 import { useNavigate } from 'react-router-dom';
 import { Compass, Star, Globe, RotateCcw, Info, Rocket, Lock, ArrowRight, ArrowLeft, Users, Zap } from 'lucide-react';
 import type {
@@ -142,7 +143,7 @@ export const AssessmentResults: React.FC<AssessmentResultsProps> = ({
     return (
       <div className="majormatch-results">
         <div className="majormatch-results__loading">
-          <div className="majormatch-results__spinner" />
+          <LoadingMark size={40} />
           <div>
             <h4 className="majormatch-results__loading-title">
               {isGeneratingResults ? 'Analyzing Your Results...' : 'Loading Your Results...'}

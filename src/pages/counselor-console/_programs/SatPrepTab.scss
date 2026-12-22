@@ -12,6 +12,33 @@
    ships with a text label (the CcPill beside it), so identity is never carried
    by colour alone. */
 
+.cc-sat {
+  container: sat-panel / inline-size;
+
+  > .cc-stat-grid > .cc-stat:last-child .cc-stat-value {
+    font-size: 1.15rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep the focus skill readable when the five stats cannot fit on one row. */
+@container sat-panel (max-width: 905px) {
+  .cc-sat > .cc-stat-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    > .cc-stat:last-child { grid-column: 1 / -1; }
+    > .cc-stat:not(:last-child) .cc-stat-value { font-size: 1.5rem; }
+  }
+}
+
+@container sat-panel (max-width: 690px) {
+  .cc-sat > .cc-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    > .cc-stat { padding-inline: 12px; }
+    > .cc-stat:not(:last-child) .cc-stat-value { font-size: clamp(1.125rem, 6.5cqi, 1.5rem); }
+  }
+}
+
 /* ── Personal best / last session notes ──
    A ruled strip under the tiles: secondary facts that shouldn't compete with
    the stat grid but must stay visible (personal best is a SECTION score). */

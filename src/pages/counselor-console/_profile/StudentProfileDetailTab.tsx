@@ -1,8 +1,10 @@
 import { useMemo, type ReactNode } from 'react';
-import { Skeleton } from 'antd';
+import { usesSchoolAliases } from 'src/lib/schoolDisplay';
 import { AlertTriangle, UserRound } from 'lucide-react';
 import { useGetStudentJourneyDashboardQuery } from 'src/app/services/student-hub/studentJourneyReadonlyApi';
+import { GOAL_OPTIONS, INTEREST_OPTIONS, TARGET_UNIVERSITY_OPTIONS, type Option } from 'src/pages/placement-test/profile/_vocab';
 import { CcEmpty } from '../components/CcEmpty';
+import { LoaderBlock } from 'src/components/loader';
 import './StudentProfileDetailTab.scss';
 
 /**
@@ -30,6 +32,34 @@ function isBlank(v: unknown): boolean {
   if (typeof v === 'string') return v.trim() === '';
   if (Array.isArray(v)) return v.length === 0;
   return false;
+}
+
+function knownText(value: unknown) {
+  if (typeof value !== 'string') return undefined;
+  const text = value.trim();
+  return text && !/^(unknown|n\/a|not provided)$/i.test(text) ? text : undefined;
+}
+
+function validNumber(value: unknown, min = 0, max = Infinity) {
+  if (typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return undefined;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= min && number <= max ? number : undefined;
+}
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(knownText).filter((item): item is string => !!item) : [];
+}
+
+const regionNames = typeof Intl.DisplayNames === 'function'
+  ? new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' })
+  : undefined;
+
+function countryName(value: string) {
+  return /^[a-z]{2}$/i.test(value) ? regionNames?.of(value.toUpperCase()) ?? value : value;
+}
+
+function admissionsLabels(value: unknown, options: Option[]) {
+  return stringList(value).map(item => options.find(o => o.id === item)?.label ?? item);
 }
 
 /** A key/value row. Renders nothing when the value is blank. */
@@ -75,9 +105,7 @@ function NumField({
 
 /** Tag row for string lists. Renders nothing when the list is empty. */
 function Chips({ label, items }: { label: string; items?: unknown[] }) {
-  const clean = (items ?? [])
-    .map((i) => (typeof i === 'string' ? i.trim() : String(i ?? '').trim()))
-    .filter(Boolean);
+  const clean = stringList(items);
   if (clean.length === 0) return null;
   return (
     <div className="cc-pd-field cc-pd-field--wide">
@@ -235,13 +263,30 @@ function ActivityList({ group }: { group: ActivityGroup }) {
 export default function StudentProfileDetailTab({ userId }: { userId: string }) {
   const { currentData, isLoading, error } = useGetStudentJourneyDashboardQuery(userId);
   const profile = currentData?.data.profile;
+  const admissions = currentData?.data.admissions;
   const p: any = profile ?? null;
   const academic = p?.academicProfile ?? null;
   const personal = p?.personalProfile ?? null;
   const activities = p?.activitiesProfile ?? null;
 
+  const country = knownText(personal?.country) ?? knownText(admissions?.country);
+  const school = knownText(academic?.currentSchool) ?? knownText(admissions?.currentSchool);
+  const grade = validNumber(academic?.gradeLevel, 6, 13) ?? validNumber(admissions?.gradeLevel, 6, 13);
+  const degree = knownText(academic?.targetDegree) ?? admissions?.targetDegree;
+  const education = knownText(academic?.educationStatus) ?? admissions?.educationStatus;
+  const intake = [prettify(academic?.intakeTerm), academic?.intakeYear].filter(Boolean).join(' ');
+  const gpa = academic?.gpa;
+  const sampleLabel = usesSchoolAliases(userId) ? 'Sample' : 'Demo';
+  const hasGradedGpa = [gpa?.unweighted, gpa?.weighted, gpa?.cumulative]
+    .some(value => validNumber(value) != null);
+  // Earlier academic records kept a single GPA without specifying weighting.
+  const legacyGpa = !hasGradedGpa && validNumber(gpa?.value) != null ? gpa.value : undefined;
+
   // Intended major lives at personalProfile.intendedMajors[0], not top level.
   const intended = personal?.intendedMajors?.[0] ?? null;
+  const interests = knownText(intended?.major) ? [] : admissionsLabels(admissions?.academicInterests, INTEREST_OPTIONS);
+  const goals = stringList(personal?.careerGoals).length ? [] : admissionsLabels(admissions?.goals, GOAL_OPTIONS);
+  const targets = admissionsLabels(admissions?.targetUniversities, TARGET_UNIVERSITY_OPTIONS);
 
   // Backup majors are stored as objects but only the name is meaningful: their
   // `confidence` is written as 60 by the student form while the intended-major
@@ -274,7 +319,6 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
     personal?.studyAbroadInterest ?? personal?.studyAbroadGoals?.interest ?? null;
 
   const activityGroups: ActivityGroup[] = useMemo(() => {
-    if (!activities) return [];
     const defs: [string, string][] = [
       ['extracurricularActivities', 'Extracurricular activities'],
       ['leadershipRoles', 'Leadership roles'],
@@ -289,24 +333,34 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
       ['certifications', 'Certifications'],
       ['hobbies', 'Hobbies'],
     ];
-    return defs
+    const groups = defs
       .map(([key, label]) => ({
         label,
-        rows: (Array.isArray(activities[key]) ? activities[key] : [])
+        rows: (Array.isArray(activities?.[key]) ? activities[key] : [])
           .map(toRow)
           .filter((r): r is ActivityRow => !!r),
       }))
       .filter((g) => g.rows.length > 0);
-  }, [activities]);
+    const extracurriculars = knownText(admissions?.extracurriculars);
+    if (extracurriculars && !groups.some(group => group.label === 'Extracurricular activities')) {
+      groups.unshift({ label: 'Extracurricular activities', rows: [{ title: extracurriculars }] });
+    }
+    return groups;
+  }, [activities, admissions]);
 
   const sat = academic?.testScores?.sat;
+  const satTotal = validNumber(sat?.total, 400, 1600) ?? validNumber(admissions?.satScore, 400, 1600);
   const act = academic?.testScores?.act;
-  const ielts = academic?.testScores?.ielts;
-  const toefl = academic?.testScores?.toefl;
-  const duolingo = academic?.testScores?.duolingo;
+  const english = academic?.englishProficiency;
+  const practiceName = knownText(english?.other?.name);
+  const practiceScore = validNumber(english?.other?.score);
+  const ielts = academic?.testScores?.ielts?.overall ?? english?.ielts?.overall ?? validNumber(english?.ielts);
+  const toefl = academic?.testScores?.toefl?.total ?? english?.toefl?.total ?? validNumber(english?.toefl);
+  const det = academic?.testScores?.duolingo;
+  const duolingo = validNumber(det?.score ?? det) ?? validNumber(english?.duolingo);
 
   const hasIdentity = !!(
-    personal?.country ||
+    country ||
     personal?.state ||
     personal?.city ||
     personal?.timezone ||
@@ -316,29 +370,29 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
   );
 
   const hasAcademic = !!(
-    academic &&
-    (academic.gpa?.unweighted != null ||
-      academic.gpa?.weighted != null ||
-      academic.gpa?.cumulative != null ||
-      academic.curriculum ||
-      academic.graduationYear ||
-      academic.gapYear != null ||
-      academic.firstGeneration != null ||
-      academic.financialAid != null)
+    school || grade || degree || education || intake || hasGradedGpa || legacyGpa != null ||
+    academic?.curriculum ||
+    academic?.graduationYear ||
+    academic?.gapYear != null ||
+    academic?.firstGeneration != null ||
+    academic?.financialAid != null
   );
 
   const hasTests = !!(
-    sat?.total ||
+    satTotal ||
     sat?.math ||
     sat?.readingWriting ||
     act?.composite ||
-    ielts?.overall ||
-    toefl?.total ||
-    duolingo
+    ielts != null ||
+    toefl != null ||
+    duolingo != null || (practiceName && practiceScore != null)
   );
 
   const hasDirection = !!(
     intended?.major ||
+    interests.length ||
+    goals.length ||
+    targets.length ||
     backupMajors.length ||
     personal?.careerGoals?.length ||
     personal?.personalInterests?.length ||
@@ -365,13 +419,13 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
     return (
       <div className="cc-pd">
         <div className="cc-profile-card">
-          <Skeleton active paragraph={{ rows: 6 }} />
+          <LoaderBlock minHeight={280} />
         </div>
       </div>
     );
   }
 
-  if (error && !profile) {
+  if (error) {
     return (
       <div className="cc-profile-error cc-profile-error--inline">
         <AlertTriangle size={20} />
@@ -395,12 +449,13 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
 
   return (
     <div className="cc-pd">
-      <section className="cc-profile-card cc-pd-summary">
+      {profile && <section className="cc-profile-card cc-pd-summary">
         <div className="cc-pd-summary-figure">
           <span className="cc-pd-summary-pct">{completion}%</span>
           <span className="cc-pd-summary-cap">Profile complete</span>
         </div>
         <div className="cc-pd-summary-body">
+          {gpa?.demo === true && <p className="cc-pd-summary-text"><strong>{sampleLabel} profile</strong> · The GPA and example activities are fictional.</p>}
           <p className="cc-pd-summary-text">
             {missing.length
               ? `No entries yet for ${missing.join(', ')}.`
@@ -413,7 +468,7 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
             style={{ width: `${Math.min(100, Math.max(0, completion))}%` }}
           />
         </span>
-      </section>
+      </section>}
 
       {!anyContent ? (
         <div className="cc-profile-card">
@@ -426,7 +481,7 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
       ) : null}
 
       <Block title="Identity and location" hasContent={hasIdentity}>
-        <Field label="Country" value={personal?.country} />
+        <Field label="Country" value={country} />
         <Field label="State or province" value={personal?.state} />
         <Field label="City" value={personal?.city} />
         <Field label="Timezone" value={personal?.timezone} />
@@ -436,10 +491,16 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
       </Block>
 
       <Block title="Academic" hasContent={hasAcademic}>
-        <NumField label="Unweighted GPA" value={academic?.gpa?.unweighted} />
+        <Field label="Current school" value={school} />
+        <NumField label="Grade" value={grade} />
+        <Field label="Education status" value={prettify(education)} />
+        <Field label="Target degree" value={degree === 'bachelor' ? 'Bachelor’s degree' : degree === 'master' ? 'Master’s degree' : prettify(degree)} />
+        <Field label="Intended intake" value={intake} />
+        <NumField label="GPA" value={legacyGpa} suffix={gpa?.scale ? ` / ${gpa.scale}` : undefined} />
+        <NumField label={gpa?.demo === true ? `Unweighted GPA (${sampleLabel.toLowerCase()})` : 'Unweighted GPA'} value={academic?.gpa?.unweighted} />
         <NumField label="Weighted GPA" value={academic?.gpa?.weighted} />
         <NumField label="Cumulative GPA" value={academic?.gpa?.cumulative} />
-        <NumField label="GPA scale" value={academic?.gpa?.scale} />
+        {hasGradedGpa && <NumField label="GPA scale" value={gpa?.scale} />}
         <Field label="Curriculum" value={academic?.curriculum} />
         <NumField label="Graduation year" value={academic?.graduationYear} />
         <BoolField label="Gap year planned" value={academic?.gapYear} />
@@ -456,17 +517,21 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
       </Block>
 
       <Block title="Test scores" hasContent={hasTests}>
-        <NumField label="SAT total" value={sat?.total} />
+        <NumField label="SAT total" value={satTotal} />
         <NumField label="SAT math" value={sat?.math} />
         <NumField label="SAT reading and writing" value={sat?.readingWriting} />
         <NumField label="ACT composite" value={act?.composite} />
-        <NumField label="IELTS overall" value={ielts?.overall} />
-        <NumField label="TOEFL total" value={toefl?.total} />
+        <NumField label="IELTS overall" value={ielts} />
+        <NumField label="TOEFL total" value={toefl} />
         <NumField label="Duolingo" value={duolingo} />
+        {practiceName && <NumField label={practiceName} value={practiceScore} />}
       </Block>
 
       <Block title="Direction" hasContent={hasDirection}>
-        <Field label="Intended major" value={intended?.major} />
+        <Field label="Intended major" value={knownText(intended?.major)} />
+        <Chips label="Academic interests" items={interests} />
+        <Chips label="Study goals" items={goals} />
+        <Chips label="Target universities" items={targets} />
         {/* The intended-major confidence is a 1-5 rating from the student form.
             Backup majors carry a 0-100 style number instead, so theirs is never
             surfaced next to this one. */}
@@ -494,7 +559,7 @@ export default function StudentProfileDetailTab({ userId }: { userId: string }) 
         <BoolField label="Interested in studying abroad" value={studyAbroad} />
         <Chips
           label="Target countries"
-          items={personal?.studyAbroadGoals?.targetCountries}
+          items={stringList(personal?.studyAbroadGoals?.targetCountries).map(countryName)}
         />
         <Field
           label="Duration preference"

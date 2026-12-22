@@ -4,6 +4,8 @@ import type { MentorsResponseDto } from 'src/app/api/Api';
 import { getUniversityFlag } from 'src/utils/countryFlags';
 import { getLatestCreatedImg } from 'src/utils';
 
+import { LoaderBlock } from 'src/components/loader';
+
 import styles from '../Roadmap.module.scss';
 import { rateLabelForLevel } from './useRankedMentors';
 
@@ -34,11 +36,7 @@ export function RecommendedMentors({
           <span className={styles.sectionEyebrow}>Recommended mentors</span>
           <span className={styles.sectionTag}>1:1 sessions</span>
         </div>
-        <div className={styles.mentorGrid} aria-hidden>
-          <div className={styles.mentorCardSkeleton} />
-          <div className={styles.mentorCardSkeleton} />
-          <div className={styles.mentorCardSkeleton} />
-        </div>
+        <LoaderBlock minHeight={296} />
       </>
     );
   }

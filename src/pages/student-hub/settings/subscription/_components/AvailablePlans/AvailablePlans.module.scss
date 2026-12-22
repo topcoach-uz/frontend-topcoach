@@ -17,6 +17,7 @@
 /* ── Period switch ─────────────────────────────────────────────── */
 
 .periodSwitch {
+  position: relative;
   display: inline-flex;
   align-self: flex-start;
   gap: 4px;
@@ -27,6 +28,8 @@
 }
 
 .periodOption {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -55,6 +58,20 @@
   background: #fff;
   color: $ink;
   box-shadow: 0 1px 2px rgba(28, 26, 23, 0.08);
+}
+
+/* Sliding thumb (useSegmentThumb): once measured it carries the white pill
+   and glides between Monthly and Yearly; the option's own fill steps aside. */
+.periodSwitch > :global(.tc-seg-thumb) {
+  z-index: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(28, 26, 23, 0.08);
+}
+
+.periodSwitch[data-lens='on'] .periodOptionActive {
+  background: transparent;
+  box-shadow: none;
 }
 
 /* The discount rides inside the segment it applies to, so the saving is

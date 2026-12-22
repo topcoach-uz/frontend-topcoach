@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Sparkles } from "lucide-react";
+import { LoaderBlock } from "src/components/loader";
 import { useReviewEssayMutation, type EssayReviewResponse } from "src/app/services/student-hub/essayManagementApi";
 import { useGetDocumentsQuery } from "src/app/services/student-hub/documentManagementApi";
 import { useTypedSelector } from "src/app/store";
@@ -78,11 +79,7 @@ export function EssayAiReview({ essayId, content, saved, result, onResult, onFin
         {loading && <span className="essay-angles__sr">Reviewing your draft…</span>}
       </div>
       {loading && (
-        <div className="essay-review__skeleton" aria-hidden="true">
-          <span className="essay-angles__bar essay-angles__bar--title" />
-          <span className="essay-angles__bar essay-angles__bar--short" />
-          {[0, 1, 2].map((i) => <span key={i} className="essay-review__skeleton-card essay-angles__bar" />)}
-        </div>
+        <LoaderBlock minHeight={300} size={40} />
       )}
       {error && <p className="essay-angles__notice" role="status">{error}</p>}
       {r && !loading && (

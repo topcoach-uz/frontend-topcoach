@@ -486,9 +486,6 @@
   color: var(--cc-text);
 }
 
-.cc-dash-prog-skel {
-  padding: 4px 0;
-}
 .cc-dash-prog-note {
   margin: 0;
   padding: 4px 0 8px;
@@ -751,39 +748,6 @@
    no-org / error states are `NoOrgPlaceholder`. The third variant this page had,
    `.cc-dash-empty--page`, was a hand-rolled copy of `.cc-placeholder` and is
    gone. */
-
-/* ── Loading skeleton tiles ──
-   Shaped like the real KPI band, not the retired free-standing cards: chrome on
-   the wrapper, flat hairline-separated cells inside. Otherwise the page shows
-   the OLD design for a beat and then snaps to the band once data lands.
-   Mirrors `.cc-stat-grid:has(> .cc-stat)` in CounselorConsoleLayout.scss — if
-   the band's anatomy changes there, change it here too. */
-.cc-dash-skel-band {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  /* Same divider mechanism as the real band (`.cc-stat-grid:has(> .cc-stat)` in
-     CounselorConsoleLayout.scss): background = divider colour, revealed through
-     a 1px gap by opaque tiles. Keep the two in step. */
-  gap: 1px;
-  margin-bottom: 18px;
-  background: var(--cc-border);
-  border: 1px solid var(--cc-border);
-  border-radius: var(--cc-radius);
-  overflow: hidden;
-}
-
-.cc-dash-skel-stat {
-  min-height: 96px;
-  padding: 13px 16px 14px;
-  background: var(--cc-bg-surface);
-  border: 0;
-  border-radius: 0;
-  overflow: hidden;
-
-  .ant-skeleton-title {
-    margin-top: 2px;
-  }
-}
 
 /* In a fill card, the empty state centers in the reclaimed height. */
 .cc-dash-card--fill .cc-empty {

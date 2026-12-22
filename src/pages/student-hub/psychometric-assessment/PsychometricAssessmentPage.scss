@@ -580,6 +580,7 @@ $mm-amber: #b6824b;
   }
 
   &__toggle {
+    position: relative;
     display: inline-flex;
     background: #fff;
     border: 1px solid $mm-hairline;
@@ -598,11 +599,23 @@ $mm-amber: #b6824b;
     border-radius: 999px;
     cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease;
+    position: relative;
+    z-index: 1;
 
     &.is-active {
       background: $mm-ink;
       color: #fff;
     }
+  }
+  // Sliding thumb (useSegmentThumb): once measured, it carries the selected
+  // fill and glides between Yes / No; the button's own fill steps aside.
+  &__toggle > .tc-seg-thumb {
+    z-index: 0;
+    border-radius: 999px;
+    background: $mm-ink;
+  }
+  &__toggle[data-lens='on'] &__toggle-btn.is-active {
+    background: transparent;
   }
 
   &__hint {

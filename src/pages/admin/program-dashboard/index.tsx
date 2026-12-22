@@ -316,7 +316,7 @@ const ProgramDashboard: React.FC = () => {
 
         <Row gutter={[16, 16]}>
           <Col xs={24} lg={16}>
-            <Card title="User & Mentor Signups (Last 12 Months)" loading={analyticsLoading}>
+            <Card title="User & Mentor Signups (Last 12 Months)">
               <div style={{ minHeight: 400, padding: '20px 0' }}>
                 {analyticsData.userSignups && analyticsData.userSignups.length > 0 ? (
                   <ResponsiveContainer width="100%" height={350}>
@@ -390,7 +390,7 @@ const ProgramDashboard: React.FC = () => {
             </Card>
           </Col>
           <Col xs={24} lg={8}>
-            <Card title="Course Enrollments (Last 12 Months)" loading={analyticsLoading}>
+            <Card title="Course Enrollments (Last 12 Months)">
               <div style={{ minHeight: 400, padding: '20px 0' }}>
                 {analyticsData.enrollmentsPerMonth && analyticsData.enrollmentsPerMonth.length > 0 ? (
                   analyticsData.enrollmentsPerMonth.map((item: any, index: number) => {
@@ -422,7 +422,7 @@ const ProgramDashboard: React.FC = () => {
 
         <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
           <Col xs={24} lg={12}>
-            <Card title="Enrollment Status (With Access)" loading={analyticsLoading}>
+            <Card title="Enrollment Status (With Access)">
               <Space direction="vertical" style={{ width: '100%' }} size="middle">
                 {analyticsData.enrollmentStatusBreakdown && analyticsData.enrollmentStatusBreakdown.length > 0 ? (
                   analyticsData.enrollmentStatusBreakdown.map((item: any, index: number) => (
@@ -449,7 +449,7 @@ const ProgramDashboard: React.FC = () => {
             </Card>
           </Col>
           <Col xs={24} lg={12}>
-            <Card title="Course Type" loading={analyticsLoading}>
+            <Card title="Course Type">
               <Space direction="vertical" style={{ width: '100%' }} size="middle">
                 {analyticsData.courseTypeBreakdown && analyticsData.courseTypeBreakdown.length > 0 ? (
                   analyticsData.courseTypeBreakdown.map((item: any, index: number) => (
@@ -479,7 +479,7 @@ const ProgramDashboard: React.FC = () => {
 
         <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
           <Col xs={24} lg={12}>
-            <Card title="Telegram Status" loading={analyticsLoading}>
+            <Card title="Telegram Status">
               <Space direction="vertical" style={{ width: '100%' }} size="middle">
                 {analyticsData.telegramStatusBreakdown && analyticsData.telegramStatusBreakdown.length > 0 ? (
                   analyticsData.telegramStatusBreakdown.map((item: any, index: number) => (

@@ -1,25 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
-import {
-  Alert,
-  Button,
-  DatePicker,
-  Input,
-  Modal,
-  Select,
-  Upload,
-  message,
-} from "antd";
+import { useEffect, useId, useMemo, useState } from "react";
+import { Alert, Button, DatePicker, Input, Modal, Upload, message } from "antd";
 import type { UploadFile } from "antd";
+import { LoaderBlock } from "src/components/loader";
 import dayjs, { type Dayjs } from "dayjs";
 import {
   AlertCircle,
   CalendarClock,
-  CheckCircle2,
+  ChevronRight,
+  ChevronDown,
   FileText,
   Paperclip,
   PencilLine,
   RefreshCw,
-  Send,
   Trash2,
   Upload as UploadIcon,
   Search,
@@ -39,6 +31,7 @@ import {
   pendingExtension,
   todayInTashkent,
 } from "src/lib/taskDeadline";
+import { schoolTaskLabels } from "./schoolTaskLabels";
 
 type FileLink = { fileName: string; url: string };
 /** A file in the submission: an already-uploaded link, or a new local file. */
@@ -48,7 +41,7 @@ const MAX_FILES = 3;
 
 const statusLabels: Record<TaskDto["status"], string> = {
   assigned: "To do",
-  submitted: "Waiting for review",
+  submitted: "In review",
   revision_requested: "Revision requested",
   approved: "Approved",
 };
@@ -57,6 +50,7 @@ const EMPTY_TASKS: TaskDto[] = [];
 type AssignedTaskListProps = {
   tasks: TaskDto[];
   selectedTaskId?: string | null;
+  schoolName?: string;
   isLoading?: boolean;
   isError?: boolean;
   refetch?: () => unknown;
@@ -102,8 +96,10 @@ const errorMessage = (error: unknown, fallback: string) => {
 
 export default function MentorAssignedTasks({
   selectedTaskId,
+  schoolName,
 }: {
   selectedTaskId?: string | null;
+  schoolName?: string;
 }) {
   const query = useGetMenteeTasksQuery(undefined, {
     pollingInterval: 10000,
@@ -143,6 +139,7 @@ export default function MentorAssignedTasks({
     <AssignedTaskList
       tasks={query.data?.data ?? EMPTY_TASKS}
       selectedTaskId={selectedTaskId}
+      schoolName={schoolName}
       isLoading={query.isLoading}
       isError={query.isError}
       refetch={query.refetch}
@@ -186,11 +183,109 @@ function FileList({
   );
 }
 
+function SubmissionPreview({ task, text }: { task: TaskDto; text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const contentId = useId();
+  const long = text.length > 320 || text.split("\n").length > 5;
+  return (
+    <div className="task-submission-preview">
+      <strong className="task-submission-preview__label">
+        Your submission
+      </strong>
+      {text && (
+        <p
+          id={contentId}
+          className={`task-submission-preview__text${long && !expanded ? " is-truncated" : ""}`}
+        >
+          {long && !expanded ? text.replace(/\s+/g, " ").trim() : text}
+        </p>
+      )}
+      {long && (
+        <button
+          type="button"
+          className="task-submission-preview__toggle"
+          aria-expanded={expanded}
+          aria-controls={contentId}
+          aria-label={`${expanded ? "Show less of" : "Show full submission for"} ${task.task}`}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? "Show less" : "Show more"}
+          <ChevronDown
+            size={14}
+            className={expanded ? "is-expanded" : undefined}
+            aria-hidden
+          />
+        </button>
+      )}
+      <FileList files={task.submissionFileUrls} />
+    </div>
+  );
+}
+
+function TaskFeedback({
+  task,
+  text,
+  reviewer,
+  flags,
+}: {
+  task: TaskDto;
+  text: string;
+  reviewer: string;
+  flags: string[];
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const contentId = useId();
+  const long = text.length > 320 || text.split("\n").length > 5;
+  return (
+    <section
+      className="task-feedback-plain"
+      aria-label={`Feedback from ${reviewer} for ${task.task}`}
+    >
+      <strong className="task-feedback-plain__label">
+        {task.status === "revision_requested"
+          ? "What to change"
+          : "Previous feedback"}
+      </strong>
+      <p
+        id={contentId}
+        className={`task-feedback-plain__text${long && !expanded ? " is-truncated" : ""}`}
+      >
+        {long && !expanded ? text.replace(/\s+/g, " ").trim() : text}
+      </p>
+      {long && (
+        <button
+          type="button"
+          className="task-feedback-plain__toggle"
+          aria-expanded={expanded}
+          aria-controls={contentId}
+          aria-label={`${expanded ? "Show less feedback" : "Show full feedback"} for ${task.task}`}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? "Show less" : "Show more"}
+          <ChevronDown
+            size={14}
+            className={expanded ? "is-expanded" : undefined}
+            aria-hidden
+          />
+        </button>
+      )}
+      {flags.length > 0 && (
+        <p className="task-feedback-plain__files-note">
+          {flags.length === 1 ? "1 file needs" : `${flags.length} files need`}{" "}
+          revision — the rest can stay as they are.
+        </p>
+      )}
+      <FileList files={task.feedbackFileUrls} label="Feedback file:" />
+    </section>
+  );
+}
+
 type SubmitMode = "submit" | "revision" | "edit";
 
 export function AssignedTaskList({
   tasks,
   selectedTaskId,
+  schoolName,
   isLoading,
   isError,
   refetch,
@@ -216,24 +311,53 @@ export function AssignedTaskList({
   const [extensionReason, setExtensionReason] = useState("");
   const [requesting, setRequesting] = useState(false);
 
+  const labelsFor = (task: TaskDto) =>
+    schoolTaskLabels(
+      task.studentUserId,
+      schoolName ?? "",
+      task.mentorName ?? "",
+    );
   const matchesSearch = (task: TaskDto) =>
     `${task.task} ${task.description ?? ""} ${task.mentorName ?? ""}`
       .toLowerCase()
       .includes(search.toLowerCase());
-  const visible = tasks.filter(
-    (task) =>
-      (status === "all" ||
-        (status === "open"
-          ? task.status !== "approved"
-          : status === "overdue"
-            ? isTaskOverdue(task)
-            : task.status === status)) &&
-      matchesSearch(task),
-  );
-  // With the default "To do" view, finished work moves to a history list
-  // below instead of disappearing.
+  const needsAction = (task: TaskDto) =>
+    task.status === "assigned" || task.status === "revision_requested";
+  const actionCount = tasks.filter(needsAction).length;
+  const reviewCount = tasks.filter(
+    (task) => task.status === "submitted",
+  ).length;
+  const completedCount = tasks.filter(
+    (task) => task.status === "approved",
+  ).length;
+  const visible = tasks
+    .filter(
+      (task) =>
+        task.status !== "approved" &&
+        matchesSearch(task) &&
+        (status === "all" ||
+          (status === "open"
+            ? needsAction(task)
+            : status === "overdue"
+              ? isTaskOverdue(task)
+              : task.status === status)),
+    )
+    .sort((a, b) => {
+      const rank = (task: TaskDto) =>
+        isTaskOverdue(task)
+          ? 0
+          : task.status === "revision_requested"
+            ? 1
+            : task.status === "assigned"
+              ? 2
+              : 3;
+      return (
+        rank(a) - rank(b) ||
+        (a.deadline || "9999").localeCompare(b.deadline || "9999")
+      );
+    });
   const history =
-    status === "open"
+    status === "all" || status === "approved"
       ? tasks.filter(
           (task) => task.status === "approved" && matchesSearch(task),
         )
@@ -242,6 +366,15 @@ export function AssignedTaskList({
     () => tasks.filter((task) => isTaskOverdue(task)).length,
     [tasks],
   );
+  const statusTabs = [
+    { value: "all", label: "All", count: tasks.length },
+    { value: "open", label: "To do", count: actionCount },
+    { value: "submitted", label: "In review", count: reviewCount },
+    { value: "approved", label: "Completed", count: completedCount },
+    ...(overdueCount
+      ? [{ value: "overdue", label: "Overdue", count: overdueCount }]
+      : []),
+  ];
 
   const hasSelectedTask =
     !!selectedTaskId && tasks.some((task) => task.id === selectedTaskId);
@@ -303,14 +436,12 @@ export function AssignedTaskList({
         );
       return [
         ...current,
-        ...list
-          .slice(0, room)
-          .map((file) => ({
-            uid: `${Date.now()}-${file.name}`,
-            name: file.name,
-            originFileObj: file as UploadFile["originFileObj"],
-            status: "done" as const,
-          })),
+        ...list.slice(0, room).map((file) => ({
+          uid: `${Date.now()}-${file.name}`,
+          name: file.name,
+          originFileObj: file as UploadFile["originFileObj"],
+          status: "done" as const,
+        })),
       ];
     });
 
@@ -359,7 +490,7 @@ export function AssignedTaskList({
     if (!extensionDate)
       return message.warning("Pick the new deadline you need.");
     if (!extensionReason.trim())
-      return message.warning("Tell your mentor why you need more time.");
+      return message.warning("Explain why you need more time.");
     setRequesting(true);
     try {
       await onRequestExtension(
@@ -390,75 +521,68 @@ export function AssignedTaskList({
       className="task-card mentor-assigned-tasks"
       aria-label="Assigned tasks"
     >
-      <header className="task-card__head">
-        <div>
-          <h2>
-            Assigned to you{" "}
-            <span className="task-count">{isLoading ? "–" : tasks.length}</span>
-          </h2>
-          <p>
-            Work from your counselor or mentor. Submit it here and read their
-            feedback.
-          </p>
+      <header className="task-card__head task-assigned-header">
+        <h2>Assigned to you</h2>
+        <div className="task-assigned-controls">
+          <div
+            className="task-assigned-tabs"
+            role="group"
+            aria-label="Assigned task status"
+          >
+            {statusTabs.map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                aria-pressed={status === tab.value}
+                className={status === tab.value ? "is-active" : undefined}
+                onClick={() => setStatus(tab.value)}
+              >
+                {tab.label} <span>{isLoading ? "–" : tab.count}</span>
+              </button>
+            ))}
+          </div>
+          <Input
+            className="task-assigned-search"
+            aria-label="Search assigned tasks"
+            placeholder="Search tasks or names"
+            prefix={<Search size={16} aria-hidden />}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            allowClear
+          />
         </div>
       </header>
-      <div className="task-toolbar">
-        <Input
-          className="task-toolbar__search"
-          aria-label="Search assigned tasks"
-          placeholder="Search tasks or mentors"
-          prefix={<Search size={16} aria-hidden className="tc-search-icon" />}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          allowClear
-        />
-        <Select
-          aria-label="Assigned task status"
-          value={status}
-          onChange={setStatus}
-          popupMatchSelectWidth={false}
-          options={[
-            { value: "open", label: "To do" },
-            { value: "all", label: "All statuses" },
-            {
-              value: "overdue",
-              label: `Overdue${overdueCount ? ` (${overdueCount})` : ""}`,
-            },
-            ...Object.entries(statusLabels).map(([value, label]) => ({
-              value,
-              label,
-            })),
-          ]}
-        />
-      </div>
       {isLoading ? (
-        <p className="task-loading">Loading assigned tasks…</p>
+        <LoaderBlock minHeight={160} size={40} />
       ) : isError ? (
         <Alert
           type="error"
           message="Could not load assigned tasks"
           action={<Button onClick={() => refetch?.()}>Retry</Button>}
         />
-      ) : visible.length === 0 ? (
+      ) : visible.length === 0 && history.length === 0 ? (
         <div className="task-empty">
           <strong>
             {!tasks.length
               ? "Nothing assigned yet."
-              : history.length && !search
+              : status === "open" && !search
                 ? "You’re all caught up."
                 : "No assigned tasks match these filters."}
           </strong>
           <p>
             {!tasks.length
-              ? "When your counselor or mentor gives you work, it appears here."
-              : history.length && !search
-                ? "There’s nothing to submit right now. Your finished work is below."
+              ? "New assignments will appear here."
+              : status === "open" && !search
+                ? reviewCount
+                  ? `${reviewCount} ${reviewCount === 1 ? "task is" : "tasks are"} waiting for review.`
+                  : "You have no tasks to submit right now."
                 : "Try another status or clear the search."}
           </p>
         </div>
       ) : (
         <div className="task-assigned-list">
           {visible.map((task) => {
+            const labels = labelsFor(task);
             const overdue = isTaskOverdue(task);
             const pending = pendingExtension(task);
             const decided = latestDecidedExtension(task);
@@ -484,7 +608,7 @@ export function AssignedTaskList({
                 <div className="task-assigned__top">
                   <div className="task-assigned__heading">
                     <div className="task-assigned__title-row">
-                      <h3>{task.task}</h3>
+                      <h3>{labels.text(task.task)}</h3>
                       <span
                         className={`task-status task-status--${task.status}`}
                       >
@@ -502,16 +626,28 @@ export function AssignedTaskList({
                       )}
                     </div>
                     <p className="task-assigned__meta">
-                      From {task.mentorName || "your advisor"} ·{" "}
-                      <span
-                        className={
-                          overdue
-                            ? "task-assigned__due is-overdue"
-                            : "task-assigned__due"
-                        }
-                      >
-                        Due {readableDeadline(task.deadline)}
-                      </span>
+                      From {labels.name || "your reviewer"} ·{" "}
+                      {task.status === "submitted" && task.submittedAt ? (
+                        <>Submitted {readableDate(task.submittedAt)}</>
+                      ) : (
+                        <span
+                          className={
+                            overdue
+                              ? "task-assigned__due is-overdue"
+                              : "task-assigned__due"
+                          }
+                        >
+                          Due {readableDeadline(task.deadline)}
+                        </span>
+                      )}
+                      {task.status === "submitted" &&
+                        task.canEditSubmission &&
+                        deadlineDay(task.deadline) && (
+                          <>
+                            {" "}
+                            · Editable until {readableDeadline(task.deadline)}
+                          </>
+                        )}
                       {decided?.status === "approved" &&
                         decided.previousDeadline && (
                           <>
@@ -535,6 +671,7 @@ export function AssignedTaskList({
                     {task.status === "submitted" && task.canEditSubmission && (
                       <Button
                         className="task-assigned__secondary"
+                        aria-label={`Edit submission for ${labels.text(task.task)}`}
                         icon={<PencilLine size={15} aria-hidden />}
                         onClick={() => open(task, "edit")}
                       >
@@ -545,13 +682,6 @@ export function AssignedTaskList({
                       <Button
                         type="primary"
                         className="task-assigned__submit"
-                        icon={
-                          task.status === "revision_requested" ? (
-                            <RefreshCw size={15} aria-hidden />
-                          ) : (
-                            <Send size={15} aria-hidden />
-                          )
-                        }
                         onClick={() =>
                           open(
                             task,
@@ -594,58 +724,75 @@ export function AssignedTaskList({
                     </p>
                   )}
 
-                {(task.submissionText || task.submissionFileUrls?.length) && (
-                  <div className="task-submission">
-                    <div className="task-submission__label">
-                      <FileText size={14} aria-hidden /> Your submission
-                      {task.submittedAt && (
-                        <span>· {readableDate(task.submittedAt)}</span>
-                      )}
-                    </div>
-                    {task.submissionText && (
-                      <p className="task-submission__text">
-                        {task.submissionText}
-                      </p>
-                    )}
-                    <FileList files={task.submissionFileUrls} flagged={flags} />
-                    {task.status === "submitted" && task.canEditSubmission && (
-                      <p className="task-submission__hint">
-                        You can edit this until the end of{" "}
-                        {readableDeadline(task.deadline)}.
-                      </p>
-                    )}
-                  </div>
+                {task.feedback && (
+                  <TaskFeedback
+                    task={task}
+                    text={labels.text(task.feedback)}
+                    reviewer={labels.name || "your reviewer"}
+                    flags={flags}
+                  />
                 )}
 
-                {task.feedback && (
-                  <div className="mentor-assigned-tasks__feedback">
-                    <strong>
-                      {task.status === "submitted"
-                        ? "Previous advisor feedback:"
-                        : "Advisor feedback:"}
-                    </strong>{" "}
-                    {task.feedback}
-                    {flags.length > 0 && (
-                      <span className="task-feedback__flags">
-                        {flags.length === 1
-                          ? "1 file needs"
-                          : `${flags.length} files need`}{" "}
-                        revision — the rest can stay as they are.
-                      </span>
-                    )}
-                    <FileList
-                      files={task.feedbackFileUrls}
-                      label="Feedback file:"
+                {(task.submissionText || task.submissionFileUrls?.length) &&
+                  (task.status === "submitted" ? (
+                    <SubmissionPreview
+                      task={task}
+                      text={labels.text(task.submissionText ?? "")}
                     />
-                  </div>
-                )}
+                  ) : (
+                    <details className="task-submission task-submission--collapsed task-disclosure">
+                      <summary
+                        aria-label={`${task.status === "revision_requested" ? "Previous submission" : "Your submission"} for ${labels.text(task.task)}`}
+                      >
+                        <ChevronRight
+                          size={16}
+                          className="task-submission__chevron"
+                          aria-hidden
+                        />
+                        <span>
+                          {task.status === "revision_requested"
+                            ? "Previous submission"
+                            : "Your submission"}
+                        </span>
+                        {!!task.submissionFileUrls?.length && (
+                          <span className="task-submission__count">
+                            · {task.submissionFileUrls.length}{" "}
+                            {task.submissionFileUrls.length === 1
+                              ? "file"
+                              : "files"}
+                          </span>
+                        )}
+                      </summary>
+                      <div className="task-submission__body task-disclosure__body">
+                        {task.submissionText && (
+                          <p className="task-submission__text">
+                            {labels.text(task.submissionText)}
+                          </p>
+                        )}
+                        <FileList
+                          files={task.submissionFileUrls}
+                          flagged={flags}
+                        />
+                      </div>
+                    </details>
+                  ))}
 
                 {earlier.length > 0 && (
-                  <details className="task-previous">
-                    <summary>
-                      Previous submissions and reviews ({earlier.length})
+                  <details className="task-previous task-disclosure">
+                    <summary
+                      aria-label={`Previous submissions and reviews for ${labels.text(task.task)}`}
+                    >
+                      <ChevronRight
+                        size={16}
+                        className="task-submission__chevron"
+                        aria-hidden
+                      />
+                      <span>Previous submissions and reviews</span>
+                      <span className="task-submission__count">
+                        · {earlier.length}
+                      </span>
                     </summary>
-                    <ol className="task-previous__list">
+                    <ol className="task-previous__list task-disclosure__body">
                       {earlier.map((entry, index) => (
                         <li key={index} className="task-previous__entry">
                           <div className="task-previous__head">
@@ -660,13 +807,13 @@ export function AssignedTaskList({
                           </div>
                           {entry.feedback && (
                             <p className="task-previous__feedback">
-                              {entry.feedback}
+                              {labels.text(entry.feedback)}
                             </p>
                           )}
                           {entry.submissionText && (
                             <p className="task-previous__text">
                               <strong>You submitted:</strong>{" "}
-                              {entry.submissionText}
+                              {labels.text(entry.submissionText)}
                             </p>
                           )}
                           <FileList
@@ -688,51 +835,58 @@ export function AssignedTaskList({
         </div>
       )}
       {!isLoading && !isError && history.length > 0 && (
-        <div className="task-history">
+        <div
+          className={`task-history${status === "approved" ? " task-history--only" : ""}`}
+        >
           <h3 className="task-history__title">
             Completed <span className="task-count">{history.length}</span>
           </h3>
           <ul className="task-history__list">
             {history.map((task) => (
               <li key={task.id} className="task-history__item">
-                <div className="task-history__row">
-                  <CheckCircle2
-                    size={18}
-                    className="task-history__icon"
-                    aria-hidden
-                  />
-                  <div className="task-history__main">
-                    <strong>{task.task}</strong>
-                    <small>
-                      From {task.mentorName || "your advisor"} · Due{" "}
-                      {readableDeadline(task.deadline)}
-                    </small>
+                <div className="task-history__main">
+                  <div className="task-assigned__title-row">
+                    <strong>{labelsFor(task).text(task.task)}</strong>
+                    <span className="task-status task-status--approved">
+                      Approved
+                    </span>
                   </div>
-                  <span className="task-status task-status--approved">
-                    Approved
-                  </span>
+                  <small>From {labelsFor(task).name || "your reviewer"}</small>
                 </div>
                 {task.submissionText ||
                 task.feedback ||
                 task.submissionFileUrls?.length ||
                 task.feedbackFileUrls?.length ? (
-                  <details className="task-history__details">
-                    <summary>View submission &amp; feedback</summary>
-                    {task.submissionText && (
-                      <p>
-                        <strong>Your submission:</strong> {task.submissionText}
-                      </p>
-                    )}
-                    <FileList files={task.submissionFileUrls} />
-                    {task.feedback && (
-                      <p className="task-history__feedback">
-                        <strong>Feedback:</strong> {task.feedback}
-                      </p>
-                    )}
-                    <FileList
-                      files={task.feedbackFileUrls}
-                      label="Feedback file:"
-                    />
+                  <details className="task-history__details task-disclosure">
+                    <summary
+                      aria-label={`Submission and feedback for ${labelsFor(task).text(task.task)}`}
+                    >
+                      <ChevronRight
+                        size={16}
+                        className="task-submission__chevron"
+                        aria-hidden
+                      />
+                      <span>Submission &amp; feedback</span>
+                    </summary>
+                    <div className="task-disclosure__body">
+                      {task.submissionText && (
+                        <p>
+                          <strong>Your submission:</strong>{" "}
+                          {labelsFor(task).text(task.submissionText)}
+                        </p>
+                      )}
+                      <FileList files={task.submissionFileUrls} />
+                      {task.feedback && (
+                        <p className="task-history__feedback">
+                          <strong>Feedback:</strong>{" "}
+                          {labelsFor(task).text(task.feedback)}
+                        </p>
+                      )}
+                      <FileList
+                        files={task.feedbackFileUrls}
+                        label="Feedback file:"
+                      />
+                    </div>
                   </details>
                 ) : null}
               </li>
@@ -755,7 +909,7 @@ export function AssignedTaskList({
         {active && (
           <div className="task-submit">
             <div className="task-submit__task">
-              <strong>{active.task.task}</strong>
+              <strong>{labelsFor(active.task).text(active.task.task)}</strong>
               <span>Due {readableDeadline(active.task.deadline)}</span>
             </div>
             {active.task.description &&
@@ -768,7 +922,7 @@ export function AssignedTaskList({
             {active.mode === "revision" && active.task.feedback && (
               <div className="task-submit__instructions is-feedback">
                 <span>Advisor feedback</span>
-                <p>{active.task.feedback}</p>
+                <p>{labelsFor(active.task).text(active.task.feedback)}</p>
               </div>
             )}
 
@@ -875,7 +1029,9 @@ export function AssignedTaskList({
         {extensionTask && (
           <div className="task-submit">
             <div className="task-submit__task">
-              <strong>{extensionTask.task}</strong>
+              <strong>
+                {labelsFor(extensionTask).text(extensionTask.task)}
+              </strong>
               <span
                 className={
                   isTaskOverdue(extensionTask) ? "is-overdue" : undefined

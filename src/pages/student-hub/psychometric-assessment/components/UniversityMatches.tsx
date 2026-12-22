@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingMark } from 'src/components/loader';
 import { useNavigate } from 'react-router-dom';
 import { GraduationCap, Globe, MapPin, ArrowRight, Sparkles } from 'lucide-react';
 import {
@@ -94,7 +95,7 @@ export const UniversityMatches: React.FC<UniversityMatchesProps> = ({
       <div className="majormatch-results__card">
         {header}
         <div className="majormatch-results__loading">
-          <span className="majormatch-results__spinner" />
+          <LoadingMark size={40} />
           <div>
             <p className="majormatch-results__loading-title">
               {t('studentHub.psychometric.results.uni.loadingTitle', 'Finding your best-fit universities')}

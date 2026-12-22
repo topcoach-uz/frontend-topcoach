@@ -11,6 +11,7 @@ import ChatModal from "src/components/chat/ChatModal";
 import { GoogleMeetingSvg } from "src/assets/svg";
 import { ApplicantPage, QueryState } from "./ApplicantPage";
 import { StudentCounselorMeetings } from "./StudentCounselorMeetings";
+import { useCounselorOnly, SchoolCounselorCard } from "./SchoolCounselor";
 import YourMentors from "./YourMentors";
 import { safeMeetingLink } from "./applicantOverviewModel";
 import {
@@ -207,6 +208,7 @@ function SessionCard({
 }
 
 export default function ApplicantSessionsPage() {
+  const counselor = useCounselorOnly();
   const me = useTypedSelector((s) => s.auth.profile);
   const userId = me?.id;
   const query = useGetMySessionsQuery(undefined, { refetchOnMountOrArgChange: true });
@@ -300,11 +302,12 @@ export default function ApplicantSessionsPage() {
   );
 
   return (
-    <ApplicantPage title="My sessions" subtitle="Your school counselor meetings, lessons and 1:1 mentor sessions.">
+    <ApplicantPage title="My sessions" subtitle={counselor ? "Your school appointments and invitations." : "Your school counselor meetings, lessons and 1:1 mentor sessions."}>
+      {counselor && <SchoolCounselorCard counselor={counselor} />}
       {userId && <StudentCounselorMeetings key={userId} userId={userId} />}
       <QueryState loading={query.isLoading || lessonsQuery.isLoading} error={query.isError} retry={query.refetch}>
         <YourMentors />
-        <section className="st-sessions" aria-labelledby="sessions-upcoming">
+        {(!counselor || upcomingCards.length > 0) && <section className="st-sessions" aria-labelledby="sessions-upcoming">
           <h2 id="sessions-upcoming">
             Upcoming mentor sessions <span className="st-count">{upcomingCards.length}</span>
           </h2>
@@ -313,14 +316,14 @@ export default function ApplicantSessionsPage() {
           ) : (
             grid(upcomingCards, true)
           )}
-        </section>
+        </section>}
 
-        <section className="st-sessions" aria-labelledby="sessions-past">
+        {(!counselor || pastCards.length > 0) && <section className="st-sessions" aria-labelledby="sessions-past">
           <h2 id="sessions-past">
             Past mentor sessions <span className="st-count">{pastCards.length}</span>
           </h2>
           {pastCards.length === 0 ? <p className="st-empty">Your completed sessions will appear here.</p> : grid(pastCards, false)}
-        </section>
+        </section>}
       </QueryState>
 
       <Modal

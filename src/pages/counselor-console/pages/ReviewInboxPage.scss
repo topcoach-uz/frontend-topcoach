@@ -1,0 +1,65 @@
+.cc-inbox {
+  min-width: 0;
+  color: var(--cc-text);
+  .cc-inbox-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+    nav { display: flex; flex-wrap: wrap; gap: 5px; }
+    button, select {
+      font: inherit;
+      font-size: .875rem;
+      font-weight: 600;
+      color: var(--cc-text-secondary);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--cc-radius-sm);
+      padding: 9px 11px;
+      cursor: pointer;
+      min-height: 42px;
+    }
+    select { background: var(--cc-bg-surface); border-color: var(--cc-border-strong); }
+    button[aria-current] { color: var(--cc-accent); background: var(--cc-bg-surface); border-color: currentColor; }
+    button:hover { color: var(--cc-accent); }
+    span { margin-left: 5px; font-variant-numeric: tabular-nums; }
+  }
+  .cc-inbox-list {
+    list-style: none;
+    border: 1px solid var(--cc-hairline);
+    background: var(--cc-bg-surface);
+    border-radius: var(--cc-radius);
+    margin: 0 0 18px;
+    padding: 0;
+    li + li { border-top: 1px solid var(--cc-hairline); }
+    a {
+      padding: 18px 20px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto 16px;
+      align-items: center;
+      gap: 16px;
+      text-decoration: none;
+      color: inherit;
+      &:hover, &:focus-visible { background: var(--cc-bg-subtle); color: var(--cc-accent); }
+    }
+    .cc-inbox-copy, .cc-inbox-state {
+      display: grid;
+      gap: 6px;
+      overflow-wrap: anywhere;
+      > span:last-child { color: var(--cc-text-secondary); font-size: .8125rem; }
+    }
+    .cc-inbox-state { justify-items: end; }
+    svg { color: var(--cc-accent); }
+  }
+  @media (max-width: 620px) {
+    .cc-inbox-tools nav { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+    .cc-inbox-tools select { width: 100%; }
+    .cc-inbox-list {
+      a { padding: 14px; grid-template-columns: minmax(0, 1fr) 16px; gap: 10px; }
+      .cc-inbox-state { grid-column: 1; display: flex; align-items: center; flex-wrap: wrap; }
+      svg { grid-column: 2; grid-row: 1 / 3; }
+    }
+  }
+}

@@ -18,6 +18,7 @@ import { parseApplicantDate } from "./applicantDate";
 
 export default function ApplicationSummaryCard({
   application: app,
+  hasCounselor = false,
   returnTo,
   task,
   tasksLoading,
@@ -29,6 +30,7 @@ export default function ApplicationSummaryCard({
   archiving,
 }: {
   application: CollegeApplication;
+  hasCounselor?: boolean;
   returnTo: string;
   task?: ApplicationTask;
   tasksLoading: boolean;
@@ -67,7 +69,9 @@ export default function ApplicationSummaryCard({
     ],
     rejected: [
       "Plan your next option",
-      "Review your remaining choices and discuss next steps with your mentor.",
+      hasCounselor
+        ? "Review your remaining choices and discuss next steps with your school counselor."
+        : "Review your remaining choices and discuss next steps with your mentor.",
     ],
     waitlisted: [
       "Check your waitlist instructions",

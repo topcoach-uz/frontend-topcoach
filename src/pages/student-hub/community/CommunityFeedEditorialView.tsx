@@ -45,6 +45,7 @@ import {
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import { Input, message } from 'antd';
+import { LoaderBlock } from 'src/components/loader';
 import CommunityReportDialog from '../../community/CommunityReportDialog';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCommunityAccessGate } from 'src/lib/communityAccess';
@@ -1281,18 +1282,7 @@ const CommunityFeedEditorialView: React.FC<Props> = ({
 
           {/* posts */}
           <div className="cf__posts">
-            {feedLoading &&
-              [0, 1, 2].map((i) => (
-                <article key={`cf-sk-${i}`} className="cf__post cf__post--skeleton">
-                  <div className="cf__skel-head">
-                    <span className="cf__skel cf__skel--avatar" />
-                    <span className="cf__skel cf__skel--line" style={{ width: '35%' }} />
-                  </div>
-                  <span className="cf__skel cf__skel--line" style={{ width: '95%' }} />
-                  <span className="cf__skel cf__skel--line" style={{ width: '85%' }} />
-                  <span className="cf__skel cf__skel--line" style={{ width: '55%' }} />
-                </article>
-              ))}
+            {feedLoading && <LoaderBlock minHeight={480} />}
             {!feedLoading && filteredPosts.map((post) => {
               const liked = !!likedIds[post.id];
               const saved = !!savedIds[post.id];
@@ -2140,7 +2130,7 @@ export const PostCommentsSection: React.FC<{
         </button>
       </div>
       {isLoading && (
-        <div className="cf__comment-loading">Loading comments…</div>
+        <LoaderBlock minHeight={64} size={28} />
       )}
       {isError && <div role="alert">Comments could not be loaded. <button type="button" onClick={() => refetch()}>Try again</button></div>}
       {!isLoading && !isError && comments.length === 0 && <p className="cf__comment-loading">No comments yet. Start the conversation.</p>}

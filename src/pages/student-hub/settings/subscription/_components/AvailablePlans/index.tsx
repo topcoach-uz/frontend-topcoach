@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from 'antd';
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { SegmentThumb, useSegmentThumb } from 'src/components/student-hub/ui/SegmentThumb';
 import type { PlanDto } from '../../types';
 import { COMMUNITY_PLAN_FEATURES } from '../plan-features';
 import styles from './AvailablePlans.module.scss';
@@ -106,6 +107,10 @@ export default function AvailablePlans({
     [monthlyPlan, yearlyPlan],
   );
 
+  // Sliding thumb for the period switch. Re-measured when the saving badge
+  // (which widens the Yearly segment) appears or changes.
+  const periodThumb = useSegmentThumb<HTMLDivElement>(`${period}|${savings?.percent ?? ''}`);
+
   if (plans.length === 0) return null;
 
   const activePlan = (period === 'yearly' ? yearlyPlan : monthlyPlan) ?? plans[0];
@@ -157,10 +162,13 @@ export default function AvailablePlans({
           than a dropdown and shows the yearly discount without a click. */}
       {periodOptions.length > 1 && (
         <div
+          ref={periodThumb.ref}
+          data-lens={periodThumb.lens}
           className={styles.periodSwitch}
           role="radiogroup"
           aria-label={t('settings.subscription.billingPeriod', 'Billing period')}
         >
+          <SegmentThumb style={periodThumb.style} />
           {periodOptions.map((option) => (
             <button
               key={option.id}

@@ -1,17 +1,142 @@
-/* Counselor Console — Admissions program tab.
-   Card shell, eyebrow/title type, states, skeletons and the progress track all
-   come from `programs-shared.scss` (via programChrome). Only the handful of
-   rules that are genuinely Admissions-specific live here.
+.cc-adm {
+  overflow-wrap: anywhere;
 
-   Admissions' identity hue is published as --cc-prog by programChrome, resolved
-   from the validated CC_PROGRAM_COLOR map — never restated as a hex. */
+  > .cc-stat-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    @media (max-width: 840px) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
 
 .cc-adm-bar-meta {
   display: flex;
   align-items: baseline;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   margin-bottom: 10px;
   font-size: 13px;
   color: var(--cc-text-secondary);
+}
+
+.cc-adm-next {
+  margin-top: 16px;
+}
+
+.cc-adm-chapter {
+  & + & {
+    border-top: 1px solid var(--cc-hairline);
+  }
+
+  > summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 2px 12px;
+    padding: 14px 20px;
+    color: var(--cc-text);
+    font-size: 14px;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker { display: none; }
+
+    &:hover { background: var(--cc-bg-hover); }
+
+    &:focus-visible {
+      outline: 2px solid var(--cc-accent);
+      outline-offset: -2px;
+    }
+  }
+
+  &[open] > summary {
+    background: var(--cc-bg-subtle);
+    border-bottom: 1px solid var(--cc-hairline);
+
+    svg { transform: rotate(180deg); }
+  }
+
+  > .cc-ptab-list { padding: 0 20px; }
+}
+
+.cc-adm-index {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font-weight: 600;
+  font-size: 12px;
+  border-radius: 50%;
+  color: var(--cc-prog);
+  background: var(--cc-prog-soft);
+}
+
+.cc-adm-lesson {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  padding: 12px 0 12px 38px;
+  color: var(--cc-text);
+  font-size: 13px;
+  line-height: 1.5;
+
+  > div { min-width: 0; }
+}
+
+.cc-adm-meta,
+.cc-adm-quiz {
+  font-size: 12px;
+  color: var(--cc-text-muted);
+}
+
+.cc-adm-quiz {
+  margin-top: 4px;
+  color: var(--cc-text-secondary);
+}
+
+.cc-adm-plan {
+  margin: 0;
+  font-size: 13px;
+
+  > div {
+    display: grid;
+    grid-template-columns: minmax(130px, 22%) minmax(0, 1fr);
+    gap: 4px 16px;
+
+    & + div { margin-top: 9px; }
+  }
+
+  dt { color: var(--cc-text-muted); }
+
+  dd {
+    color: var(--cc-text);
+    margin: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .cc-adm .cc-ptab-card--flush { padding: 0; }
+
+  .cc-adm-chapter {
+    > summary {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      padding: 12px 14px;
+    }
+
+    .cc-adm-index { grid-row: 1 / 3; }
+    summary .cc-adm-meta { grid-column: 2; }
+    summary svg { grid-area: 1 / 3 / 3 / 4; }
+    > .cc-ptab-list { padding: 0 14px; }
+  }
+
+  .cc-adm-lesson {
+    flex-direction: column;
+    align-items: flex-start;
+    padding-left: 0;
+  }
+
+  .cc-adm-plan > div { grid-template-columns: minmax(0, 1fr); }
 }

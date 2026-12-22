@@ -1,7 +1,8 @@
 import { useRef } from 'react';
-import { Breadcrumb, Flex, Skeleton } from 'antd';
+import { Breadcrumb, Flex } from 'antd';
 import { Link, useParams } from 'react-router-dom';
 import MainTitleDescription from 'src/components/mainTitleDesc';
+import { LoaderBlock } from 'src/components/loader';
 import { useScreenSize } from 'src/hooks/useScreenSize';
 import { useKeepVideoInView } from 'src/hooks/useKeepVideoInView';
 import EventsDetailCarousel from './_components/carousel';
@@ -47,16 +48,7 @@ export default function EventsDetailsPage() {
     return (
       <main>
         <div className={'container ' + styles.container}>
-          <Skeleton.Button
-            active
-            style={{ width: 200, height: 20, marginBottom: 20 }}
-          />
-          <Skeleton active paragraph={{ rows: 1 }} title={{ width: '50%' }} />
-          <Skeleton.Image
-            active
-            style={{ width: '100%', height: 300, marginBottom: 20 }}
-          />
-          <Skeleton active paragraph={{ rows: 4 }} title={{ width: '30%' }} />
+          <LoaderBlock minHeight={560} />
         </div>
       </main>
     );

@@ -170,6 +170,7 @@ export interface MentorEducationHistorySchema {
 }
 
 export interface MentorProfilesSchema {
+  academicDegree?: 'bachelor' | 'master' | 'doctorate' | 'other' | null;
   mentorshipType?: 'bachelor' | 'master' | 'both';
   showPrice?: boolean;
   id: string;

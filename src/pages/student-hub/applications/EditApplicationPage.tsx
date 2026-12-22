@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import FontAwesomeIcon from '../../../components/common/icons/FontAwesomeIcon';
+import Loader, { LoadingMark } from 'src/components/loader';
 import { 
   useGetCollegeApplicationQuery,
   useUpdateCollegeApplicationMutation 
@@ -53,7 +54,7 @@ function UniversityAutoComplete({
         size="large"
         filterOption={false}
         defaultActiveFirstOption={false}
-        notFoundContent={searchLoading ? 'Loading...' : 'No universities found'}
+        notFoundContent={searchLoading ? <LoadingMark size={20} /> : 'No universities found'}
         style={{ width: '100%' }}
         {...rest}
       />
@@ -64,11 +65,10 @@ function UniversityAutoComplete({
             right: 12,
             top: '50%',
             transform: 'translateY(-50%)',
-            color: '#999',
-            fontSize: '12px',
+            display: 'inline-flex',
           }}
         >
-          Loading...
+          <LoadingMark size={16} />
         </span>
       )}
     </div>
@@ -383,14 +383,7 @@ const EditApplicationPage: React.FC = () => {
   }
 
   if (isLoading) {
-    return (
-      <div className="edit-application-loading">
-        <div className="loading-spinner">
-          <div className="spinner"></div>
-          <p>{t('studentHub.applications.loadingCollegeDetails', 'Loading college details...')}</p>
-        </div>
-      </div>
-    );
+    return <Loader height="70vh" />;
   }
 
   if (error || (!isLoading && !application)) {

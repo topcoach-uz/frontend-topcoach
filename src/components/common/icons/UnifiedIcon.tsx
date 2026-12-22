@@ -16,7 +16,7 @@ import {
   Filter, Flag, Folder, GraduationCap, Globe, GitBranch,
   HeartHandshake, HelpCircle, Home, IdCard, Info, Languages,
   LayoutDashboard, Lightbulb, ListChecks,
-  Loader2, Lock, LogOut, Mail, Menu, MessageCircle, MessageSquare,
+  Lock, LogOut, Mail, Menu, MessageCircle, MessageSquare,
   Microscope, Minus, Music, Network, NotebookPen, Palette, Pen, PenLine,
   Pencil, Phone, PieChart, Plus, PlusCircle, Printer, RefreshCw,
   Rocket, Save, School, ScrollText, Search, Settings, Share2, Sparkles,
@@ -24,6 +24,7 @@ import {
   Wand2, X, Zap,
   type LucideIcon,
 } from 'lucide-react';
+import { LoadingMark } from 'src/components/loader';
 
 const ICON_MAP: Record<string, LucideIcon> = {
   // Navigation
@@ -193,7 +194,6 @@ const ICON_MAP: Record<string, LucideIcon> = {
   'admissions-counselor': ClipboardList,
   sat: NotebookPen,
   'project-diagram': Network,
-  spinner: Loader2,
   sync: RefreshCw,
   refresh: RefreshCw,
   'id-card': IdCard,
@@ -254,6 +254,11 @@ const UnifiedIcon: React.FC<UnifiedIconProps> = ({
   const IconComponent = ICON_MAP[name.toLowerCase()] ?? HelpCircle;
   const iconSize = typeof size === 'number' ? size : SIZE_MAP[size] ?? SIZE_MAP.md;
   const iconColor = COLOR_MAP[color] ?? color ?? 'currentColor';
+
+  // 'spinner' renders THE app loader instead of a spinning glyph.
+  if (name.toLowerCase() === 'spinner') {
+    return <LoadingMark size={iconSize} className={className || undefined} style={{ ...style, color: iconColor }} label={null} />;
+  }
 
   return (
     <IconComponent

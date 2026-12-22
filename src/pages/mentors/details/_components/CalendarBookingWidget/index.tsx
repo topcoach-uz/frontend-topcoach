@@ -1,4 +1,4 @@
-import { Button, Input, message, Modal, Skeleton, Select } from 'antd';
+import { Button, Input, message, Modal, Select } from 'antd';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
@@ -10,6 +10,7 @@ dayjs.extend(utc);
 dayjs.extend(timezone);
 import { useBookBySlotMutation } from 'src/app/services/sessions';
 import { CustomCard } from 'src/components/cards';
+import { LoaderBlock } from 'src/components/loader';
 import { CustomButton, CustomText } from 'src/components/common';
 import useColors from 'src/hooks/useColors';
 import { useTranslation } from 'react-i18next';
@@ -191,7 +192,7 @@ export default function CalendarBookingWidget({
       </CustomText>
 
       {isLoading ? (
-        <Skeleton active paragraph={{ rows: 6 }} />
+        <LoaderBlock minHeight={260} />
       ) : hasAvailabilityConfig ? (
         <div className={styles.calendlyLayout}>
           {/* Left: Month calendar */}

@@ -2,6 +2,7 @@
  * API service for counselors/admins to view student "My Journey" data in read-only mode
  */
 import { RtkApi } from '../api';
+import type { AdmissionsProfileDto } from '../admissionsProfileApi';
 import type { StudentMentor } from '../fullSupportApi';
 import { 
   StudentProfile,
@@ -29,6 +30,8 @@ export interface CollegeApplication {
   university?: { name?: string | Record<string, string> };
   program?: { programName: string };
   major?: string;
+  degreeLevel?: 'bachelor' | 'master';
+  intake?: string | null;
   category?: string;
   submittedAt?: string;
   id: string;
@@ -45,9 +48,11 @@ export interface CollegeApplication {
 interface ScholarshipApplication {
   id: string;
   scholarshipName: string;
-  applicationDeadline?: string;
+  organization?: string;
+  applicationDeadline?: string | null;
   status: string;
-  amount?: string;
+  amount?: string | number | null;
+  currency?: string;
   notes?: string;
   createdAt: string;
   updatedAt: string;
@@ -75,9 +80,15 @@ interface DashboardStats {
   totalScholarships: number;
 }
 
+export type AdmissionsFacts = Pick<AdmissionsProfileDto,
+  | 'country' | 'currentSchool' | 'gradeLevel' | 'targetDegree' | 'educationStatus'
+  | 'satScore' | 'academicInterests' | 'targetUniversities' | 'goals' | 'extracurriculars'
+>;
+
 interface StudentDashboard {
   student?: { name?: string; email?: string };
   profile: StudentProfile | null;
+  admissions?: AdmissionsFacts | null;
   stats: DashboardStats;
 }
 
@@ -87,6 +98,7 @@ export interface StudentJourneyTask {
   task: string;
   studentUserId: string;
   mentorUserId: string;
+  counselorOrgId?: string | null;
   status: 'assigned' | 'submitted' | 'approved' | 'revision_requested';
   description?: string;
   deadline: string;

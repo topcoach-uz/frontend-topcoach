@@ -1,7 +1,5 @@
 import React from 'react';
-import { Skeleton } from 'antd';
-import { CustomCard } from 'src/components/cards';
-import './loading.scss';
+import { LoaderBlock } from 'src/components/loader';
 
 export interface CardSkeletonProps {
   count?: number;
@@ -10,43 +8,9 @@ export interface CardSkeletonProps {
   className?: string;
 }
 
-/**
- * Card skeleton loader
- * Shows skeleton cards matching card structure
- */
-const CardSkeleton: React.FC<CardSkeletonProps> = ({
-  count = 1,
-  showImage = true,
-  showAvatar = false,
-  className = ''
-}) => {
-  return (
-    <>
-      {Array.from({ length: count }).map((_, index) => (
-        <CustomCard
-          key={index}
-          padding={16}
-          borderRadius={12}
-          shadowed={true}
-          className={`card-skeleton ${className}`}
-          bordered
-        >
-          {showImage && (
-            <Skeleton.Image
-              active
-              style={{ width: '100%', height: 180, marginBottom: 16 }}
-            />
-          )}
-          <Skeleton
-            active
-            avatar={showAvatar}
-            paragraph={{ rows: 3 }}
-            title={{ width: '80%' }}
-          />
-        </CustomCard>
-      ))}
-    </>
-  );
-};
+/** Card-list loading state — the app's single loader mark. */
+const CardSkeleton: React.FC<CardSkeletonProps> = ({ count = 1, className }) => (
+  <LoaderBlock minHeight={Math.min(480, 200 + (count - 1) * 80)} className={className} />
+);
 
 export default CardSkeleton;

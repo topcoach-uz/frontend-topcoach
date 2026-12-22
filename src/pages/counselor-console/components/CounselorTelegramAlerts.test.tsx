@@ -90,7 +90,7 @@ describe('Counselor Telegram alerts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Verify and connect' }));
     expect((await screen.findByRole('alert')).textContent).toContain('This code expired.');
     expect(screen.queryByText('Connected')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Verify and connect' }).hasAttribute('disabled')).toBe(false);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Verify and connect' }).hasAttribute('disabled')).toBe(false));
   });
 
   it('supports a collapsed sidebar and waits for confirmation before unlinking', async () => {

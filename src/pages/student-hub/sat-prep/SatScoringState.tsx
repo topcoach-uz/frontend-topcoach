@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, Check, Loader2 } from "lucide-react";
+import { AlertTriangle, Check } from "lucide-react";
+import { LoadingMark } from "src/components/loader";
 
 const STEPS = [
   "Checking your answers",
@@ -42,7 +43,7 @@ export const SatScoringState: React.FC<{ failed: boolean; onRetry: () => void }>
   }
   return (
     <div className="sat-scoring" role="status" aria-live="polite">
-      <Loader2 className="sat-scoring__spinner" size={32} />
+      <LoadingMark size={32} label={null} />
       <h2>Scoring your test…</h2>
       <ol className="sat-scoring__steps">
         {STEPS.map((label, i) => (
