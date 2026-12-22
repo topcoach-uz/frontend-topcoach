@@ -1,3 +1,4 @@
+import { useVisiblePollingInterval } from 'src/hooks/useVisiblePollingInterval';
 /**
  * Full Support (`/student-hub?section=others&target=full-support`) and My
  * Programs (`/student-hub/my-programs`): one workspace per program enrollment
@@ -37,7 +38,7 @@ const STATE: Record<StudentProgram['state'], [string, string]> = {
 const ALL_TOOLS = ['lessons', 'tasks', 'milestones', 'reports', 'progress'];
 
 export default function MyProgramsStudentPage() {
-  const q = useGetMyMentoringProgramsQuery(undefined, { pollingInterval: 30000, refetchOnMountOrArgChange: true, refetchOnFocus: true });
+  const q = useGetMyMentoringProgramsQuery(undefined, { pollingInterval: useVisiblePollingInterval(30000), refetchOnMountOrArgChange: true, refetchOnFocus: true });
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const now = useNow();

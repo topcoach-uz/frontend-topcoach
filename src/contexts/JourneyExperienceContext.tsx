@@ -1,3 +1,4 @@
+import { useVisiblePollingInterval } from 'src/hooks/useVisiblePollingInterval';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   useCreateUserPreferencesMutation,
@@ -40,7 +41,7 @@ export function JourneyExperienceProvider({ children }: { children: React.ReactN
   const isAuthenticated = useTypedSelector((s) => s.auth.isAuthenticated);
   const { data: rawPreferences, isLoading: preferencesLoading } = useGetUserPreferencesQuery(undefined, {
     skip: !isAuthenticated,
-    pollingInterval: 30_000,
+    pollingInterval: useVisiblePollingInterval(30_000),
     refetchOnFocus: true,
     refetchOnReconnect: true,
   });
@@ -59,7 +60,7 @@ export function JourneyExperienceProvider({ children }: { children: React.ReactN
       skip: !isAuthenticated,
       refetchOnFocus: true,
       refetchOnReconnect: true,
-      pollingInterval: 60_000,
+      pollingInterval: useVisiblePollingInterval(60_000),
     });
   // The backend includes Full Support and other program grants in this policy.
   // A course purchase alone does not imply Community access.
@@ -68,7 +69,7 @@ export function JourneyExperienceProvider({ children }: { children: React.ReactN
       skip: !isAuthenticated,
       refetchOnFocus: true,
       refetchOnReconnect: true,
-      pollingInterval: 30_000,
+      pollingInterval: useVisiblePollingInterval(30_000),
     });
   const [createUserPreferences] = useCreateUserPreferencesMutation();
   const [updateUserPreferences] = useUpdateUserPreferencesMutation();

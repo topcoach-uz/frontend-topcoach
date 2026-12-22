@@ -1,3 +1,4 @@
+import { useVisiblePollingInterval } from 'src/hooks/useVisiblePollingInterval';
 import AdminPanelRedirect from 'src/lib/adminPanel';
 import { lazy, Suspense, useEffect } from "react";
 import {
@@ -282,9 +283,10 @@ function RouterProvider() {
       skip: !isAuthenticated,
       refetchOnMountOrArgChange: true,
       refetchOnFocus: true,
+      refetchOnReconnect: true,
       // Role assignments can happen in an admin's separate session. Refresh
       // in the background so an open student/onboarding page follows them.
-      pollingInterval: 30_000,
+      pollingInterval: useVisiblePollingInterval(30_000),
     },
   );
 
