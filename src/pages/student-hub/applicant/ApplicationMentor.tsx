@@ -5,6 +5,7 @@ import {
   useUpdateCollegeApplicationMutation,
 } from "src/app/services/student-hub/applicationTrackingApi";
 import type { CollegeApplication } from "src/app/services/student-hub/types";
+import { Avatar } from "../my-programs/fsParts";
 
 export default function ApplicationMentor({
   application,
@@ -23,12 +24,31 @@ export default function ApplicationMentor({
   }, [application.id, application.mentorId]);
   const [editing, setEditing] = useState(false);
   const options = mentors.data?.data || [];
+  const knownName = application.mentorId
+    ? options.find((mentor) => mentor.id === application.mentorId)?.name ||
+      application.mentorName
+    : undefined;
+  const mentorName =
+    knownName || (application.mentorId ? "Assigned mentor" : undefined);
   const unavailable =
     application.mentorId && !options.some((m) => m.id === application.mentorId);
   return (
-    <section className="applicant-panel" aria-label="Application mentor">
-      <h3>Application mentor</h3>
-      <div className="applicant-page__heading"><div><strong>{options.find(mentor => mentor.id === application.mentorId)?.name || (application.mentorId ? 'Assigned mentor' : 'No mentor assigned')}</strong><p>Application checklist support</p></div><Button onClick={() => setEditing(value => !value)}>{editing ? 'Close' : application.mentorId ? 'Change' : 'Choose mentor'}</Button></div>
+    <section className="apx-mentor" aria-label="Application mentor">
+      <div className="apx-mentor__who">
+        <Avatar name={knownName} size="md" />
+        <div className="apx-mentor__id">
+          <strong>{mentorName || "No mentor assigned"}</strong>
+          <p>Application checklist support</p>
+        </div>
+        <button
+          type="button"
+          className="satx-btn satx-btn--outline satx-btn--sm"
+          aria-expanded={editing}
+          onClick={() => setEditing((value) => !value)}
+        >
+          {editing ? "Close" : application.mentorId ? "Change" : "Choose mentor"}
+        </button>
+      </div>
       {mentors.isError && (
         <Alert
           type="error"
@@ -45,7 +65,7 @@ export default function ApplicationMentor({
       {editing && !mentors.isFetching && !mentors.isError && !options.length && (
         <p>No current application support mentor is available.</p>
       )}
-      {editing && <Space direction="vertical" style={{ width: "100%" }}>
+      {editing && <Space className="apx-mentor__edit" direction="vertical" style={{ width: "100%" }}>
         <Select
           aria-label="Select application mentor"
           style={{ width: "100%" }}
@@ -103,7 +123,7 @@ export default function ApplicationMentor({
           Save mentor
         </Button>
       </Space>}
-      <p>
+      <p className="apx-mentor__hint">
         Send essays and share documents from their review screens when you want
         feedback.
       </p>

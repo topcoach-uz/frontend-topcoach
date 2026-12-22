@@ -44,7 +44,7 @@ export function AppsPage({
   title: ReactNode;
   subtitle?: ReactNode;
   back?: { label: string; to: string; state?: unknown };
-  crumbs?: { label: string; to?: string }[];
+  crumbs?: { label: string; to?: string; state?: unknown }[];
   actions?: ReactNode;
   tabs?: AppsTab[];
   activeTab?: string;
@@ -67,7 +67,7 @@ export function AppsPage({
             {crumbs.map((c, i) => (
               <span key={i}>
                 {i > 0 && <ChevronRight size={14} aria-hidden />}
-                {c.to ? <Link to={c.to}>{c.label}</Link> : <b aria-current="page">{c.label}</b>}
+                {c.to ? <Link to={c.to} state={c.state}>{c.label}</Link> : <b aria-current="page">{c.label}</b>}
               </span>
             ))}
           </nav>
