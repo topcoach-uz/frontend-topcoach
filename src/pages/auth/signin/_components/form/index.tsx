@@ -1,3 +1,4 @@
+import { useVerificationResend } from 'src/pages/auth/useVerificationResend';
 import { useState } from 'react';
 import { Form, message } from 'antd';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -19,7 +20,7 @@ export default function SigninForm() {
   const { form } = useSignInForm();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>('');
-  const [resending, setResending] = useState(false);
+  const resend = useVerificationResend();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { t } = useTranslation();
@@ -142,6 +143,9 @@ export default function SigninForm() {
       </CustomButton>
 
       <FormError formError={error} />
+      {isUnverifiedEmail && resend.status && (
+        <div role="status">{t(`verification.${resend.status}`, { email: resend.recipient })}</div>
+      )}
       {isUnverifiedEmail && (
         <CustomButton
           type="link"
@@ -151,22 +155,14 @@ export default function SigninForm() {
               message.warning(t('signIn.emailError', 'Please enter your email'));
               return;
             }
-            setResending(true);
-            try {
-              await api.auth.resendEmail({ email });
-              message.success(t('signIn.resendSuccess', 'Verification email sent! Check your inbox.'));
-              setError('');
-            } catch (err: any) {
-              message.error(err?.response?.data?.message || t('signIn.resendFailed', 'Failed to resend. Try again.'));
-            } finally {
-              setResending(false);
-            }
+            await resend.send(email);
           }}
-          loading={resending}
-          disabled={resending}
+          loading={resend.busy}
+          disabled={resend.busy || resend.seconds > 0}
           style={{ padding: 0, marginTop: 4, display: 'block' }}
         >
           {t('signIn.resendVerification', 'Resend verification email')}
+          {resend.seconds > 0 && ` (${resend.seconds}s)`}
         </CustomButton>
       )}
 

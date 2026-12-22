@@ -1,4 +1,9 @@
 {
+  "verification.heading": "Email manzilingizni tasdiqlang",
+  "verification.accepted": "Tasdiqlash havolasi uchun {{email}} pochtangizni va spam jildini tekshiring.",
+  "verification.pending": "So‘rovingiz ko‘rib chiqilmoqda. Bir necha daqiqadan keyin {{email}} pochtangizni tekshiring.",
+  "verification.failed": "{{email}} manziliga havola yubora olmadik. Manzilni tekshirib, qayta urinib ko‘ring yoki yordam xizmatiga murojaat qiling.",
+  "verification.unknown": "Xat yuborilganini tasdiqlay olmadik. Qayta urinishdan oldin pochtangizni tekshiring.",
   "accountNav.accountConnections": "Hisob va ulanishlar",
   "settings.majorMatch.description": "Kuchli tomonlaringiz va qiziqishlaringizga mos mutaxassisliklarni toping.",
   "settings.majorMatch.start": "Testni boshlash",

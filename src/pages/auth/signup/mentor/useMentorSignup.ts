@@ -177,7 +177,9 @@ export default function useMentorSignup() {
         .registerMentorByEmail(formData as any)
         .then((res) => {
           trackCompleteRegistration('mentor');
-          navigate(`/auth/verification?email=${val.email.trim()}`);
+          const params = new URLSearchParams({ email: val.email.trim() });
+          if (res.data?.emailStatus) params.set('delivery', res.data.emailStatus);
+          navigate(`/auth/verification?${params.toString()}`);
         })
         .catch((err) => {
           if (typeof err.response.data.message == 'string') {
