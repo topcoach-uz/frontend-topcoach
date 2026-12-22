@@ -1,23 +1,16 @@
 import SchoolPairingForm from './SchoolPairingForm';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Upload, Input, message, Avatar } from 'antd';
 import {
   User,
-  Camera,
-  CreditCard,
   Users as UsersIcon,
-  Bell,
-  Target,
   Send,
   CheckCircle2,
   Check,
   Compass,
   Lock,
-  Mail,
-  MessageSquare,
-  Smartphone,
 } from 'lucide-react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { useInvalidateGetMeMutation, useGetTelegramStatusQuery } from 'src/app/services/users';
@@ -27,10 +20,12 @@ import { useJourneyExperience } from 'src/contexts/JourneyExperienceContext';
 import { getLatestCreatedImg } from 'src/utils';
 import { baseUrl } from 'src/app/services/api/const';
 import { ACCESS_TOKEN } from 'src/constants/storage';
-import { settingsSection } from 'src/lib/accountNavigation';
+import { ACCOUNT_SETTINGS_PATH, canSwitchExperience, settingsSection } from 'src/lib/accountNavigation';
 import OrgMembershipSidebar from '../components/OrgMembershipSidebar';
-import SettingsNavigation from './SettingsNavigation';
 import SubscriptionTab from './subscription';
+import { SettingsSaveBar } from './SettingsSaveBar';
+import { useSettingsNavigationGuard } from './useSettingsNavigationGuard';
+import { useSettingsSaveOperation } from './useSettingsSaveOperation';
 import ReferralsTab from './ReferralsTab';
 import { sanitizeName } from 'src/utils/displayName';
 import { ApplicantPage } from '../applicant/ApplicantPage';
@@ -39,7 +34,6 @@ import styles from './MenteeSettingsPageMock.module.scss';
 const PROFILE_PHOTO_MAX_MB = 2;
 const PROFILE_PHOTO_MAX_BYTES = PROFILE_PHOTO_MAX_MB * 1024 * 1024;
 const PROFILE_PHOTO_ALLOWED_TYPES = new Set(['image/jpeg', 'image/png']);
-const CHANNEL_ICONS = { Email: Mail, Push: Smartphone, SMS: MessageSquare } as const;
 
 const normalizeUsernameInput = (value: string) =>
   (value || '')
@@ -117,9 +111,8 @@ export default function MenteeSettingsPageMock({ embeddedInHub = false }: Mentee
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const email = profile?.email ?? 'you@example.com';
-  const isSuperAdmin =
-    profile?.managementRole === 'SuperAdmin' || (profile?.managementRole as string) === 'Owner';
+  const email = profile?.email ?? '';
+  const canSeeExperience = canSwitchExperience(profile?.managementRole as string | undefined);
   const profileImage = useMemo(
     () => getLatestCreatedImg(profile?.profile?.media || []),
     [profile?.profile?.media],
@@ -135,9 +128,15 @@ export default function MenteeSettingsPageMock({ embeddedInHub = false }: Mentee
   const avatarSrc =
     !profileImageBroken ? (avatarUrl || profileImage || undefined) : undefined;
 
+  // What was just saved, until the refreshed profile arrives with it.
+  const [savedIdentity, setSavedIdentity] = useState<{ name: string; username: string } | null>(null);
+  const identityEdited = useRef(false);
+
   useEffect(() => {
+    if (identityEdited.current) return;
     const fullName = sanitizeName(profile?.profile?.name);
     const existingUsername = (profile?.profile as any)?.username;
+    setSavedIdentity(null);
     setDisplayName(fullName);
     const fallback = fullName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 32) || '';
     setUsername(
@@ -145,44 +144,62 @@ export default function MenteeSettingsPageMock({ embeddedInHub = false }: Mentee
     );
   }, [profile?.profile?.name, (profile?.profile as any)?.username]);
 
-  const baselineName = sanitizeName(profile?.profile?.name);
-  const baselineUsername = normalizeUsernameInput(
+  const baselineName = savedIdentity?.name ?? sanitizeName(profile?.profile?.name);
+  const baselineUsername = savedIdentity?.username ?? normalizeUsernameInput(
     (profile?.profile as any)?.username ||
       baselineName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 32) ||
       '',
   );
   const profileDirty =
     displayName.trim() !== baselineName || username.trim() !== baselineUsername;
-  const [savingProfile, setSavingProfile] = useState(false);
-  const saveProfile = async () => {
-    setSavingProfile(true);
+  const nameMissing = !displayName.trim();
+  const saveOperation = useSettingsSaveOperation();
+  const { saving: savingProfile } = saveOperation;
+  const [saveFailed, setSaveFailed] = useState(false);
+  const discardProfile = () => {
+    identityEdited.current = false;
+    setSaveFailed(false);
+    setDisplayName(baselineName);
+    setUsername(baselineUsername);
+  };
+  /** Resolves to true only once the server has accepted the change. */
+  const saveProfile = (): Promise<boolean> => saveOperation.run(async () => {
+    if (nameMissing) {
+      message.error(t('studentHub.settingsMock.nameRequired', 'Enter your full name to save'));
+      return false;
+    }
+    setSaveFailed(false);
+    const submitted = { name: displayName.trim(), username: normalizeUsernameInput(username.trim()) };
     try {
       const token = localStorage.getItem(ACCESS_TOKEN);
       await axios.put(
         `${baseUrl}/users`,
         {
-          profile: {
-            name: displayName.trim(),
-            username: normalizeUsernameInput(username.trim()),
-          },
+          profile: submitted,
         },
         {
           headers: token ? { Authorization: `Bearer ${token}` } : undefined,
           timeout: 30000,
         },
       );
+      identityEdited.current = false;
+      setSavedIdentity(submitted);
+      navigation.markSaved();
       await invalidateGetMe();
       message.success(t('studentHub.settingsMock.saved', 'Profile saved'));
+      return true;
     } catch (error: any) {
+      setSaveFailed(true);
       message.error(
         error?.response?.data?.message ||
           error?.message ||
           t('common.error', 'Failed to save profile'),
       );
-    } finally {
-      setSavingProfile(false);
+      return false;
     }
-  };
+  });
+  const navigation = useSettingsNavigationGuard(profileDirty, saveProfile, discardProfile,
+    { getPendingSave: saveOperation.getPending });
 
   const beforeUpload = async (file: File) => {
     if (!PROFILE_PHOTO_ALLOWED_TYPES.has(file.type)) {
@@ -230,94 +247,120 @@ export default function MenteeSettingsPageMock({ embeddedInHub = false }: Mentee
     );
   }
 
-  // Notifications is a standalone page reached from the sidebar, so it gets
-  // its own heading and no Settings switcher.
-  const isNotifications = activeTab === 'notifications';
+  // The experience switch is for administrators; old student links open Account.
+  // Wait for the profile so a refresh doesn't bounce an administrator.
+  if (activeTab === 'experience' && !canSeeExperience) {
+    return profile ? <Navigate to={ACCOUNT_SETTINGS_PATH} replace /> : null;
+  }
+
+  const heading = {
+    profile: {
+      title: t('accountNav.accountConnections', 'Account & connections'),
+      subtitle: t('studentHub.settingsMock.accountConnectionsSubtitle', 'Your identity on TopCoach and connected apps.'),
+    },
+    school: {
+      title: t('studentHub.orgMembership.settingsTitle', 'School & counselors'),
+      subtitle: t('studentHub.settingsMock.schoolSubtitle', 'Your school connection and what counselors can see.'),
+    },
+    notifications: {
+      title: t('applicant.nav.notifications', 'Notifications'),
+      subtitle: t('studentHub.settingsMock.notificationsInfoSubtitle', 'How TopCoach reaches you.'),
+    },
+    referrals: {
+      title: t('settings.referrals.tab', 'Referrals'),
+      subtitle: t('studentHub.settingsMock.referralsSubtitle', 'Your referral code, balance and activity.'),
+    },
+    experience: {
+      title: t('studentHub.settingsMock.experience', 'Experience'),
+      subtitle: t('studentHub.settingsMock.experienceSubtitle', 'Available to administrators only.'),
+    },
+  }[activeTab];
+
+  const telegramConnected = tg?.status === 'connected';
+  const telegramRow = (
+    <div className={styles.appRow}>
+      <span className={styles.appIcon} aria-hidden>
+        <Send size={17} strokeWidth={1.9} />
+      </span>
+      <span className={styles.appText}>
+        <strong>{t('studentHub.settingsMock.telegram', 'Telegram')}</strong>
+        <small>
+          {telegramConnected
+            ? tg?.phoneNumber || t('studentHub.settingsMock.telegramConnected', 'Connected')
+            : t('studentHub.settingsMock.telegramNotConnectedShort', 'Session reminders on Telegram')}
+        </small>
+      </span>
+      {telegramConnected && (
+        <span className={styles.connectedPill}>
+          <CheckCircle2 size={13} strokeWidth={2.2} aria-hidden />
+          {t('studentHub.settingsMock.telegramConnected', 'Connected')}
+        </span>
+      )}
+      <Button onClick={() => setTgModalOpen(true)}>
+        {telegramConnected
+          ? t('studentHub.settingsMock.telegramManage', 'Manage')
+          : t('studentHub.settingsMock.telegramConnectShort', 'Connect')}
+      </Button>
+    </div>
+  );
 
   return (
     <ApplicantPage
-      title={
-        isNotifications
-          ? t('applicant.nav.notifications', 'Notifications')
-          : t('studentHub.settingsMock.title', 'Settings')
-      }
-      subtitle={
-        isNotifications
-          ? t('studentHub.settingsMock.notificationsSubtitle', 'What TopCoach tells you about, and where.')
-          : t('studentHub.settingsMock.accountSubtitle', 'Manage your account and preferences.')
-      }
+      title={heading.title}
+      subtitle={heading.subtitle}
     >
     <div className={`${styles.page} ${embeddedInHub ? styles.pageEmbedded : ''}`}>
 
-      {/* URL-backed section links preserve deep links and browser history. */}
-      {!isNotifications && (
-        <SettingsNavigation activeTab={activeTab} showExperience={isSuperAdmin} />
-      )}
-
-      {/* The two "this moved" pointers that used to sit here (profile hub,
-          study buddy preferences) have been removed. Both surfaces are one
-          click away in the sidebar, so the notes were permanent signposts
-          for a move that is long finished. */}
-
       {activeTab === 'school' && (
-        <section aria-label={t('studentHub.orgMembership.settingsTitle', 'School & counselors')}>
+        <section className={styles.stack} aria-label={heading.title}>
           <SchoolPairingForm />
           <OrgMembershipSidebar details />
         </section>
       )}
 
       {activeTab === 'profile' && (
-      <div className={styles.accountLayout}>
-        {/* Identity: compact, stays in view. */}
-        <aside className={styles.identity} aria-label={t('studentHub.settingsMock.account', 'Account')}>
-          <div className={styles.avatarWrap}>
-            <Avatar
-              size={96}
-              src={avatarSrc}
-              icon={<User size={36} />}
-              className={styles.identityAvatar}
-              onError={() => {
-                setProfileImageBroken(true);
-                return true;
-              }}
-            />
-            <Upload showUploadList={false} beforeUpload={beforeUpload} accept="image/jpeg,image/png">
-              <button
-                type="button"
-                className={styles.avatarButton}
-                aria-label={t('studentHub.settingsMock.uploadPhoto', 'Upload photo')}
-              >
-                <Camera size={15} strokeWidth={2} aria-hidden />
-              </button>
-            </Upload>
-          </div>
-          <h2 className={styles.identityName}>{displayName || t('applicant.yourWorkspace', 'Your account')}</h2>
-          {username && <p className={styles.handle}>@{username}</p>}
-          <p className={styles.identityEmail}>{email}</p>
-          <Upload showUploadList={false} beforeUpload={beforeUpload} accept="image/jpeg,image/png">
-            <button type="button" className={styles.photoLink}>
-              {t('studentHub.settingsMock.changePhoto', 'Change photo')}
-            </button>
-          </Upload>
-          <p className={styles.identityHint}>
-            {t('studentHub.settingsMock.photoHint', `JPG or PNG, up to ${PROFILE_PHOTO_MAX_MB} MB`)}
-          </p>
-        </aside>
-
-        <div className={styles.accountMain}>
-          {/* Profile details */}
+        <form
+          className={styles.accountMain}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (profileDirty) void saveProfile();
+          }}
+        >
+          {/* Identity: the photo uploads right away, the text fields use the save bar. */}
           <section className={styles.card2} aria-labelledby="settings-profile-title">
             <header className={styles.cardHead}>
               <h3 id="settings-profile-title">{t('studentHub.settingsMock.profileGroup', 'Profile')}</h3>
               <p>{t('studentHub.settingsMock.profileHint', 'How you appear to mentors and other students.')}</p>
             </header>
+            <div className={styles.photoRow}>
+              <Avatar
+                size={84}
+                src={avatarSrc}
+                icon={<User size={32} />}
+                className={styles.identityAvatar}
+                onError={() => {
+                  setProfileImageBroken(true);
+                  return true;
+                }}
+              />
+              <div>
+                <Upload showUploadList={false} beforeUpload={beforeUpload} accept="image/jpeg,image/png">
+                  <Button>{t('studentHub.settingsMock.changePhoto', 'Change photo')}</Button>
+                </Upload>
+                <p className={styles.photoHint}>
+                  {t('studentHub.settingsMock.photoHint', `JPG or PNG, up to ${PROFILE_PHOTO_MAX_MB} MB`)}
+                </p>
+              </div>
+            </div>
             <div className={styles.fieldGrid}>
               <label className={styles.field}>
                 <span>{t('studentHub.settingsMock.fullName', 'Full name')}</span>
                 <Input
                   className={styles.fieldInput}
                   value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
+                  disabled={savingProfile}
+                  status={profile && nameMissing ? 'error' : undefined}
+                  onChange={(e) => { identityEdited.current = true; setSaveFailed(false); setDisplayName(e.target.value); }}
                 />
               </label>
               <label className={styles.field}>
@@ -326,8 +369,8 @@ export default function MenteeSettingsPageMock({ embeddedInHub = false }: Mentee
                   className={styles.fieldInput}
                   prefix={<span className={styles.at}>@</span>}
                   value={username}
-                  onChange={(e) => setUsername(normalizeUsernameInput(e.target.value))}
-                  placeholder="starboy"
+                  disabled={savingProfile}
+                  onChange={(e) => { identityEdited.current = true; setSaveFailed(false); setUsername(normalizeUsernameInput(e.target.value)); }}
                 />
               </label>
               <div className={`${styles.field} ${styles.fieldWide}`}>
@@ -338,22 +381,6 @@ export default function MenteeSettingsPageMock({ embeddedInHub = false }: Mentee
                 </div>
               </div>
             </div>
-            <footer className={styles.cardFoot}>
-              <span className={styles.footerHint}>
-                {profileDirty
-                  ? t('studentHub.settingsMock.unsaved', 'You have unsaved changes')
-                  : t('studentHub.settingsMock.upToDate', 'Your profile is up to date')}
-              </span>
-              <Button
-                type="primary"
-                className={styles.saveButton}
-                disabled={!profileDirty}
-                loading={savingProfile}
-                onClick={() => void saveProfile()}
-              >
-                {t('studentHub.settingsMock.saveChanges', 'Save changes')}
-              </Button>
-            </footer>
           </section>
 
           {/* Connected apps */}
@@ -362,38 +389,19 @@ export default function MenteeSettingsPageMock({ embeddedInHub = false }: Mentee
               <h3 id="settings-connected-title">{t('studentHub.settingsMock.connected', 'Connected apps')}</h3>
               <p>{t('studentHub.settingsMock.connectedHint', 'Get reminders where you already are.')}</p>
             </header>
-            <div className={styles.appRow}>
-              <span className={styles.appIcon} aria-hidden>
-                <Send size={17} strokeWidth={1.9} />
-              </span>
-              <span className={styles.appText}>
-                <strong>{t('studentHub.settingsMock.telegram', 'Telegram')}</strong>
-                <small>
-                  {tg?.status === 'connected'
-                    ? tg.phoneNumber || t('studentHub.settingsMock.telegramConnected', 'Connected')
-                    : t('studentHub.settingsMock.telegramNotConnectedShort', 'Session reminders on Telegram')}
-                </small>
-              </span>
-              {tg?.status === 'connected' && (
-                <span className={styles.connectedPill}>
-                  <CheckCircle2 size={13} strokeWidth={2.2} aria-hidden />
-                  {t('studentHub.settingsMock.telegramConnected', 'Connected')}
-                </span>
-              )}
-              <Button
-                className={tg?.status === 'connected' ? styles.quietButton : styles.saveButton}
-                type={tg?.status === 'connected' ? 'default' : 'primary'}
-                onClick={() => setTgModalOpen(true)}
-              >
-                {tg?.status === 'connected'
-                  ? t('studentHub.settingsMock.telegramManage', 'Manage')
-                  : t('studentHub.settingsMock.telegramConnectShort', 'Connect')}
-              </Button>
-            </div>
+            {telegramRow}
           </section>
-        </div>
-        <TelegramConnectionModal visible={tgModalOpen} onClose={() => setTgModalOpen(false)} />
-      </div>
+
+          {/* No "saved" claim until the account has actually loaded. */}
+          {profile && (
+            <SettingsSaveBar
+              dirty={profileDirty}
+              saving={savingProfile}
+              failed={saveFailed}
+              onDiscard={discardProfile}
+            />
+          )}
+        </form>
       )}
 
       {/* The legacy "Subscription" card shown above used to live here; it
@@ -402,7 +410,7 @@ export default function MenteeSettingsPageMock({ embeddedInHub = false }: Mentee
 
       {/* Experience mode: two selectable option cards instead of a
           dropdown, so both modes and what they mean are visible at once.
-          Only super admins can switch; everyone else sees their mode. */}
+          Only administrators get here (see the redirect above). */}
       {activeTab === 'experience' && (
         <section className={styles.card2} aria-labelledby="settings-experience-title">
           <header className={styles.cardHead}>
@@ -410,15 +418,10 @@ export default function MenteeSettingsPageMock({ embeddedInHub = false }: Mentee
               {t('studentHub.settingsMock.mockJourneyTitle', 'My Journey experience mode')}
             </h3>
             <p>
-              {isSuperAdmin
-                ? t(
-                    'studentHub.settingsMock.mockJourneyDescShort',
-                    'Preview the hub as a standard or a Community student.',
-                  )
-                : t(
-                    'studentHub.settingsMock.experienceMenteeNote',
-                    'You are in the Community experience. New experience modes will appear here as they roll out.',
-                  )}
+              {t(
+                'studentHub.settingsMock.mockJourneyDescShort',
+                'Preview the hub as a standard or a Community student.',
+              )}
             </p>
           </header>
           <div
@@ -453,10 +456,9 @@ export default function MenteeSettingsPageMock({ embeddedInHub = false }: Mentee
                   type="button"
                   role="radio"
                   aria-checked={selected}
-                  disabled={!isSuperAdmin && !selected}
                   className={`${styles.modeOption} ${selected ? styles.modeOptionActive : ''}`}
                   onClick={() => {
-                    if (!isSuperAdmin || selected) return;
+                    if (selected) return;
                     setCommunityEnrolled(mode.value === 'in');
                     navigate('/student-hub?section=account&target=settings&tab=experience', { replace: true });
                   }}
@@ -484,80 +486,33 @@ export default function MenteeSettingsPageMock({ embeddedInHub = false }: Mentee
 
       {activeTab === 'referrals' && <ReferralsTab />}
 
-      {/* Notifications — placeholder card. The toggle matrix
-          (Email / Push / SMS × event types) ships alongside the
-          notifications backend; we surface the section now so the
-          editorial nav is complete. */}
+      {/* Preferences have no backend yet, so say so instead of listing
+          channels or drawing switches that would do nothing. */}
       {activeTab === 'notifications' && (
         <div className={styles.stack}>
-          <p className={styles.notice}>
-            <Bell size={15} strokeWidth={2} aria-hidden />
-            {t(
-              'studentHub.settingsMock.notificationsComingSoon',
-              'Per-channel toggles roll out with the upcoming notifications service.',
-            )}
-          </p>
-          {[
-            {
-              key: 'sessions',
-              Icon: Target,
-              title: t('studentHub.settingsMock.notifSessions', 'Mentor sessions'),
-              items: [
-                ['Session reminders (24h before)', ['Email', 'Push', 'SMS']],
-                ['New tasks & feedback', ['Email', 'Push']],
-                ['Mentor messages', ['Push']],
-              ],
-            },
-            {
-              key: 'community',
-              Icon: UsersIcon,
-              title: t('studentHub.settingsMock.notifCommunity', 'Community'),
-              items: [
-                ['Study buddy requests', ['Email', 'Push']],
-                ['Replies to your posts', ['Push']],
-                ['Mentions', ['Email', 'Push']],
-              ],
-            },
-            {
-              key: 'billing',
-              Icon: CreditCard,
-              title: t('studentHub.settingsMock.notifBilling', 'Billing'),
-              items: [
-                ['Payment receipts', ['Email']],
-                ['Renewal reminders', ['Email']],
-                ['Card expiry warnings', ['Email', 'SMS']],
-              ],
-            },
-          ].map((group) => (
-            /* iOS Settings pattern: a small group title above an inset
-               grouped list; each row names the event and lists where it is
-               delivered as quiet trailing text. */
-            <section key={group.key} className={styles.notifGroup2} aria-labelledby={`notif-${group.key}`}>
-              <h3 id={`notif-${group.key}`} className={styles.groupTitle}>
-                <group.Icon size={14} strokeWidth={2} aria-hidden />
-                {group.title}
+          <section className={styles.card2} aria-labelledby="settings-notifications-title">
+            <header className={`${styles.cardHead} ${styles.cardHeadOnly}`}>
+              <h3 id="settings-notifications-title">
+                {t('studentHub.settingsMock.notificationPrefsTitle', 'Notification preferences are not available yet')}
               </h3>
-              <ul className={styles.notifList2}>
-                {(group.items as [string, string[]][]).map(([label, channels]) => (
-                  <li key={label} className={styles.notifItem}>
-                    <span className={styles.notifItemLabel}>{label}</span>
-                    <span className={styles.notifItemChannels}>
-                      {channels.map((channel) => {
-                        const ChannelIcon = CHANNEL_ICONS[channel as keyof typeof CHANNEL_ICONS];
-                        return (
-                          <span key={channel} className={styles.notifItemChannel}>
-                            {ChannelIcon && <ChannelIcon size={14} strokeWidth={1.9} aria-hidden />}
-                            {channel}
-                          </span>
-                        );
-                      })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+              <p>
+                {t('studentHub.settingsMock.notificationPrefsBody', 'You can’t choose topics or channels for now.')}
+              </p>
+            </header>
+          </section>
+          <section className={styles.card2} aria-labelledby="settings-telegram-title">
+            <header className={styles.cardHead}>
+              <h3 id="settings-telegram-title">
+                {t('studentHub.settingsMock.telegramReminders', 'Reminders on Telegram')}
+              </h3>
+            </header>
+            {telegramRow}
+          </section>
         </div>
+      )}
+
+      {(activeTab === 'profile' || activeTab === 'notifications') && (
+        <TelegramConnectionModal visible={tgModalOpen} onClose={() => setTgModalOpen(false)} />
       )}
     </div>
     </ApplicantPage>

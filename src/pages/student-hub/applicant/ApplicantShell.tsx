@@ -14,6 +14,15 @@ import {
 import { onWorkspacePanelCollapse, onWorkspacePanelExpand, readPanelCollapsed, writePanelCollapsed } from './applicantNavState';
 import './applicantWorkspace.scss';
 import './liquidGlassWorkspace.scss';
+import '../settings/settingsWorkspace.scss';
+
+/** Own profile, account settings and billing share one settings layout. */
+const isSettingsLocation = (pathname: string, search: string) => {
+  if (!/^\/student-hub\/?$/.test(pathname)) return false;
+  const params = new URLSearchParams(search);
+  const target = params.get('target');
+  return target === 'settings' || (params.get('section') === 'others' && target === 'profile');
+};
 
 export default function ApplicantShell({ children }: { children: ReactNode }) {
   const userId = useTypedSelector((state) => state.auth.profile?.id);
@@ -46,7 +55,7 @@ export default function ApplicantShell({ children }: { children: ReactNode }) {
   return (
     <ApplicantOverviewContext.Provider value={query}>
       <ApplicantTopBarContext.Provider value={trailTarget}>
-      <div className={`applicant-shell${isOverviewLocation(pathname, search) ? ' applicant-shell--overview' : ''}${pathname.startsWith('/student-hub/applications') ? ' applicant-shell--application-dashboard' : ''}${pathname.startsWith('/student-hub/applications/') ? ' applicant-shell--application-detail' : ''}`}>
+      <div className={`applicant-shell${isOverviewLocation(pathname, search) ? ' applicant-shell--overview' : ''}${pathname.startsWith('/student-hub/applications') ? ' applicant-shell--application-dashboard' : ''}${pathname.startsWith('/student-hub/applications/') ? ' applicant-shell--application-detail' : ''}${isSettingsLocation(pathname, search) ? ' applicant-shell--settings' : ''}`}>
         <a href="#applicant-content" className="applicant-skip">
           {t('applicant.skip')}
         </a>
@@ -61,7 +70,7 @@ export default function ApplicantShell({ children }: { children: ReactNode }) {
             <div className="applicant-mobile-bar">
               <div className="applicant-mobile-bar__trail" ref={setTrailTarget} />
             </div>
-            <ApplicantSectionTabs />
+            <ApplicantSectionTabs collapsed={panelCollapsed} />
             <div className="applicant-content__inner">{children}</div>
           </main>
         </div>
