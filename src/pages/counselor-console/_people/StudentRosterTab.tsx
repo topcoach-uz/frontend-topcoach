@@ -13,6 +13,7 @@
    Export lives here rather than in the page header because it exports THIS
    tab's current filters — a counselor who has filtered to "Invited" and hits
    Export expects the invited list, not the whole organization. */
+import { programTab } from '../_programs/programRows';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Input, Modal, Progress, Select, Table, message } from 'antd';
@@ -208,8 +209,10 @@ export function StudentRosterTab({
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
 
-  const handleView = (userId: string) => {
-    navigate(`/counselor-console/students/${userId}`);
+  const handleView = (userId: string, tab?: string) => {
+    const search = new URLSearchParams({ org: orgId });
+    if (tab) search.set('tab', tab);
+    navigate(`/counselor-console/students/${userId}?${search}`);
   };
 
   // Other organizations the current user belongs to — transfer destinations.
@@ -567,7 +570,8 @@ export function StudentRosterTab({
               // program name — colour is never the only signal.
               const hue = ccProgramColor(p);
               return (
-                <span
+                <button type="button"
+                  onClick={e => { e.stopPropagation(); handleView(s.userId, programTab(p)); }}
                   className="cc-roster-program-pill"
                   key={p}
                   style={{
@@ -577,16 +581,18 @@ export function StudentRosterTab({
                   }}
                 >
                   {p}
-                </span>
+                </button>
               );
             })}
             {rest.length > 0 ? (
-              <span
+              <button type="button"
+                aria-label="All programs"
+                onClick={e => { e.stopPropagation(); handleView(s.userId, 'programs'); }}
                 className="cc-roster-program-pill cc-roster-program-pill--more"
                 title={rest.join(', ')}
               >
                 +{rest.length}
-              </span>
+              </button>
             ) : null}
           </div>
         );
@@ -752,6 +758,7 @@ export function StudentRosterTab({
             tabIndex: 0,
             onClick: () => handleView(record.userId),
             onKeyDown: (e) => {
+              if (e.target !== e.currentTarget) return;
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 handleView(record.userId);

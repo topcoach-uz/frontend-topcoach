@@ -14,7 +14,7 @@ import {
   File, FileText, Filter, Flag, FlaskConical, Folder, GitBranch,
   GraduationCap, Globe, HelpCircle, History, Home,
   IdCard, Info, Languages, Layers, Library, Lightbulb, ListChecks,
-  Loader2, Lock, LogIn, LogOut, Mail, MapPin, Menu, MessageCircle,
+  Lock, LogIn, LogOut, Mail, MapPin, Menu, MessageCircle,
   MessageSquare, Microscope, Minus, Music, Network, Package, Palette,
   Pen, PenLine, Pencil, Phone, PlayCircle, Plus, PlusCircle, Printer,
   Radio, RefreshCw, RotateCcw, Rocket, Save, School, ScrollText,
@@ -23,6 +23,10 @@ import {
   Users, Wallet, Wand2, X, XCircle, Zap,
   type LucideIcon,
 } from 'lucide-react';
+import { LoadingMark } from 'src/components/loader';
+
+// Loading-indicator names render THE app loader instead of a spinning glyph.
+const LOADER_NAMES = new Set(['loader', 'spinner']);
 
 // Map FontAwesome icon name strings → Lucide components
 const ICON_MAP: Record<string, LucideIcon> = {
@@ -106,8 +110,6 @@ const ICON_MAP: Record<string, LucideIcon> = {
   'lightbulb': Lightbulb,
   'list-checks': ListChecks,
   'tasks': ListChecks,
-  'loader': Loader2,
-  'spinner': Loader2,
   'lock': Lock,
   'log-in': LogIn,
   'sign-in-alt': LogIn,
@@ -236,6 +238,10 @@ const FontAwesomeIcon: React.FC<FontAwesomeIconProps> = ({
     HelpCircle;
 
   const pixelSize = SIZE_MAP[size] ?? 16;
+
+  if (LOADER_NAMES.has(iconName.replace(/^fa[srb]\s+fa-/, ''))) {
+    return <LoadingMark size={pixelSize} className={className || undefined} style={{ ...style, color }} label={null} />;
+  }
 
   const computedStyle: React.CSSProperties = spin
     ? { animation: 'spin 1s linear infinite', ...style, color }

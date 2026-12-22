@@ -9,6 +9,7 @@ import {
   useRetakeTaskMutation,
 } from 'src/app/services/courses';
 import type { CourseTaskDto, TaskResultDto } from 'src/app/services/courses';
+import { LoaderBlock } from 'src/components/loader';
 import './TaskSubmission.scss';
 
 /**
@@ -135,7 +136,7 @@ const TaskSubmission: React.FC<TaskSubmissionProps> = ({
   if (isLoading) {
     return (
       <section className="ts-shell">
-        <p className="ts-shell__loading">Loading questions…</p>
+        <LoaderBlock minHeight={200} />
       </section>
     );
   }

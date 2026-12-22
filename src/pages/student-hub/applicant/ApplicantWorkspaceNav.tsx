@@ -2,13 +2,16 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { universityApi } from 'src/app/services/universities';
 import {
   BookOpen,
+  Building2,
   Check,
+  ChevronDown,
   Circle,
   ClipboardList,
   Compass,
   CreditCard,
   FileText,
   FlaskConical,
+  Gift,
   GraduationCap,
   Headphones,
   Heart,
@@ -18,6 +21,7 @@ import {
   List,
   ListChecks,
   Lock,
+  Mail,
   MessageCircle,
   ChevronLeft,
   ChevronRight,
@@ -38,16 +42,29 @@ import {
   Settings,
   type LucideIcon,
 } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useGetMyMentoringProgramsQuery } from 'src/app/services/studentProgramsApi';
-import { ACCOUNT_SETTINGS_PATH, MEMBERSHIP_BILLING_PATH } from 'src/lib/accountNavigation';
+import {
+  ACCOUNT_SETTINGS_PATH,
+  EXPERIENCE_SETTINGS_PATH,
+  MEMBERSHIP_BILLING_PATH,
+  REFERRALS_SETTINGS_PATH,
+  SCHOOL_SETTINGS_PATH,
+  canSwitchExperience,
+  settingsSection,
+} from 'src/lib/accountNavigation';
 import { applicantLinks, isOverviewLocation } from 'src/lib/applicantWorkspace';
 import { useJourneyExperience } from 'src/contexts/JourneyExperienceContext';
-import { programNavigation } from '../my-programs/programModel';
+import { useSchoolCounselor } from './SchoolCounselor';
+import { canShowSchoolCounselor, programNavigation } from '../my-programs/programModel';
 import OrgMembershipSidebar from '../components/OrgMembershipSidebar';
 import { applicantDegree } from './applicantOverviewModel';
 import { useApplicantOverview } from './ApplicantOverviewContext';
+import { useTypedSelector } from 'src/app/store';
+import { useCanUseSatPrep } from 'src/lib/satPrepAccess';
+import { salesMailto } from '../full-support/fullSupportSales';
+import { expandWorkspacePanel, PANEL_OPENS_FOR } from './applicantNavState';
 import './applicantNavigation.scss';
 
 type IconComponent = LucideIcon;
@@ -56,6 +73,8 @@ type NavLinkItem = {
   key: string;
   label: string;
   to: string;
+  /** Opens outside the app (mailto:, https:) instead of routing. */
+  href?: string;
   Icon: IconComponent;
   active: boolean;
   locked?: boolean;
@@ -77,6 +96,10 @@ export type NavSection = {
   phoneHidden?: boolean;
   /** Pages in this area use the full width (no section panel). */
   hidePanel?: boolean;
+  /** Label the group even when it is the only one (Full Support). */
+  groupLabels?: boolean;
+  /** Content between the panel header and the links (e.g. the student card). */
+  card?: ReactNode;
 };
 
 function useNavSections() {
@@ -89,6 +112,7 @@ function useNavSections() {
     refetchOnFocus: true,
   });
   const programNav = programNavigation(programs.currentData?.data.programs ?? []);
+  const account = useTypedSelector((state) => state.auth.profile);
   const { t } = useTranslation();
   const { pathname, search } = useLocation();
   const current = new URLSearchParams(search);
@@ -99,14 +123,17 @@ function useNavSections() {
     if (pathname !== path) return nested && pathname.startsWith(`${path}/`);
     return Array.from(new URLSearchParams(query)).every(([key, value]) => current.get(key) === value);
   };
-  const settingsTab = current.get('target') === 'settings' ? current.get('tab') ?? 'profile' : null;
+  const settingsTab = current.get('target') === 'settings' ? settingsSection(current.get('tab')) : null;
+  // ProfilePage opens Personal when the link has no tab.
   const profileTab = current.get('section') === 'others' && current.get('target') === 'profile'
-    ? current.get('tab') ?? 'academic'
+    ? current.get('tab') ?? 'personal'
     : null;
   const taskSource = current.get('source') ?? (current.get('mentorTask') ? 'assigned' : 'all');
   const taskStatus = current.get('status') ?? 'open';
   const onTasks = pathname === applicantLinks.tasks;
   const locked = (on: boolean) => on && communityLocked;
+  // Same rule as the SAT route gate: testers and admins have SAT without Community.
+  const canUseSat = useCanUseSatPrep(account?.managementRole as string | undefined, account?.email);
   const count = (value: number | undefined, accent = false) =>
     value ? <span className={`applicant-section-panel-meta${accent ? ' is-accent' : ''}`}>{value}</span> : undefined;
   const applications = data?.applications.state === 'ready' ? data.applications.data.total : undefined;
@@ -135,12 +162,15 @@ function useNavSections() {
     { key: 'researchPrep', label: t('applicant.researchPrepShort'), to: '/student-hub/research-prep', Icon: FlaskConical, active: matches('/student-hub/research-prep', true) || current.get('section') === 'research-program', locked: locked(true) },
     ...(degree === 'master'
       ? []
-      : [{ key: 'satTestPrep', label: t('applicant.satTestPrep'), to: applicantLinks.satCourse, Icon: Target, active: matches(applicantLinks.satCourse) || matches(applicantLinks.satPrep, true), locked: locked(true) }]),
+      : [{ key: 'satTestPrep', label: t('applicant.satTestPrep'), to: applicantLinks.satCourse, Icon: Target, active: matches(applicantLinks.satCourse) || matches(applicantLinks.satPrep, true), locked: locked(!canUseSat) }]),
     { key: 'ieltsTestPrep', label: t('applicant.ieltsTestPrep'), to: '/student-hub/ielts-prep', Icon: Headphones, active: matches('/student-hub/ielts-prep', true) },
   ];
 
   const fullSupportActive = pathname === '/student-hub/full-support' || current.get('target') === 'full-support';
   const programsActive = pathname === '/student-hub/my-programs';
+  const fullSupportEnrolled = (programs.currentData?.data.programs ?? []).some((p) => p.program === 'full_support' && (p.state === 'active' || p.state === 'scheduled'));
+  const { counselor } = useSchoolCounselor();
+  const schoolSupport = counselor && programs.currentData?.data.programs.some(p => p.program === 'full_support' && canShowSchoolCounselor(p));
 
   const sections: NavSection[] = [
     {
@@ -217,15 +247,25 @@ function useNavSections() {
       phoneHidden: true,
       label: t('applicant.nav.fullSupport', 'Full Support'),
       railLabel: t('applicant.nav.fullSupport', 'Full Support'),
-      subtitle: t('applicant.nav.fullSupportSubtitle', '1:1 mentorship program'),
+      subtitle: schoolSupport ? 'School counseling' : t('applicant.nav.fullSupportSubtitle', '1:1 mentorship program'),
       RailIcon: Heart,
       to: applicantLinks.fullSupport,
+      groupLabels: true,
+      // Full Support pages carry their own tab bar; a panel would repeat it.
+      hidePanel: true,
+      card: <StudentCard name={data?.profile?.name || account?.profile?.name || account?.email || ''} degree={data?.profile?.targetDegree ?? null} intakeTerm={data?.profile?.intakeTerm ?? null} intakeYear={data?.profile?.intakeYear ?? null} />,
       groups: [{
         key: 'fullSupport',
         label: t('applicant.nav.fullSupport', 'Full Support'),
         links: [
-          { key: 'fsOverview', label: t('applicant.overview'), to: applicantLinks.fullSupport, Icon: Compass, active: fullSupportActive },
-          { key: 'programs', label: programNav.label, to: programNav.url, Icon: Layers, active: programsActive },
+          // Enrolled: the program's own sections. Not enrolled: how to start.
+          ...(fullSupportEnrolled
+            ? [{ key: 'fsPrograms', label: t('applicant.nav.yourPrograms', 'Your programs'), to: applicantLinks.fullSupport, Icon: Layers, active: fullSupportActive }]
+            : [
+                { key: 'fsOverview', label: t('applicant.overview'), to: applicantLinks.fullSupport, Icon: Compass, active: fullSupportActive },
+                { key: 'fsContactSales', label: t('applicant.nav.contactSales', 'Contact sales'), to: applicantLinks.fullSupport, href: salesMailto(account?.email), Icon: Mail, active: false },
+                { key: 'programs', label: programNav.label, to: programNav.url, Icon: Layers, active: programsActive },
+              ]),
         ],
       }],
     },
@@ -269,7 +309,7 @@ function useNavSections() {
     {
       key: 'settings',
       bottom: true,
-      label: t('accountNav.settings', 'Account settings'),
+      label: t('applicant.nav.settings', 'Settings'),
       railLabel: t('applicant.nav.settings', 'Settings'),
       subtitle: t('applicant.nav.settingsSubtitle', 'Profile and preferences'),
       RailIcon: Settings,
@@ -288,8 +328,13 @@ function useNavSections() {
           key: 'account',
           label: t('accountNav.account', 'Account'),
           links: [
-            { key: 'accountSettings', label: t('accountNav.settings', 'Account settings'), to: ACCOUNT_SETTINGS_PATH, Icon: Shield, active: settingsTab === 'profile' || settingsTab === 'school' || settingsTab === 'referrals' || settingsTab === 'experience' },
+            { key: 'account', label: t('accountNav.accountConnections', 'Account & connections'), to: ACCOUNT_SETTINGS_PATH, Icon: Shield, active: settingsTab === 'profile' },
+            { key: 'school', label: t('studentHub.orgMembership.settingsTitle', 'School & counselors'), to: SCHOOL_SETTINGS_PATH, Icon: Building2, active: settingsTab === 'school' },
             { key: 'notifications', label: t('applicant.nav.notifications', 'Notifications'), to: notificationsPath, Icon: Bell, active: settingsTab === 'notifications' },
+            { key: 'referrals', label: t('settings.referrals.tab', 'Referrals'), to: REFERRALS_SETTINGS_PATH, Icon: Gift, active: settingsTab === 'referrals' },
+            ...(canSwitchExperience(account?.managementRole as string | undefined)
+              ? [{ key: 'experience', label: t('studentHub.settingsMock.experience', 'Experience'), to: EXPERIENCE_SETTINGS_PATH, Icon: Compass, active: settingsTab === 'experience' }]
+              : []),
           ],
         },
       ],
@@ -322,6 +367,29 @@ function useNavSections() {
   return { sections, active };
 }
 
+/** Student card at the top of the Full Support panel: initial, name, degree and intake. */
+function StudentCard({ name, degree, intakeTerm, intakeYear }: { name: string; degree: 'bachelor' | 'master' | null; intakeTerm: string | null; intakeYear: number | null }) {
+  const { t } = useTranslation();
+  const intake = [intakeTerm, intakeYear].filter(Boolean).join(' ');
+  const degreeLabel = degree === 'master'
+    ? t('applicant.nav.masterApplicant', 'Master’s applicant')
+    : degree === 'bachelor'
+      ? t('applicant.nav.bachelorApplicant', 'Bachelor’s applicant')
+      : t('applicant.nav.applicant', 'Applicant');
+  return (
+    <div className="applicant-section-panel-card">
+      <span className="applicant-section-panel-card__avatar" aria-hidden>
+        {(name.trim()[0] || '?').toUpperCase()}
+      </span>
+      <span className="applicant-section-panel-card__text">
+        <strong>{name || t('applicant.nav.student', 'Student')}</strong>
+        <small>{degreeLabel}</small>
+        <small>{intake ? t('applicant.nav.intake', 'Intake {{intake}}', { intake }) : t('applicant.nav.intakeNotSet', 'Intake not set')}</small>
+      </span>
+    </div>
+  );
+}
+
 // Start loading the university catalogue as soon as the pointer or keyboard reaches the link,
 // so the page often opens with data already cached.
 function useCataloguePrefetch(link: NavLinkItem) {
@@ -334,6 +402,14 @@ function useCataloguePrefetch(link: NavLinkItem) {
 function PanelLink({ link, onNavigate }: { link: NavLinkItem; onNavigate?: () => void }) {
   const { t } = useTranslation();
   const prefetch = useCataloguePrefetch(link);
+  if (link.href) {
+    return (
+      <a href={link.href} onClick={onNavigate} className="applicant-section-panel-link">
+        <link.Icon size={18} strokeWidth={1.75} aria-hidden />
+        <span className="applicant-section-panel-link__label">{link.label}</span>
+      </a>
+    );
+  }
   return (
     <Link
       to={link.to}
@@ -357,13 +433,13 @@ function PanelLink({ link, onNavigate }: { link: NavLinkItem; onNavigate?: () =>
   );
 }
 
-function PanelGroups({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () => void }) {
+function PanelGroups({ groups, onNavigate, labels }: { groups: NavGroup[]; onNavigate?: () => void; labels?: boolean }) {
   return (
     <>
       {groups.map((group) => (
         <div key={group.key} className="applicant-section-panel-group">
-          {/* A lone group repeats the panel heading ("Application" / "APPLICATION"), so only label groups when there are several. */}
-          {groups.length > 1 && <p className="applicant-section-panel-group__label">{group.label}</p>}
+          {/* A lone group repeats the panel heading ("Application" / "APPLICATION"), so only label groups when there are several (or the area asks for it). */}
+          {(labels || groups.length > 1) && <p className="applicant-section-panel-group__label">{group.label}</p>}
           {group.links.map((link) => (
             <PanelLink key={link.key} link={link} onNavigate={onNavigate} />
           ))}
@@ -411,6 +487,8 @@ export function ApplicantRail() {
         key={section.key}
         to={section.to}
         aria-label={section.railLabel}
+        // Choosing Applications or My learning opens their panel, even from inside the section.
+        onClick={PANEL_OPENS_FOR.has(section.key) ? expandWorkspacePanel : undefined}
         aria-current={isActive ? 'page' : undefined}
         className={`applicant-rail__item${isActive ? ' is-active' : ''}${section.phoneHidden ? ' is-phone-hidden' : ''}`}
       >
@@ -445,6 +523,15 @@ export function ApplicantRail() {
 export function ApplicantPanel({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const { active } = useNavSections();
   const { t } = useTranslation();
+  // Arriving in Applications or My learning reopens a folded panel: there the
+  // panel is how you move around the section.
+  const shownFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (shownFor.current === active.key) return;
+    shownFor.current = active.key;
+    if (collapsed && PANEL_OPENS_FOR.has(active.key)) expandWorkspacePanel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active.key]);
   if (active.hidePanel) return null;
   const ToggleIcon = collapsed ? ChevronRight : ChevronLeft;
   return (
@@ -459,8 +546,10 @@ export function ApplicantPanel({ collapsed, onToggle }: { collapsed: boolean; on
           <h2>{active.label}</h2>
           {active.subtitle && <p>{active.subtitle}</p>}
         </div>
-        <PanelGroups groups={active.groups} />
-        <OrgMembershipSidebar />
+        {active.card}
+        <PanelGroups groups={active.groups} labels={active.groupLabels} />
+        {/* Settings already lists School & counselors. */}
+        {active.key !== 'settings' && <OrgMembershipSidebar />}
       </aside>
       <button
         type="button"
@@ -477,11 +566,51 @@ export function ApplicantPanel({ collapsed, onToggle }: { collapsed: boolean; on
 }
 
 /**
+ * Settings has too many sections for a chip row: one native select lists them
+ * all, plus Billing. Shown whenever the Settings panel isn't on screen.
+ */
+function SettingsSectionPicker({ sections, active, collapsed }: { sections: NavSection[]; active: NavSection; collapsed: boolean }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const settings = sections.find((section) => section.key === 'settings');
+  const billing = sections.find((section) => section.key === 'billing');
+  const groups = settings?.groups ?? [];
+  const links = groups.flatMap((group) => group.links);
+  const value = active.key === 'billing' ? 'billing' : links.find((link) => link.active)?.key ?? '';
+  const open = (key: string) => {
+    const to = key === 'billing' ? billing?.to : links.find((link) => link.key === key)?.to;
+    if (to) navigate(to);
+  };
+  return (
+    <nav
+      className={`settings-picker${collapsed && active.key === 'settings' ? ' is-shown' : ''}`}
+      aria-label={t('accountNav.sections', 'Settings sections')}
+    >
+      <select
+        className="settings-picker__select"
+        aria-label={t('accountNav.sections', 'Settings sections')}
+        value={value}
+        onChange={(event) => open(event.target.value)}
+      >
+        {!value && <option value="" disabled>{t('applicant.nav.settings', 'Settings')}</option>}
+        {groups.map((group) => (
+          <optgroup key={group.key} label={group.label}>
+            {group.links.map((link) => <option key={link.key} value={link.key}>{link.label}</option>)}
+          </optgroup>
+        ))}
+        {billing && <option value="billing">{billing.label}</option>}
+      </select>
+      <ChevronDown size={18} strokeWidth={1.75} aria-hidden />
+    </nav>
+  );
+}
+
+/**
  * Below 1200px the section panel is hidden, so the active area's links show as a
  * compact horizontally scrollable chip row at the top of the content.
  */
-export function ApplicantSectionTabs() {
-  const { active } = useNavSections();
+export function ApplicantSectionTabs({ collapsed = false }: { collapsed?: boolean }) {
+  const { sections, active } = useNavSections();
   const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement>(null);
   const seen = new Set<string>();
@@ -489,7 +618,7 @@ export function ApplicantSectionTabs() {
     ? []
     : active.groups
         .flatMap((group) => group.links)
-        .filter((link) => (seen.has(link.to) ? false : (seen.add(link.to), true)));
+        .filter((link) => { const key = link.href ?? link.to; return seen.has(key) ? false : (seen.add(key), true); });
   const activeKey = links.find((link) => link.active)?.key;
 
   // Keep the active chip in view by scrolling only the row (scrollIntoView also
@@ -515,11 +644,19 @@ export function ApplicantSectionTabs() {
     };
   }, [active.key, activeKey]);
 
+  if (active.key === 'settings' || active.key === 'billing') {
+    return <SettingsSectionPicker sections={sections} active={active} collapsed={collapsed} />;
+  }
   if (links.length < 2) return null;
   return (
     <nav className="applicant-section-tabs" aria-label={active.label}>
       <div className="applicant-section-tabs__list" ref={listRef}>
-        {links.map((link) => (
+        {links.map((link) => link.href ? (
+          <a key={link.key} href={link.href} className="applicant-section-tabs__link">
+            <link.Icon size={15} strokeWidth={1.75} aria-hidden />
+            <span>{link.label}</span>
+          </a>
+        ) : (
           <Link
             key={link.key}
             to={link.to}

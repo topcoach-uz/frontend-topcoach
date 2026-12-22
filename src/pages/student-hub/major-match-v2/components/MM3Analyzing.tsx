@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingMark } from 'src/components/loader';
 import {
   ANALYZING_STAGES,
   analyzingStageIndex,
@@ -29,7 +30,7 @@ export const MM3Analyzing: React.FC = () => {
 
   return (
     <div className="mm2__state mm2__state--analyzing" role="status" aria-live="polite">
-      <span className="mm2__spinner" />
+      <LoadingMark size={34} label={null} />
       <p className="mm2__state-title">{t('majorMatch3.analyzing.title', 'Analyzing your profile…')}</p>
       <p className="mm3-analyzing__stage mm3-analyzing__stage--shimmer">{t(`majorMatch3.analyzing.stage.${stage.key}`, stage.fallback)}…</p>
       <p className="mm3-analyzing__elapsed">

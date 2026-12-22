@@ -31,6 +31,7 @@ import {
 import CommunityReportDialog, {
   type ReportTarget,
 } from "./CommunityReportDialog";
+import { LoaderBlock } from "src/components/loader";
 import "./CommunityPostPermalinkPage.scss";
 
 const resolveMediaUrl = (url: string) =>
@@ -118,9 +119,7 @@ export default function CommunityPostPermalinkPage() {
         <div className="cp__layout">
           <main className="cp__main">
             {(isLoading || (!post && isFetching)) && (
-              <div className="cp__loading" role="status">
-                Loading post…
-              </div>
+              <LoaderBlock minHeight={320} />
             )}
             {error && (
               <div className="cp__error" role="alert">

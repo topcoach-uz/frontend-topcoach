@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { LoaderBlock } from "src/components/loader";
 import "./StructuredSessionReports.css";
 type Row = {
   source: string;
@@ -273,7 +274,7 @@ export default function StructuredSessionReports() {
                   {error}
                 </p>
               )}
-              {busy && <p role="status">Loading…</p>}
+              {busy && <LoaderBlock minHeight={48} size={32} />}
               {!editing ? (
                 <div className="sr-table">
                   <table>

@@ -318,22 +318,4 @@ $cm-gold: #b6824b;
     padding: 48px 0;
     color: $cm-muted;
   }
-
-  &__cardSkeleton {
-    min-height: 480px;
-    border: 1px solid #f0f0f0;
-    border-radius: 12px;
-    overflow: hidden;
-    background: #fff;
-
-    :global(.ant-skeleton-image) {
-      width: 100% !important;
-      height: 320px !important;
-      border-radius: 0;
-    }
-  }
-
-  &__cardSkeletonBody {
-    padding: 16px;
-  }
 }

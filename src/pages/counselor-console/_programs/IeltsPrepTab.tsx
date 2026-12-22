@@ -1,3 +1,4 @@
+import { usesSchoolAliases } from 'src/lib/schoolDisplay';
 import { BookOpenText, TriangleAlert } from 'lucide-react';
 import {
   type GetStudentProgramsArgs,
@@ -8,9 +9,9 @@ import {
   ProgramCard,
   ProgramMessage,
   ProgramRetry,
-  ProgramSkeletonCard,
   ProgramTab,
 } from './programChrome';
+import { LoaderBlock } from 'src/components/loader';
 
 const skills = {
   reading: 'Reading',
@@ -38,7 +39,7 @@ function testName({ testType, book, test }: StudentIeltsDetail['recent'][number]
   return `${type} · ${title}, test ${test}`;
 }
 
-export default function IeltsPrepTab({ orgId, userId }: GetStudentProgramsArgs) {
+export default function IeltsPrepTab({ orgId, userId, showDemoLabel }: GetStudentProgramsArgs & { showDemoLabel?: boolean }) {
   const { currentData: data, isError, isFetching, refetch } =
     useGetStudentIeltsDetailQuery({ orgId, userId }, { refetchOnMountOrArgChange: 60 });
 
@@ -53,7 +54,7 @@ export default function IeltsPrepTab({ orgId, userId }: GetStudentProgramsArgs) 
       />
     );
   }
-  if (!data) return <ProgramSkeletonCard />;
+  if (!data) return <LoaderBlock minHeight={240} />;
   if (!data.recent.length) {
     return (
       <ProgramMessage
@@ -68,7 +69,9 @@ export default function IeltsPrepTab({ orgId, userId }: GetStudentProgramsArgs) 
       <ProgramCard
         eyebrow="IELTS"
         title="Practice by skill"
-        sub="Bands are practice estimates. Writing is scored per task. Speaking receives feedback only."
+        sub={showDemoLabel
+          ? usesSchoolAliases(userId) ? 'Fictional sample results.' : 'Fictional sample results for this demo student.'
+          : 'Bands are practice estimates. Writing is scored per task. Speaking receives feedback only.'}
         flush
       >
         <div className="cc-ptab-scroll">

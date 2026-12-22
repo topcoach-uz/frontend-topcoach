@@ -171,13 +171,3 @@
     color: var(--cc-text-muted);
   }
 }
-
-
-.cc-ann-skel-item {
-  padding: 14px 0;
-  border-bottom: 1px solid var(--cc-hairline);
-
-  &:last-child {
-    border-bottom: none;
-  }
-}

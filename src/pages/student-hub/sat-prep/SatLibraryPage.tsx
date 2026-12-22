@@ -40,6 +40,7 @@ import { useSatSkillCountsQuery } from "src/app/services/sat-prep";
 import SatHtml from "src/components/sat-prep/SatHtml";
 import { ConfirmDialog, RunnerModal } from "src/components/sat-prep/RunnerModal";
 import { Card, IconTile, Meter, rise } from "src/components/sat-prep/satx/primitives";
+import { markReviewedToday } from "./sat-overview-model";
 import {
   useClearVocabularyMutation,
   useGetMarkedQuestionsQuery,
@@ -581,7 +582,8 @@ const SatLibraryPage: React.FC = () => {
                           <span className="satx-lesson__titles">
                             <strong>{l.title}</strong>
                             <span>
-                              Lesson {lessons.findIndex((item) => item.id === l.id) + 1} · {l.topicTitle}
+                              {/* Numbered within the module, like the "Start lesson N" button. */}
+                              Lesson {(moduleLessons.findIndex((item) => item.id === l.id) + 1) || lessons.findIndex((item) => item.id === l.id) + 1} · {l.topicTitle}
                             </span>
                           </span>
                           {done ? (
@@ -918,7 +920,14 @@ const MarkedTab: React.FC = () => {
               </div>
               <div className="sat-ws__marked-actions">
                 {q && (
-                  <button type="button" className="satx-btn satx-btn--outline satx-btn--sm" onClick={() => setOpen(m)}>
+                  <button
+                    type="button"
+                    className="satx-btn satx-btn--outline satx-btn--sm"
+                    onClick={() => {
+                      markReviewedToday();
+                      setOpen(m);
+                    }}
+                  >
                     Review
                   </button>
                 )}

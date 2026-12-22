@@ -3,6 +3,8 @@ import { useLocation } from 'react-router-dom';
 import { useTypedSelector } from 'src/app/store';
 import { UserRole } from 'src/app/services/users/type';
 import { useGetMeQuery } from 'src/app/services/users';
+import { useSchoolSupportOnly } from 'src/hooks/useSchoolSupport';
+import { applicantLinks } from 'src/lib/applicantWorkspace';
 import useOrgStaff from 'src/hooks/useOrgStaff';
 
 interface INavLink {
@@ -27,6 +29,9 @@ export default function useNavigation() {
   const shouldShowMyJourney = !isMentor && !isOrgStaff;
   // Mentors (who aren't org staff) get a link-free header — see below.
   const isMentorOnly = isMentor && !isOrgStaff;
+  const schoolOnly = useSchoolSupportOnly(
+    isAuthenticated && shouldShowMyJourney && userProfile?.profile?.role === UserRole.Student && pathname.startsWith('/student-hub'),
+  );
 
   // Mentors work from their console sidebar; the student/marketing pages
   // (Mentors, Programs, Workshops, Resources) only add noise, so the header
@@ -48,10 +53,9 @@ export default function useNavigation() {
     ...(shouldShowMyJourney
       ? [{ path: '/student-hub', text: t('header.studentHub', 'My Journey') }]
       : []),
-    {
-      path: '/mentors',
-      text: t('header.mentors'),
-    },
+    schoolOnly
+      ? { path: applicantLinks.sessions, text: t('header.schoolCounselor', 'Counselor') }
+      : { path: '/mentors', text: t('header.mentors') },
     {
       path: '/programs',
       text: t('header.programs', 'Programs'),
@@ -82,6 +86,7 @@ export default function useNavigation() {
   const isActive = (linkPath?: string) => {
     if (!linkPath) return false;
 
+    if (schoolOnly && pathname === applicantLinks.sessions) return linkPath === applicantLinks.sessions;
     if (linkPath === '/') {
       return pathname === '/';
     } else if (linkPath !== '/' && pathname.startsWith(linkPath)) {

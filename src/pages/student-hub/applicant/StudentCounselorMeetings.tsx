@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Alert, App, Button, Popconfirm, Radio, Skeleton } from 'antd';
+import { Alert, App, Button, Popconfirm, Radio } from 'antd';
 import { ArrowUpRight } from 'lucide-react';
 import {
   useGetMyCounselorMeetingsQuery,
@@ -17,8 +17,11 @@ import {
   splitMeetings,
 } from 'src/lib/orgMeetings';
 import './studentSessionCards.scss';
+import { LoaderBlock } from 'src/components/loader';
+import { schoolLabelFor } from './schoolTaskLabels';
 
 function StudentMeeting({ meeting }: { meeting: OrgMeeting }) {
+  const label = schoolLabelFor(meeting.studentUserId);
   const { message } = App.useApp();
   const [slotId, selectSlot] = useState('');
   const [reply, { isLoading, isSuccess }] = useRespondToCounselorMeetingMutation();
@@ -60,7 +63,7 @@ function StudentMeeting({ meeting }: { meeting: OrgMeeting }) {
           {pending ? 'Invitation' : meetingLabels[status]}
         </span>
       </div>
-      <p>{meeting.counselorName} · {meeting.organizationName}</p>
+      <p>{label(meeting.counselorName)} · {label(meeting.organizationName)}</p>
       <p>{meeting.durationMin} min · {meeting.mode === 'online' ? 'Online' : `Offline · ${meeting.location}`}</p>
       {slot && <time dateTime={slot.startsAt}>{slotLabel(slot)}</time>}
       {meeting.agenda && <div className="st-scard-note">{meeting.agenda}</div>}
@@ -117,7 +120,7 @@ export function StudentCounselorMeetings({ userId }: { userId: string }) {
       <Alert type="error" message="Could not load counselor sessions." action={<Button onClick={query.refetch}>Retry</Button>} />
     );
   }
-  if (!query.currentData) return <Skeleton active paragraph={{ rows: 1 }} />;
+  if (!query.currentData) return <LoaderBlock minHeight={64} size={32} />;
   const selected = query.currentData.find((meeting) => meeting.id === target);
   const { pending, upcoming, history } = splitMeetings(query.currentData.filter((m) => m !== selected));
   const visible = [...(selected ? [selected] : []), ...pending, ...upcoming];

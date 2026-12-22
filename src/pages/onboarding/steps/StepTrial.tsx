@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Alert, Skeleton } from 'antd';
+import { Alert } from 'antd';
 import { useTranslation } from 'react-i18next';
 import {
   useGetSubscriptionPlansQuery,
@@ -7,6 +7,7 @@ import {
 } from 'src/app/services/subscription';
 import ClickCommunityCheckout from 'src/pages/student-hub/settings/subscription/_components/ClickCommunityCheckout';
 import { posthog, posthogEnabled } from 'src/lib/posthog';
+import { LoaderBlock } from 'src/components/loader';
 import styles from '../onboarding.module.scss';
 
 export default function StepTrial({ onNext }: { onNext: () => void }) {
@@ -20,7 +21,7 @@ export default function StepTrial({ onNext }: { onNext: () => void }) {
   return (
     <div className={styles.body}>
       {plans.isLoading || subscription.isLoading ? (
-        <Skeleton active />
+        <LoaderBlock minHeight={240} />
       ) : plans.error || subscription.error ? (
         <Alert
           type="error"

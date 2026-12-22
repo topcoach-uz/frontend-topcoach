@@ -5,7 +5,8 @@
  */
 
 import React, { useMemo } from 'react';
-import { Card, Progress, Button, Spin, Empty, Skeleton, message, Space, Typography } from 'antd';
+import { Card, Progress, Button, Spin, Empty, message, Space, Typography } from 'antd';
+import { LoaderBlock } from 'src/components/loader';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Lock, PlayCircle, BookOpen, FlaskConical } from 'lucide-react';
@@ -168,9 +169,9 @@ export default function AdmissionsProgramProgressCard({
     (hasAdmissions && progressLoading);
   if (!hasAdmissions && !hasSat && !hasResearchPrep) {
     if (isLoading) {
-      // Queries still in flight and no data yet — hold a card-sized skeleton
+      // Queries still in flight and no data yet — hold a card-sized loader
       // instead of flashing the "no programs enrolled" empty state (or null).
-      const skeleton = <Skeleton active paragraph={{ rows: 4 }} />;
+      const skeleton = <LoaderBlock minHeight={200} />;
       if (wrapWithMentorPanel) {
         return (
           <Card

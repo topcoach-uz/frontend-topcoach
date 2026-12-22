@@ -17,6 +17,7 @@ const ApplicantApplicationsPage = lazy(() => import('./applicant/ApplicantApplic
 const ApplicantApplicationPage = lazy(() => import('./applicant/ApplicantApplicationsPage').then(module => ({ default: module.ApplicantApplicationPage })));
 const ApplicantApplicationFormPage = lazy(() => import('./applicant/ApplicantApplicationFormPage'));
 const ApplicantSessionsPage = lazy(() => import('./applicant/ApplicantSessionsPage'));
+const TaskStatesPreview = lazy(() => import('./applicant/TaskStatesPreview'));
 const ApplicantTasksPage = lazy(() => import('./applicant/ApplicantTasksPage'));
 const ApplicantDocumentsPage = lazy(() => import('./applicant/ApplicantDocumentsPage'));
 const ApplicantDocumentReviewPage = lazy(() => import('./applicant/ApplicantDocumentReviewPage'));
@@ -145,6 +146,7 @@ const StudentHubRoutes: React.FC = () => {
           <Route path="/applications/:applicationId/edit" element={withSuspense(<ApplicantApplicationFormPage />)} />
           <Route path="/applications/:applicationId" element={withSuspense(<ApplicantApplicationPage />)} />
           <Route path="/applications" element={withSuspense(<ApplicantApplicationsPage />)} />
+          {import.meta.env.DEV && <Route path="/tasks/preview" element={withSuspense(<TaskStatesPreview />)} />}
           <Route path="/tasks" element={withSuspense(<ApplicantTasksPage />)} />
 
           <Route path="/essays/new" element={withSuspense(<ApplicantEssaysPage />)} />

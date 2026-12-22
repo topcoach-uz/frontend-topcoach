@@ -1,4 +1,5 @@
 import { Card } from 'antd';
+import { LoaderBlock, LoadingMark } from 'src/components/loader';
 import { ArrowRight, Lock, Map as MapIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -169,7 +170,7 @@ export function RoadmapTab({ readOnly = false, studentId, freshSince }: RoadmapT
   if (profileLoading) {
     return (
       <Card className={styles.card} title={titleEl(t)}>
-        <div className={styles.centered}>Loading your roadmap…</div>
+        <LoaderBlock minHeight={200} />
       </Card>
     );
   }
@@ -223,7 +224,7 @@ export function RoadmapTab({ readOnly = false, studentId, freshSince }: RoadmapT
     return (
       <Card className={styles.card} title={titleEl(t)}>
         <div className={styles.centered}>
-          <span className={styles.spinner} />
+          <LoadingMark size={30} />
           <p>
             {t(
               'studentHub.profile.roadmap.awaitingMajorMatch',

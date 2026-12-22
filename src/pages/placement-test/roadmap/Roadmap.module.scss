@@ -718,19 +718,6 @@ $ed-serif: 'Iowan Old Style', 'Charter', 'Georgia', 'Times New Roman', serif;
   }
 }
 
-.mentorCardSkeleton {
-  height: 92px;
-  border-radius: 14px;
-  background: linear-gradient(
-    90deg,
-    rgba(0, 0, 0, 0.03) 0%,
-    rgba(0, 0, 0, 0.06) 50%,
-    rgba(0, 0, 0, 0.03) 100%
-  );
-  background-size: 200% 100%;
-  animation: plansSkeletonShimmer 1.4s ease-in-out infinite;
-}
-
 .mentorAllBtn {
   align-self: flex-start;
   display: inline-flex;
@@ -927,29 +914,6 @@ $ed-serif: 'Iowan Old Style', 'Charter', 'Georgia', 'Times New Roman', serif;
    a little extra breathing room without altering the component itself. */
 .plansShell {
   margin-top: 12px;
-}
-
-.plansSkeleton {
-  margin-top: 12px;
-  height: 320px;
-  border-radius: 14px;
-  background: linear-gradient(
-    90deg,
-    rgba(0, 0, 0, 0.03) 0%,
-    rgba(0, 0, 0, 0.06) 50%,
-    rgba(0, 0, 0, 0.03) 100%
-  );
-  background-size: 200% 100%;
-  animation: plansSkeletonShimmer 1.4s ease-in-out infinite;
-}
-
-@keyframes plansSkeletonShimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
 }
 
 /* ── Footer meta ─────────────────────────────────────────────────── */

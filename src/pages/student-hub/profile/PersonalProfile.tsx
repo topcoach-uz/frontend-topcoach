@@ -7,6 +7,10 @@ import { useStudentProfile } from '../../../hooks/useStudentHub';
 import FontAwesomeIcon from '../../../components/common/icons/FontAwesomeIcon';
 import { ACTION_ICONS } from '../../../constants/icons';
 import './PersonalProfile.scss';
+import { cloneSettingsValues, useSettingsFormEditor } from '../settings/useSettingsFormEditor';
+import { useSettingsSaveOperation } from '../settings/useSettingsSaveOperation';
+import { useSettingsNavigationGuard } from '../settings/useSettingsNavigationGuard';
+import { SettingsSaveBar } from '../settings/SettingsSaveBar';
 
 interface PersonalProfileProps {
   data: { completed: boolean; percentage: number; lastUpdated: string };
@@ -48,7 +52,9 @@ const personalToFormValues = (personal: any) => ({
 const PersonalProfile: React.FC<PersonalProfileProps> = ({ readOnly = false, studentId }) => {
   const { t } = useTranslation();
   const [form] = Form.useForm();
-  const [saving, setSaving] = useState(false);
+  const editor = useSettingsFormEditor(form, readOnly);
+  const saveOperation = useSettingsSaveOperation();
+  const { saving } = saveOperation;
   const [editingLocation, setEditingLocation] = useState(false);
   const [editingLanguages, setEditingLanguages] = useState(false);
   const [editingInterests, setEditingInterests] = useState(false);
@@ -63,6 +69,11 @@ const PersonalProfile: React.FC<PersonalProfileProps> = ({ readOnly = false, stu
   const interests = Form.useWatch('interests', form) || [];
   const countryLabel = COUNTRY_NATIONALITY_OPTIONS.find((option) => option.value === country)?.label || country;
   const locationSummary = [city, state, countryLabel].filter(Boolean).join(', ');
+
+  // Own profile only: closed sections show as one compact row (styled in
+  // settingsWorkspace.scss). Counselor views keep the regular card.
+  const sectionClass = (editing: boolean) =>
+    `section-card${!readOnly && !editing ? ' is-collapsed' : ''}`;
 
   const finishLocationEdit = async () => {
     try {
@@ -86,33 +97,36 @@ const PersonalProfile: React.FC<PersonalProfileProps> = ({ readOnly = false, stu
   };
 
   const startLanguagesEdit = () => {
-    if (languages.length === 0) {
-      form.setFieldValue('languages', [{ language: undefined, proficiency: undefined }]);
-    }
     setEditingLanguages(true);
   };
 
   const handleFinishFailed = ({ errorFields }: { errorFields: { name: (string | number)[] }[] }) => {
     if (errorFields.some(({ name }) => name[0] === 'country')) setEditingLocation(true);
     if (errorFields.some(({ name }) => name[0] === 'languages')) setEditingLanguages(true);
+    requestAnimationFrame(() => {
+      if (!errorFields[0]) return;
+      form.scrollToField(errorFields[0].name, { block: 'center' });
+      form.getFieldInstance(errorFields[0].name)?.focus?.();
+    });
   };
 
   useEffect(() => {
     const personal = profile?.personalProfile;
-    if (!personal) return;
-    form.setFieldsValue(personalToFormValues(personal));
-  }, [form, profile?.personalProfile]);
+    if (!profile) return;
+    editor.hydrate(personalToFormValues(personal || {}));
+  }, [form, profile?.personalProfile, profile?.id, editor.hydrate]);
 
   const reset = () => {
-    if (profile?.personalProfile) form.setFieldsValue(personalToFormValues(profile.personalProfile));
+    editor.discard();
     setEditingLocation(false);
     setEditingLanguages(false);
     setEditingInterests(false);
   };
 
-  const save = async (values: any) => {
-    if (!profile?.id) return;
-    setSaving(true);
+  const save = (values: any) => saveOperation.run(async () => {
+    if (!profile?.id || readOnly) return false;
+    const submitted = cloneSettingsValues({ ...form.getFieldsValue(true), ...values });
+    values = submitted;
     try {
       // Only update fields shown here. Study choices and other historical
       // personal fields remain untouched in the database.
@@ -125,25 +139,38 @@ const PersonalProfile: React.FC<PersonalProfileProps> = ({ readOnly = false, stu
           personalInterests: values.interests || [],
         } as any,
       });
+      if (editor.markSaved(submitted)) navigation.markSaved();
       await refetchProfile();
       setEditingLocation(false);
       setEditingLanguages(false);
       setEditingInterests(false);
       message.success(t('studentHub.profile.personalSaved', 'Personal profile saved'));
+      return true;
     } catch {
+      editor.setFailed(true);
       message.error(t('studentHub.profile.personalSaveFailed', 'Could not save your personal profile'));
-    } finally {
-      setSaving(false);
+      return false;
     }
-  };
+  });
+
+  const navigation = useSettingsNavigationGuard(editor.dirty && !readOnly, async () => {
+    try { return await save(await form.validateFields()); } catch (error: any) {
+      if (error?.errorFields) {
+        handleFinishFailed(error);
+        requestAnimationFrame(() => form.scrollToField(error.errorFields[0]?.name, { block: 'center' }));
+      }
+      return false;
+    }
+  }, reset, { enabled: !readOnly, getPendingSave: saveOperation.getPending, isDirty: editor.isDirty });
 
   return (
     <div className="personal-profile">
-      <Form form={form} layout="vertical" onFinish={save} onFinishFailed={handleFinishFailed} disabled={readOnly} className="personal-form">
-        <Card title={t('studentHub.profile.locationInformation', 'Where you live')} className="section-card">
+      <Form form={form} layout="vertical" onFinish={save} onFinishFailed={handleFinishFailed}
+        scrollToFirstError={{ block: 'center' }} disabled={readOnly || saving} className="personal-form">
+        <Card title={t('studentHub.profile.locationInformation', 'Where you live')} className={sectionClass(editingLocation)}>
           {!editingLocation && <div className="personal-summary-row">
-            <div><h3>{locationSummary || t('studentHub.profile.locationNotAdded', 'Location not added')}</h3><p>{t('studentHub.profile.locationHint', 'Current location')}</p></div>
-            {!readOnly && <Button icon={<FontAwesomeIcon icon={ACTION_ICONS.EDIT} />} onClick={() => setEditingLocation(true)}>{country ? t('common.edit', 'Edit') : t('common.addDetails', 'Add details')}</Button>}
+            <div><h3 className={locationSummary ? undefined : 'is-empty'}>{locationSummary || t('studentHub.profile.locationNotAdded', 'Location not added')}</h3>{readOnly && <p>{t('studentHub.profile.locationHint', 'Current location')}</p>}</div>
+            {!readOnly && <Button icon={<FontAwesomeIcon icon={country ? ACTION_ICONS.EDIT : ACTION_ICONS.ADD} />} onClick={() => setEditingLocation(true)}>{country ? t('common.edit', 'Edit') : t('common.add', 'Add')}</Button>}
           </div>}
           <div className="personal-summary-editor" hidden={!editingLocation}>
             <p>Keep your current location here. You can update it if you move.</p>
@@ -169,9 +196,9 @@ const PersonalProfile: React.FC<PersonalProfileProps> = ({ readOnly = false, stu
           </div>
         </Card>
 
-        <Card title="Languages" className="section-card">
+        <Card title="Languages" className={sectionClass(editingLanguages)}>
           {!editingLanguages && <div className="personal-summary-row">
-            <div>{languages.length > 0 ? <div className="personal-summary-pills">{languages.map((item: any, index: number) => <span key={`${item?.language}-${index}`}>{item?.language || t('studentHub.profile.unnamedLanguage', 'Language')} · {proficiencyOptions.find((option) => option.value === item?.proficiency)?.label || item?.proficiency}</span>)}</div> : <h3>{t('studentHub.profile.languagesNotAdded', 'No languages added')}</h3>}</div>
+            <div>{languages.length > 0 ? <div className="personal-summary-pills">{languages.map((item: any, index: number) => <span key={`${item?.language}-${index}`}>{item?.language || t('studentHub.profile.unnamedLanguage', 'Language')} · {proficiencyOptions.find((option) => option.value === item?.proficiency)?.label || item?.proficiency}</span>)}</div> : <h3 className="is-empty">{t('studentHub.profile.languagesNotAdded', 'No languages added')}</h3>}</div>
             {!readOnly && <Button icon={<FontAwesomeIcon icon={languages.length ? ACTION_ICONS.EDIT : ACTION_ICONS.ADD} />} onClick={startLanguagesEdit}>{languages.length ? t('common.edit', 'Edit') : t('common.add', 'Add')}</Button>}
           </div>}
           <div className="personal-summary-editor" hidden={!editingLanguages}>
@@ -205,10 +232,10 @@ const PersonalProfile: React.FC<PersonalProfileProps> = ({ readOnly = false, stu
           </div>
         </Card>
 
-        <Card title="Interests" className="section-card">
+        <Card title="Interests" className={sectionClass(editingInterests)}>
           {!editingInterests && <div className="personal-summary-row">
-            <div>{interests.length > 0 ? <div className="personal-summary-pills">{interests.map((interest: string) => <span key={interest}>{interest}</span>)}</div> : <h3>{t('studentHub.profile.interestsNotAdded', 'No interests added')}</h3>}</div>
-            {!readOnly && <Button icon={<FontAwesomeIcon icon={ACTION_ICONS.EDIT} />} onClick={() => setEditingInterests(true)}>{interests.length ? t('common.edit', 'Edit') : t('common.add', 'Add')}</Button>}
+            <div>{interests.length > 0 ? <div className="personal-summary-pills">{interests.map((interest: string) => <span key={interest}>{interest}</span>)}</div> : <h3 className="is-empty">{t('studentHub.profile.interestsNotAdded', 'No interests added')}</h3>}</div>
+            {!readOnly && <Button icon={<FontAwesomeIcon icon={interests.length ? ACTION_ICONS.EDIT : ACTION_ICONS.ADD} />} onClick={() => setEditingInterests(true)}>{interests.length ? t('common.edit', 'Edit') : t('common.add', 'Add')}</Button>}
           </div>}
           <div className="personal-summary-editor" hidden={!editingInterests}>
             <p>Pick a suggestion or type your own interest and press Enter. Choose study subjects in Explore your direction.</p>
@@ -228,14 +255,7 @@ const PersonalProfile: React.FC<PersonalProfileProps> = ({ readOnly = false, stu
           </Card>
         )}
 
-        {!readOnly && (
-          <Card className="form-actions-card">
-            <Space>
-              <Button type="primary" htmlType="submit" loading={saving} size="large">Save personal profile</Button>
-              <Button onClick={reset} size="large">Reset</Button>
-            </Space>
-          </Card>
-        )}
+        {!readOnly && <SettingsSaveBar dirty={editor.dirty} saving={saving} failed={editor.failed} hasSaved={editor.hasSaved} onDiscard={reset} />}
       </Form>
     </div>
   );

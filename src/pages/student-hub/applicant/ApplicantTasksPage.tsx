@@ -12,6 +12,7 @@ import {
 } from "antd";
 import dayjs from "dayjs";
 import { MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { LoaderBlock } from "src/components/loader";
 import { useSearchParams } from "react-router-dom";
 import {
   useCompleteTaskMutation,
@@ -33,7 +34,11 @@ import {
   RelatedApplicationLabel,
   displayDate,
 } from "./ApplicantPage";
+import { useGetMenteeMentorsQuery } from "src/app/services/fullSupportApi";
+import { useActiveStudentSchools } from "src/hooks/useSchoolSupport";
 import MentorAssignedTasks from "./MentorAssignedTasks";
+import { SchoolEssayTasks } from "./SchoolEssayFeedback";
+import { useCounselorOnly, SchoolCounselorCard } from "./SchoolCounselor";
 import YourMentors from "./YourMentors";
 import "./taskWorkspace.scss";
 import { useSegmentLens } from "src/hooks/useSegmentLens";
@@ -43,6 +48,7 @@ type TaskForm = Omit<CreateApplicationTaskRequest, "dueDate"> & {
 };
 
 export default function ApplicantTasksPage() {
+  const counselor = useCounselorOnly();
   const [params, setParams] = useSearchParams();
   const page = Math.max(1, Number(params.get("page")) || 1);
   const tasksQuery = useGetApplicationTasksQuery({ page, limit: 100 });
@@ -57,8 +63,19 @@ export default function ApplicantTasksPage() {
   const [editing, setEditing] = useState<ApplicationTask | null>(null);
   const [changingIds, setChangingIds] = useState<Set<string>>(new Set());
   const [form] = Form.useForm<TaskForm>();
-  const source =
-    params.get("source") ?? (params.get("mentorTask") ? "assigned" : "all");
+  const mentorsQuery = useGetMenteeMentorsQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+    pollingInterval: 60000,
+  });
+  const { active: schools } = useActiveStudentSchools(true);
+  const hasPairing =
+    (!mentorsQuery.isError &&
+      (mentorsQuery.currentData?.data.length ?? 0) > 0) ||
+    (schools?.length ?? 0) > 0;
+  const source = hasPairing
+    ? (params.get("source") ?? (params.get("mentorTask") ? "assigned" : "all"))
+    : "personal";
   const showPersonal = source !== "assigned";
   // Sliding glass thumb, same as the other workspace switchers.
   const sourceLens = useSegmentLens<HTMLDivElement>(".is-active", [source]);
@@ -67,6 +84,10 @@ export default function ApplicantTasksPage() {
   const sort = params.get("sort") ?? "due";
   const tasks = tasksQuery.data?.data ?? [];
   const applications = applicationsQuery.data?.data ?? [];
+  const hasFilters = status !== "all" || application !== "all";
+  const isEmpty = tasksQuery.isSuccess && tasks.length === 0 && !hasFilters;
+  const showToolbar = tasks.length > 0 || hasFilters;
+  const showHeaderAction = !showPersonal || !isEmpty;
   const applicationLookup = new Map(
     applications.map((item) => [item.id, item]),
   );
@@ -216,115 +237,150 @@ export default function ApplicantTasksPage() {
       });
     }
   };
+  const personalFilters =
+    showPersonal && showToolbar ? (
+      <div className="task-toolbar">
+        <Select
+          aria-label="Task status"
+          value={status}
+          onChange={(value) => setFilter("status", value)}
+          options={[
+            { value: "all", label: "All statuses" },
+            { value: "open", label: "Open" },
+            { value: "completed", label: "Completed" },
+            { value: "cancelled", label: "Cancelled" },
+          ]}
+        />
+        <Select
+          aria-label="Related application"
+          value={application}
+          loading={applicationsQuery.isLoading}
+          status={applicationsQuery.isError ? "error" : undefined}
+          disabled={applicationsQuery.isError}
+          onChange={(value) => setFilter("application", value)}
+          popupMatchSelectWidth={false}
+          options={[
+            {
+              value: "all",
+              label: applicationsQuery.isError
+                ? "Applications unavailable"
+                : "All applications",
+            },
+            ...applications.map((item) => ({
+              value: item.id,
+              label: <RelatedApplicationLabel application={item} />,
+            })),
+          ]}
+        />
+        <Select
+          aria-label="Sort tasks"
+          value={sort}
+          onChange={(value) => setFilter("sort", value)}
+          options={[
+            { value: "due", label: "Sort: Due date" },
+            { value: "priority", label: "Sort: Priority" },
+            { value: "recent", label: "Sort: Newest" },
+          ]}
+        />
+      </div>
+    ) : null;
   return (
     <ApplicantPage
+      className="tasks-workspace-page"
       title="Your tasks"
-      subtitle="Personal reminders and work assigned by your mentors, together."
+      subtitle={
+        !hasPairing
+          ? "Your personal reminders and things to prepare."
+          : counselor
+            ? "Personal reminders and assignments from your school counselor."
+            : "Personal reminders and work from your mentors and school counselors."
+      }
       actions={
-        <Button type="primary" icon={<Plus size={16} />} onClick={() => open()}>
-          Add task
-        </Button>
+        <div className="task-header-controls">
+          {personalFilters}
+          {showHeaderAction && (
+            <Button
+              type="primary"
+              icon={<Plus size={16} />}
+              onClick={() => open()}
+            >
+              Add task
+            </Button>
+          )}
+        </div>
       }
     >
       <Breadcrumb>Tasks</Breadcrumb>
       <div className="task-page">
-        <div
-          ref={sourceLens.ref}
-          className="applicant-view-tabs"
-          data-lens={sourceLens.lensStyle.width != null ? "on" : undefined}
-          role="group"
-          aria-label="Show tasks"
-        >
-          <span
-            className="applicant-view-tabs__lens"
-            style={sourceLens.lensStyle}
-            aria-hidden
-          />
-          {(
-            [
-              ["all", "All"],
-              ["assigned", "Assigned to you"],
-              ["personal", "Personal"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className={source === value ? "is-active" : undefined}
-              aria-pressed={source === value}
-              onClick={() => {
-                const next = new URLSearchParams(params);
-                next.set("source", value);
-                next.delete("mentorTask");
-                next.delete("page");
-                setParams(next);
-              }}
-            >
-              {label}
-            </button>
+        {hasPairing && (
+          <div
+            ref={sourceLens.ref}
+            className="applicant-view-tabs"
+            data-lens={sourceLens.lensStyle.width != null ? "on" : undefined}
+            role="group"
+            aria-label="Show tasks"
+          >
+            <span
+              className="applicant-view-tabs__lens"
+              style={sourceLens.lensStyle}
+              aria-hidden
+            />
+            {(
+              [
+                ["all", "All"],
+                ["assigned", "Assigned to you"],
+                ["personal", "Personal"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={source === value ? "is-active" : undefined}
+                aria-pressed={source === value}
+                onClick={() => {
+                  const next = new URLSearchParams(params);
+                  next.set("source", value);
+                  next.delete("mentorTask");
+                  next.delete("page");
+                  setParams(next);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {source !== "personal" && <SchoolEssayTasks />}
+        {source !== "personal" &&
+          (counselor ? (
+            <SchoolCounselorCard counselor={counselor} />
+          ) : (
+            <YourMentors />
           ))}
-        </div>
-        {source !== "personal" && <YourMentors />}
         {source !== "personal" && (
-          <MentorAssignedTasks selectedTaskId={params.get("mentorTask")} />
+          <MentorAssignedTasks
+            schoolName={counselor?.school}
+            selectedTaskId={params.get("mentorTask")}
+          />
         )}
         {showPersonal && (
-          <section className="task-card" aria-label="Personal tasks">
-            <header className="task-card__head">
-              <div>
-                <h2>
-                  Personal tasks{" "}
-                  <span className="task-count">
-                    {tasksQuery.isLoading ? "–" : visible.length}
-                  </span>
-                </h2>
-                <p>Your own reminders. Tick them off when they’re done.</p>
-              </div>
-            </header>
-            <div className="task-toolbar">
-              <Select
-                aria-label="Task status"
-                value={status}
-                onChange={(value) => setFilter("status", value)}
-                options={[
-                  { value: "all", label: "All statuses" },
-                  { value: "open", label: "Open" },
-                  { value: "completed", label: "Completed" },
-                  { value: "cancelled", label: "Cancelled" },
-                ]}
-              />
-              <Select
-                aria-label="Related application"
-                value={application}
-                loading={applicationsQuery.isLoading}
-                status={applicationsQuery.isError ? "error" : undefined}
-                disabled={applicationsQuery.isError}
-                onChange={(value) => setFilter("application", value)}
-                popupMatchSelectWidth={false}
-                options={[
-                  {
-                    value: "all",
-                    label: applicationsQuery.isError
-                      ? "Applications unavailable"
-                      : "All applications",
-                  },
-                  ...applications.map((item) => ({
-                    value: item.id,
-                    label: <RelatedApplicationLabel application={item} />,
-                  })),
-                ]}
-              />
-              <Select
-                aria-label="Sort tasks"
-                value={sort}
-                onChange={(value) => setFilter("sort", value)}
-                options={[
-                  { value: "due", label: "Sort: Due date" },
-                  { value: "priority", label: "Sort: Priority" },
-                  { value: "recent", label: "Sort: Newest" },
-                ]}
-              />
-            </div>
+          <section
+            className={`task-card task-personal${isEmpty ? " task-personal--empty" : ""}`}
+            aria-label="Personal tasks"
+          >
+            {hasPairing && (
+              <header className="task-card__head">
+                <div>
+                  <h2>
+                    Personal tasks{" "}
+                    <span className="task-count">
+                      {tasksQuery.isLoading ? "–" : visible.length}
+                    </span>
+                  </h2>
+                  <p>Your own reminders. Tick them off when they’re done.</p>
+                </div>
+              </header>
+            )}
             <QueryState
               loading={tasksQuery.isLoading}
               error={tasksQuery.isError}
@@ -333,16 +389,16 @@ export default function ApplicantTasksPage() {
               {!visible.length ? (
                 <div className="task-empty">
                   <strong>
-                    {tasks.length
+                    {!isEmpty
                       ? "No tasks match these filters."
-                      : "No personal tasks yet."}
+                      : "Plan your next step"}
                   </strong>
                   <p>
-                    {tasks.length
+                    {!isEmpty
                       ? "Try another status or application."
-                      : "Add a reminder for anything you need to prepare, like a recommendation letter or a test date."}
+                      : "Add a reminder for a deadline, document, or anything you need to prepare."}
                   </p>
-                  {tasks.length > 0 ? (
+                  {!isEmpty ? (
                     <Button
                       onClick={() => {
                         const next = new URLSearchParams(params);
@@ -352,10 +408,14 @@ export default function ApplicantTasksPage() {
                         setParams(next);
                       }}
                     >
-                      Show all tasks
+                      Clear filters
                     </Button>
                   ) : (
-                    <Button icon={<Plus size={15} />} onClick={() => open()}>
+                    <Button
+                      type="primary"
+                      icon={<Plus size={16} />}
+                      onClick={() => open()}
+                    >
                       Add task
                     </Button>
                   )}
@@ -363,6 +423,7 @@ export default function ApplicantTasksPage() {
               ) : (
                 <ul className="task-list">
                   {visible.map((task) => {
+                    const title = task.title;
                     const done = task.status === "completed";
                     const overdue =
                       !done &&
@@ -382,10 +443,10 @@ export default function ApplicantTasksPage() {
                           onChange={(event) =>
                             toggle(task, event.target.checked)
                           }
-                          aria-label={`Mark ${task.title} complete`}
+                          aria-label={`Mark ${title} complete`}
                         />
                         <div className="task-row__main">
-                          <strong>{task.title}</strong>
+                          <strong>{title}</strong>
                           <small>
                             {related ? (
                               <RelatedApplicationLabel application={related} />
@@ -419,7 +480,7 @@ export default function ApplicantTasksPage() {
                         <Button
                           type="text"
                           className="task-row__more"
-                          aria-label={`Edit ${task.title}`}
+                          aria-label={`Edit ${title}`}
                           icon={<MoreHorizontal size={18} />}
                           onClick={() => open(task)}
                         />
@@ -462,9 +523,7 @@ export default function ApplicantTasksPage() {
         destroyOnClose
       >
         {action === "edit" && editingQuery.isLoading ? (
-          <div className="applicant-panel">
-            <p>Loading task…</p>
-          </div>
+          <LoaderBlock minHeight={240} />
         ) : action === "edit" && (editingQuery.isError || !editing) ? (
           <div className="applicant-empty">
             <h3>We couldn’t load this task.</h3>

@@ -48,11 +48,10 @@ import {
   ProgramCard,
   ProgramMessage,
   ProgramRetry,
-  ProgramSkeletonCard,
-  ProgramSkeletonTiles,
   ProgramState,
   ProgramTab,
 } from './programChrome';
+import { LoaderBlock } from 'src/components/loader';
 import './ResearchPrepTab.scss';
 
 /* ------------------------------------------------------------------ *
@@ -147,7 +146,7 @@ export default function ResearchPrepTab({
   orgId: string;
   userId: string;
 }) {
-  const { data, isLoading, isError, isFetching, refetch } =
+  const { currentData: data, isError, isFetching, refetch } =
     useGetStudentResearchDetailQuery(
       { orgId, userId },
       { skip: !orgId || !userId },
@@ -170,7 +169,7 @@ export default function ResearchPrepTab({
    * These totals make that effort visible next to the headline number.
    */
   const effort = useMemo(() => {
-    if (!data) return { videosDone: 0, videosTotal: 0, quizzesPassed: 0, quizAttempts: 0 };
+    let videosStarted = false;
     let videosDone = 0;
     let videosTotal = 0;
     let quizzesPassed = 0;
@@ -178,19 +177,18 @@ export default function ResearchPrepTab({
     for (const { week, lock } of ladder) {
       videosTotal += week.videoLessons.length;
       if (!lock) continue;
+      videosStarted ||= week.videoLessons.some((lesson) => lock.videos[lesson.id]?.progressPercent > 0);
       videosDone += week.videoLessons.filter((l) => lock.videos[l.id]?.completed).length;
       if (lock.quiz.passed) quizzesPassed += 1;
       quizAttempts += lock.quiz.attempts;
     }
-    return { videosDone, videosTotal, quizzesPassed, quizAttempts };
-  }, [data, ladder]);
+    return { videosStarted, videosDone, videosTotal, quizzesPassed, quizAttempts };
+  }, [ladder]);
 
-  if (isLoading) {
+  if (isFetching && data === undefined) {
     return (
       <ProgramTab program="Research Prep" className="cc-rp" busy>
-        <ProgramSkeletonTiles count={4} />
-        <ProgramSkeletonCard rows={3} />
-        <ProgramSkeletonCard rows={8} />
+        <LoaderBlock minHeight={720} />
       </ProgramTab>
     );
   }
@@ -215,8 +213,8 @@ export default function ResearchPrepTab({
       <ProgramTab program="Research Prep" className="cc-rp">
         <ProgramMessage
           icon={<FlaskConical size={20} />}
-          title="Not enrolled in Research Prep"
-          text="This student hasn’t joined the Research Prep program, so there’s no curriculum progress to show."
+          title="No Research Prep activity yet"
+          text="Progress appears once the student starts a lesson or submits an assignment."
         />
       </ProgramTab>
     );
@@ -228,6 +226,7 @@ export default function ResearchPrepTab({
   /* Enrolled, but nothing has happened yet anywhere in the program. */
   const noActivity =
     submissions.length === 0 &&
+    !effort.videosStarted &&
     effort.videosDone === 0 &&
     effort.quizAttempts === 0 &&
     summary.overallPercent === 0;
@@ -299,8 +298,8 @@ export default function ResearchPrepTab({
       {/* ---------------- Milestones ---------------- */}
       <ProgramCard
         flush
-        eyebrow="Major milestones"
-        title="The three that matter"
+        eyebrow="Research Prep"
+        title="Major milestones"
         titleId="cc-rp-ms-h"
       >
         <ol className="cc-rp-milestones">
@@ -341,7 +340,7 @@ export default function ResearchPrepTab({
       {/* ---------------- Week ladder ---------------- */}
       <ProgramCard
         flush
-        eyebrow="The programme"
+        eyebrow="Curriculum"
         title="Week by week"
         sub={`${totalWeeks} weeks · currently on week ${summary.currentWeekNumber || '-'}`}
         titleId="cc-rp-ladder-h"
@@ -476,8 +475,46 @@ function WeekRung({
             </span>
           </li>
         </ul>
+        <WeekDetails week={week} lock={lock} />
       </div>
     </li>
+  );
+}
+
+function WeekDetails({ week, lock }: { week: ResearchWeek; lock?: ResearchWeekLockState }) {
+  const { videoLessons, quiz, assignment } = week;
+  const instructions = assignment?.instructionsMd?.trim();
+  const questionCount = quiz?.questions?.length ?? 0;
+  if (!videoLessons.length && !quiz?.title && !assignment?.title && !instructions) return null;
+
+  return (
+    <details className="cc-rp-details">
+      <summary>Week {week.weekNumber} details</summary>
+      {videoLessons.length > 0 && (
+        <ol>
+          {videoLessons.map((lesson, index) => {
+            const state = lock?.videos[lesson.id];
+            const seconds = lesson.durationSeconds;
+            return (
+              <li key={lesson.id}>
+                {lesson.title || `Lesson ${index + 1}`}
+                {seconds > 0 && ` · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}
+                {state?.completed ? ' · Complete' : state && state.progressPercent > 0
+                  ? ` · ${state.progressPercent}% watched` : null}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {quiz?.title && (
+        <p>
+          <strong>Quiz</strong> {quiz.title}
+          {questionCount > 0 && ` · ${questionCount} question${questionCount === 1 ? '' : 's'}`}
+        </p>
+      )}
+      {assignment?.title && <p><strong>Assignment</strong> {assignment.title}</p>}
+      {instructions && <p className="cc-rp-instructions">{instructions}</p>}
+    </details>
   );
 }
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Spin } from 'antd';
+import { LoadingMark } from 'src/components/loader';
 import './loading.scss';
 
 export interface SpinnerProps {
@@ -9,23 +9,14 @@ export interface SpinnerProps {
   style?: React.CSSProperties;
 }
 
-/**
- * Unified Spinner Component
- * Consistent spinner across the platform with brand colors
- */
-const Spinner: React.FC<SpinnerProps> = ({
-  size = 'default',
-  tip,
-  className = '',
-  style
-}) => {
-  return (
-    <div className={`unified-spinner ${className}`} style={style}>
-      <Spin size={size} tip={tip} className="unified-spinner-inner">
-        <div className="unified-spinner-placeholder" style={{ minHeight: tip ? 80 : 32 }} />
-      </Spin>
-    </div>
-  );
-};
+const PX = { small: 20, default: 32, large: 56 } as const;
+
+/** Thin wrapper over the app's single loader mark (src/components/loader). */
+const Spinner: React.FC<SpinnerProps> = ({ size = 'default', tip, className = '', style }) => (
+  <div className={`unified-spinner ${className}`} style={style} aria-busy="true">
+    <LoadingMark size={PX[size]} label={tip ?? 'Loading…'} />
+    {tip ? <span className="unified-spinner-tip">{tip}</span> : null}
+  </div>
+);
 
 export default Spinner;

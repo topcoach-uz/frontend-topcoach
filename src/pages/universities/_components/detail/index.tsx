@@ -1,4 +1,4 @@
-import { Breadcrumb, Flex, Modal, Skeleton } from 'antd';
+import { Breadcrumb, Flex, Modal } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import React, { useMemo } from 'react';
@@ -14,6 +14,7 @@ import RichTextRenderer from './richText';
 import { CustomText } from 'src/components/common';
 import MentorCard from 'src/pages/mentors/_components/mentorCard';
 import CardSkeletons from 'src/components/common/cardSkeletons';
+import { LoaderBlock } from 'src/components/loader';
 import useColors from 'src/hooks/useColors';
 import { getLatestCreatedImg } from 'src/utils';
 import { getUniversityFlag } from 'src/utils/countryFlags';
@@ -94,23 +95,6 @@ const UniversityDetailSection = React.memo(({
     [rankings]
   );
 
-  // Remove skeleton loading for instant display
-  // if (isLoading) {
-  //   return (
-  //     <div className={styles.detail}>
-  //       <Flex vertical gap={10}>
-  //         <Skeleton active />
-  //         <Skeleton active />
-  //         <Skeleton.Image
-  //           rootClassName={styles.imageSkeleton}
-  //           active
-  //           style={{ width: '100%', height: 538 }}
-  //         />
-  //       </Flex>
-  //     </div>
-  //   );
-  // }
-
   return (
     <div className={styles.detail}>
       <Modal
@@ -125,19 +109,15 @@ const UniversityDetailSection = React.memo(({
       </Modal>
       {screenSize > 768 && (
         <>
-          {isLoading ? (
-            <Flex justify="space-between" style={{ marginBottom: 16 }}>
-              <Skeleton.Input active size="small" style={{ width: 200 }} />
-              <Skeleton.Button active size="small" style={{ width: 32, height: 32 }} />
-            </Flex>
-          ) : (
-            <Flex justify="space-between">
-              <Breadcrumb items={breadcrumbItems} />
+          {/* Breadcrumb items are static; only the like toggle waits for data. */}
+          <Flex justify="space-between">
+            <Breadcrumb items={breadcrumbItems} />
+            {!isLoading && (
               <div className={styles.like} onClick={handleLike}>
                 <LikeIcon stroke={'#F5222D'} fill={isLiked ? '#F5222D' : ''} />
               </div>
-            </Flex>
-          )}
+            )}
+          </Flex>
           <RichTextRenderer
             id={id || ''}
             blocks={Array.isArray(firstTwoBlocks) ? firstTwoBlocks : []}
@@ -149,9 +129,7 @@ const UniversityDetailSection = React.memo(({
 
       <div className={styles.img}>
         {isLoading ? (
-          <div className={styles.imageSkeletonWrapper}>
-            {/* Empty div to maintain the grey background area without image icon */}
-          </div>
+          <LoaderBlock minHeight={500} />
         ) : img ? (
           // No opacity trick: if the browser can't run onLoad (CORS, slow net,
           // stale cache hits) the image would stay invisible. Native <img> with
@@ -237,15 +215,9 @@ const UniversityDetailSection = React.memo(({
       />
 
       <div className={styles.majorTab}>
-        {isLoading ? (
-          <div className={styles.majorTitle}>
-            <Skeleton.Input active size="large" style={{ width: 100, height: 32 }} />
-          </div>
-        ) : (
-          <div className={styles.majorTitle}>
-            <h2>Majors</h2>
-          </div>
-        )}
+        <div className={styles.majorTitle}>
+          <h2>Majors</h2>
+        </div>
         <UniversityMajorSection majors={majors} isLoading={isLoading} />
         {/* <div className={styles.allMajors}>
           {majors?.map((major, index) => (

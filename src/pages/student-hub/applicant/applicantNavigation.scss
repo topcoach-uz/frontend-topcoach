@@ -264,6 +264,52 @@ $ease-out: var(--tc-ease); // iOS-style deceleration
   flex-direction: column;
   gap: 2px;
 }
+// Student card (Full Support panel): initial, name, degree and intake.
+.applicant-section-panel-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #f8f6f3;
+
+  &__avatar {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 20px;
+    background: var(--tc-blush);
+    color: $nav-brand;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    strong {
+      overflow: hidden;
+      color: var(--tc-text);
+      font-size: 14px;
+      font-weight: 500;
+      line-height: normal;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    small {
+      color: #655c55;
+      font-size: 12px;
+      line-height: 16px;
+    }
+    // Figma: 2px under the name; the two detail lines sit flush (16px each).
+    strong {
+      margin-bottom: 2px;
+    }
+  }
+}
 .applicant-section-panel-group__label {
   margin: 0;
   padding: 0 0 8px 12px;

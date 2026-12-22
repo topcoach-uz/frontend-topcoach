@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Button, Alert } from 'antd';
 import { Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +25,8 @@ import { ApplicantPage } from '../applicant/ApplicantPage';
 // import SettingsPage from '../settings/SettingsPage'; // Settings tab hidden
 import './ProfilePage.scss';
 import { useSegmentLens } from 'src/hooks/useSegmentLens';
+import { useEnsureMyProfileMutation } from 'src/app/services/student-hub/studentProfileApi';
+import { profileDegreeDraft } from 'src/lib/profileSetup';
 
 // How long the card is allowed to show a loading skeleton before it just
 // renders its best-effort state off whatever data has landed. Guards
@@ -54,7 +56,26 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ readOnly = false, studentId }
   
   // Pass studentId to hook when in read-only mode to fetch correct student data
   const hookOptions = isReadOnly && studentId ? { studentId } : undefined;
-  const { profile, isLoading, error } = useStudentProfile(hookOptions);
+  const { profile, isLoading, error, refetchProfile } = useStudentProfile(hookOptions);
+  const [ensureProfile] = useEnsureMyProfileMutation();
+  const attemptedSetup = useRef(false);
+  const [startingProfile, setStartingProfile] = useState(false);
+  const missingProfile = !!error && typeof error === 'object' &&
+    'status' in error && error.status === 404;
+  const requestedSetup = searchParams.get('start') === '1' ||
+    !!profileDegreeDraft(searchParams.get('degree'));
+  const shouldStartProfile = !isReadOnly && missingProfile && requestedSetup;
+  useEffect(() => {
+    if (!shouldStartProfile || attemptedSetup.current) return;
+    attemptedSetup.current = true;
+    setStartingProfile(true);
+    void ensureProfile().unwrap()
+      .then(async () => {
+        await refetchProfile();
+      })
+      .catch(() => {})
+      .finally(() => setStartingProfile(false));
+  }, [shouldStartProfile, ensureProfile, refetchProfile]);
   const isMasters = profile?.academicProfile?.targetDegree === 'master';
   const useSeparateWorkspaces = !isReadOnly;
 
@@ -160,7 +181,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ readOnly = false, studentId }
   };
 
   // Show loading state with unified skeleton
-  if (isLoading) {
+  if (isLoading || startingProfile || (shouldStartProfile && !attemptedSetup.current)) {
     return (
       <div className="applicant-page applicant-profile-page profile-loading-content">
         <PageSkeleton 
@@ -281,24 +302,24 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ readOnly = false, studentId }
   const isApplicationFlow = activeTab === 'college-lists' && ['new', 'edit'].includes(searchParams.get('applicationFlow') ?? '');
   const pageTitle = isReadOnly
     ? t('studentHub.profile.counselorTitle')
-    : isMasters
-      ? t('studentHub.profile.myGraduateProfile', 'My Graduate Profile')
-      : t('studentHub.profile.myStudentProfile');
+    : String(activeTabItem.label);
   const pageSubtitle = isReadOnly
     ? t('studentHub.profile.counselorSubtitle')
-    : t(isMasters
-      ? 'studentHub.profile.completeMastersProfileMessage'
-      : 'studentHub.profile.completeProfileMessage');
+    : activeTab === 'personal'
+      ? t('settings.profile.personalDescription', 'Your location, languages and interests.')
+      : activeTab === 'academic'
+        ? t('settings.profile.academicDescription', 'Your education, study plans and test results.')
+        : t('settings.profile.activitiesDescription', 'The experiences and achievements that tell your story.');
 
   return (
-    <ApplicantPage title={pageTitle} subtitle={pageSubtitle}>
+    <ApplicantPage title={pageTitle} subtitle={pageSubtitle} className="settings-profile-page">
     <div className="student-profile-page applicant-profile-page student-hub-page">
       {/* Editorial masthead, serif title, standfirst, then a status line
           carrying the two facts worth carrying: how complete the profile
           is, and when it last changed. No eyebrow: the sibling Settings
           page doesn't use one, and "My Journey" would only repeat the
           nav item that's already highlighted. */}
-      {!isApplicationFlow && <header className="pf-masthead applicant-profile-page__meta">
+      {isReadOnly && !isApplicationFlow && <header className="pf-masthead applicant-profile-page__meta">
         <div className="pf-statusline">
           <span className={`pf-status pf-status--${getStatusColor(profileData.status)}`}>
             <span className="pf-status__dot" aria-hidden />
@@ -322,12 +343,35 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ readOnly = false, studentId }
           see the `majorMatchLegacyOnly` comment above), and never a blank
           box (see states 1-5 in the task spec this card was originally
           built for). */}
-      {!isReadOnly && !isMasters && !isApplicationFlow && (
+      {/* Section navigation. A plain underline strip rather than AntD's
+          Tabs: no ink bar to fight, no boxed pills, and the labels can
+          carry the page's serif. */}
+      {isReadOnly && !isApplicationFlow && <nav ref={tabsLens.ref} className="pf-tabs" role="tablist" aria-label={t('studentHub.profile.sectionsNav', 'Profile sections')}>
+        <span className="pf-tabs-lens" style={tabsLens.lensStyle} aria-hidden />
+        {tabItems.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            id={`pf-tab-${tab.key}`}
+            aria-selected={activeTab === tab.key}
+            aria-controls={`pf-panel-${tab.key}`}
+            className={`pf-tab ${activeTab === tab.key ? 'pf-tab--active' : ''}`}
+            onClick={() => handleTabChange(tab.key)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>}
+
+      {!isReadOnly && !isMasters && activeTab === 'academic' && !isApplicationFlow && (
         <aside className="pf-rail">
           <div className="profile-major-match-card__body">
+            <span className="profile-major-match-card__icon" aria-hidden>
+              <UnifiedIcon name="major-match" size="md" color="primary" />
+            </span>
             <div className="profile-major-match-card__text">
               <span className="profile-major-match-card__title">
-                <UnifiedIcon name="major-match" size="sm" color="primary" />
                 {t('studentHub.profile.majorMatch.cardTitle', 'Major Match')}
               </span>
 
@@ -370,8 +414,8 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ readOnly = false, studentId }
               ) : (
                 <span className="profile-major-match-card__desc">
                   {t(
-                    'studentHub.profile.majorMatch.notTakenText',
-                    'Find out which majors fit you best with a short AI-powered assessment.',
+                    'settings.majorMatch.description',
+                    'Discover majors that fit your strengths and interests.',
                   )}
                 </span>
               )}
@@ -379,17 +423,20 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ readOnly = false, studentId }
             <div className="profile-major-match-card__action">
               {!majorMatchInitializing &&
                 (majorMatchHasV2Result ? (
-                  <Button onClick={() => navigate('/student-hub?section=ai-major-match')}>
+                  <Button type="primary" onClick={() => navigate('/student-hub?section=ai-major-match')}>
                     {t('studentHub.profile.majorMatch.viewResults', 'View full results')}
                   </Button>
                 ) : (
-                  <Button type="primary" onClick={() => navigate(mm.destination)}>
-                    {majorMatchShowUnlockCta && <Lock size={14} style={{ marginRight: 6 }} />}
+                  <Button
+                    type="primary"
+                    icon={majorMatchShowUnlockCta ? <Lock size={14} aria-hidden /> : undefined}
+                    onClick={() => navigate(mm.destination)}
+                  >
                     {majorMatchShowUnlockCta
                       ? t('studentHub.majorMatchPrompt.unlockCta', 'Unlock unlimited matches')
                       : majorMatchLegacyOnly
                         ? t('majorMatch.results.retakeCta', 'Retake the assessment')
-                        : t('studentHub.profile.majorMatch.tryButton', 'Try the AI Major Match')}
+                        : t('settings.majorMatch.start', 'Start assessment')}
                   </Button>
                 ))}
             </div>
@@ -397,41 +444,21 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ readOnly = false, studentId }
         </aside>
       )}
 
-      {/* Section navigation. A plain underline strip rather than AntD's
-          Tabs: no ink bar to fight, no boxed pills, and the labels can
-          carry the page's serif. */}
-      {!isApplicationFlow && <nav ref={tabsLens.ref} className="pf-tabs" role="tablist" aria-label={t('studentHub.profile.sectionsNav', 'Profile sections')}>
-        <span className="pf-tabs-lens" style={tabsLens.lensStyle} aria-hidden />
-        {tabItems.map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            role="tab"
-            id={`pf-tab-${tab.key}`}
-            aria-selected={activeTab === tab.key}
-            aria-controls={`pf-panel-${tab.key}`}
-            className={`pf-tab ${activeTab === tab.key ? 'pf-tab--active' : ''}`}
-            onClick={() => handleTabChange(tab.key)}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </nav>}
-
       {/* Panes mount lazily on first visit and stay mounted after, which
           is what AntD's Tabs did: a half-filled form survives a trip to
           another tab, but College Lists / Documents don't fire their
           queries until someone actually opens them. */}
       {tabItems.map((tab) => {
         const isActive = tab.key === activeTabItem.key;
-        if (!visitedTabs.has(tab.key)) return null;
+        if (isReadOnly ? !visitedTabs.has(tab.key) : !isActive) return null;
         return (
           <div
             key={tab.key}
             className="pf-panel"
-            role="tabpanel"
+            role={isReadOnly ? 'tabpanel' : 'region'}
             id={`pf-panel-${tab.key}`}
-            aria-labelledby={`pf-tab-${tab.key}`}
+            aria-labelledby={isReadOnly ? `pf-tab-${tab.key}` : undefined}
+            aria-label={isReadOnly ? undefined : String(tab.label)}
             hidden={!isActive}
           >
             {tab.children}

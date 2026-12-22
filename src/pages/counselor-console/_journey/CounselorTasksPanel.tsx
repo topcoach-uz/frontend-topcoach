@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Alert, Button, Form, Input, Modal, Skeleton, message } from "antd";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Button, Form, Input, Modal, message } from "antd";
 import { useGetMeQuery } from "src/app/services/users";
 import {
   useGetStudentJourneyTasksQuery,
@@ -7,6 +7,7 @@ import {
 } from "src/app/services/student-hub/studentJourneyReadonlyApi";
 import { useReviewStudentTaskMutation } from "src/app/services/orgStudentActionsApi";
 import { CcPill } from "../components/CcPill";
+import { LoaderBlock } from 'src/components/loader';
 import "./CounselorTasksPanel.scss";
 import { hostName } from "src/app/services/api/const";
 
@@ -20,7 +21,9 @@ const labels = {
 export default function CounselorTasksPanel({
   orgId,
   userId,
+  taskId,
 }: {
+  taskId?: string | null;
   orgId: string;
   userId: string;
 }) {
@@ -31,8 +34,17 @@ export default function CounselorTasksPanel({
   const [review, { isLoading: saving }] = useReviewStudentTaskMutation();
   const [form] = Form.useForm<{ feedback: string }>();
   const [error, setError] = useState("");
+  const opened = useRef<string>();
+  useEffect(() => {
+    if (!taskId || !data || opened.current === taskId) return;
+    const task = data.data.find(t => t.id === taskId && t.counselorOrgId === orgId);
+    if (task) {
+      opened.current = taskId;
+      setSelected(task);
+    }
+  }, [data, taskId, orgId]);
   const canReview =
-    selected?.status === "submitted" && selected.mentorUserId === me?.id;
+    selected?.status === "submitted" && selected.mentorUserId === me?.id && selected.counselorOrgId === orgId;
 
   async function submit(decision: "approved" | "revision_requested") {
     if (!selected || !canReview) return;
@@ -64,7 +76,7 @@ export default function CounselorTasksPanel({
     }
   }
 
-  if (isLoading) return <Skeleton active />;
+  if (isLoading) return <LoaderBlock minHeight={160} />;
   if (isError)
     return (
       <Alert
@@ -111,7 +123,7 @@ export default function CounselorTasksPanel({
                   form.resetFields();
                 }}
               >
-                {task.status === "submitted" && task.mentorUserId === me?.id
+                {task.status === "submitted" && task.mentorUserId === me?.id && task.counselorOrgId === orgId
                   ? "Review submission"
                   : "View task"}
               </Button>
@@ -205,7 +217,7 @@ export default function CounselorTasksPanel({
                 </Form.Item>
               </Form>
             ) : selected.status === "submitted" ? (
-              <p>Only the person who assigned this task can review it.</p>
+              <p>Only the person who assigned this task can review it in the original workspace.</p>
             ) : null}
             {error && <Alert type="error" message={error} role="alert" />}
           </>

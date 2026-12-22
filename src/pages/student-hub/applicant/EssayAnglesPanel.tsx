@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { BookOpen, ChevronDown, FileText, GraduationCap, MessageSquareText, Pin, Sparkles, UserRound } from "lucide-react";
+import { LoaderBlock, LoadingMark } from "src/components/loader";
 import {
   useGetEssayIdeasMutation,
   type EssayIdeaAngle,
@@ -77,7 +78,7 @@ export function DocumentsPicker({ selected, onChange }: DocsPickerProps) {
       </div>
       {open && (
         <div id={listId} className="essay-angles__docs-panel">
-          {isLoading && <span className="essay-angles__bar essay-angles__bar--title" aria-hidden="true" />}
+          {isLoading && <LoadingMark size={18} />}
           {isError && <p className="essay-angles__docs-note">Couldn't load your documents.</p>}
           {!isLoading && !isError && docs.length === 0 && (
             <p className="essay-angles__docs-note">No documents yet. <Link to={applicantLinks.documents}>Upload in Documents</Link></p>
@@ -202,14 +203,7 @@ export function EssayAnglesPanel({ essayId, result, onResult, pinnedId, onToggle
         {loading && <span className="essay-angles__sr">Finding angles…</span>}
       </div>
       {loading && (
-        <ul className="essay-angles__list" aria-hidden="true">
-          {[0, 1, 2, 3].map((i) => (
-            <li key={i} className="essay-angles__row essay-angles__row--skeleton">
-              <span className="essay-angles__bar essay-angles__bar--title" />
-              <span className="essay-angles__bar essay-angles__bar--short" />
-            </li>
-          ))}
-        </ul>
+        <LoaderBlock minHeight={240} size={40} />
       )}
       {error && <p className="essay-angles__notice" role="status">{error}</p>}
       {result && !loading && (

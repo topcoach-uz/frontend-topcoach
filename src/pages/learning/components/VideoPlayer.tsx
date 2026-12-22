@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { PlayCircle, PauseCircle, RefreshCw, Volume2, Mic, VolumeX, Settings, Maximize2, Minimize2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { LoadingMark } from 'src/components/loader';
 import './VideoPlayer.scss';
 
 interface VideoPlayerProps {
@@ -427,8 +428,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
       {/* Loading Overlay */}
       {isLoading && !error && (
         <div className="loading-overlay">
-          <div className="loading-spinner"></div>
-          <span>Loading...</span>
+          <LoadingMark size={36} label={null} style={{ marginBottom: 14 }} />
+          <span role="status">Loading...</span>
         </div>
       )}
 

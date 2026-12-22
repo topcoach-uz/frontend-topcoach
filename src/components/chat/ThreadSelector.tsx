@@ -5,6 +5,8 @@ import { ConversationThread } from 'src/app/services/chat/types';
 import { useTypedSelector } from 'src/app/store';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
+import { conversationLabel, otherParticipant, otherParticipantRole } from './conversationRole';
+import { LoaderBlock } from 'src/components/loader';
 import styles from './ThreadSelector.module.scss';
 
 dayjs.extend(relativeTime);
@@ -23,23 +25,14 @@ const ThreadSelector: React.FC<ThreadSelectorProps> = ({
   selectedThreadId,
 }) => {
   const currentUser = useTypedSelector((state) => state.auth.profile);
-  const { data: threadsData, isLoading: threadsLoading } = useGetThreadsQuery(conversationId);
-  const { data: conversation, isLoading: conversationLoading } = useGetConversationQuery(conversationId);
+  const { currentData: threadsData, isLoading: threadsLoading } = useGetThreadsQuery(conversationId);
+  const { currentData: conversation, isLoading: conversationLoading } = useGetConversationQuery(conversationId);
 
   const threads = threadsData?.threads || [];
 
-  const getOtherUser = () => {
-    if (!conversation || !currentUser?.id) return null;
-    if (conversation.mentorId === currentUser.id) {
-      return conversation.student;
-    }
-    return conversation.mentor;
-  };
-
-  const otherUser = getOtherUser();
+  const otherUser = otherParticipant(conversation, currentUser?.id);
   const otherUserName = otherUser?.profile?.name || otherUser?.email || 'User';
-  const isCurrentUserMentor = conversation?.mentorId === currentUser?.id;
-  const otherUserRole = isCurrentUserMentor ? 'Student' : 'Mentor';
+  const otherUserRole = otherParticipantRole(conversation, currentUser?.id);
 
   const getUnreadCount = (thread: ConversationThread) => {
     if (!currentUser?.id) return 0;
@@ -56,7 +49,7 @@ const ThreadSelector: React.FC<ThreadSelectorProps> = ({
   };
 
   if (threadsLoading || conversationLoading) {
-    return <div className={styles.loading}>Loading threads...</div>;
+    return <LoaderBlock minHeight={56} size={28} />;
   }
 
   if (threads.length === 0) {
@@ -87,7 +80,7 @@ const ThreadSelector: React.FC<ThreadSelectorProps> = ({
             >
               <div className={styles.threadContent}>
                 <Text className={styles.threadTitle}>
-                  {otherUserName} ({otherUserRole}) - {thread.title || 'Untitled Thread'}
+                  {otherUserName} ({otherUserRole}) - {conversationLabel(conversation, thread.title || 'Untitled Thread')}
                 </Text>
                 {thread.lastMessageAt && (
                   <Text type="secondary" className={styles.threadTime}>

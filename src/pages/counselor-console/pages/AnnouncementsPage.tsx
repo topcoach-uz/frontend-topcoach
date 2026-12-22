@@ -1,4 +1,4 @@
-import { Button, Form, Input, Skeleton, message } from 'antd';
+import { Button, Form, Input, message } from 'antd';
 import { AlertTriangle, Megaphone, Send, Users } from 'lucide-react';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -11,6 +11,7 @@ import {
   useCreateAnnouncementMutation,
   type OrgAnnouncement,
 } from 'src/app/services/orgAdminApi';
+import { LoaderBlock } from 'src/components/loader';
 import './AnnouncementsPage.scss';
 
 dayjs.extend(relativeTime);
@@ -151,13 +152,7 @@ export default function CounselorConsoleAnnouncementsPage() {
           </div>
 
           {isLoading ? (
-            <div className="cc-ann-skeleton">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="cc-ann-skel-item">
-                  <Skeleton active title={{ width: '60%' }} paragraph={{ rows: 2 }} />
-                </div>
-              ))}
-            </div>
+            <LoaderBlock minHeight={300} />
           ) : isError ? (
             <CcEmpty
               icon={<AlertTriangle size={20} />}

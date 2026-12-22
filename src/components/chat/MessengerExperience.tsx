@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Empty, Tag } from 'antd';
+import { Empty } from 'antd';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useScreenSize } from 'src/hooks/useScreenSize';
@@ -12,6 +12,7 @@ import ConversationList from './ConversationList';
 import MessageList from './MessageList';
 import ChatInput from './ChatInput';
 import ThreadSelector from './ThreadSelector';
+import { otherParticipant, otherParticipantRole } from './conversationRole';
 import styles from './MessengerExperience.module.scss';
 
 export interface MessengerExperienceProps {
@@ -44,56 +45,41 @@ const MessengerExperience: React.FC<MessengerExperienceProps> = ({
     ? (unreadData as { unreadCount: number }).unreadCount
     : 0;
 
-  const { data: conversation } = useGetConversationQuery(conversationId || '', {
+  const { currentData: conversation } = useGetConversationQuery(conversationId || '', {
     skip: !conversationId,
   });
 
-  const { data: threadsData } = useGetThreadsQuery(conversationId || '', {
+  const { currentData: threadsData } = useGetThreadsQuery(conversationId || '', {
     skip: !conversationId,
   });
   const threadsCount = threadsData?.threads?.length || 0;
 
-  const getOtherUser = () => {
-    if (!conversation || !currentUser?.id) return null;
-    if (conversation.mentorId === currentUser.id) {
-      return conversation.student;
-    }
-    return conversation.mentor;
-  };
-
-  const otherUser = getOtherUser();
+  const otherUser = otherParticipant(conversation, currentUser?.id);
   const userName = otherUser?.profile?.name || otherUser?.email || 'User';
-  const isMentorSide = conversation?.mentorId === currentUser?.id;
-  const isAdminMentor = conversation?.conversationType === 'ADMIN_MENTOR';
-  const otherIsMentor =
-    !isAdminMentor && conversation?.conversationType !== 'PEER' && !isMentorSide && !!conversation?.mentorId;
+  const role = otherParticipantRole(conversation, currentUser?.id);
+  const isMentorChat = !!conversation && (conversation.conversationType ?? 'MENTOR_STUDENT') === 'MENTOR_STUDENT';
+  const otherIsMentor = isMentorChat && conversation.studentId === currentUser?.id;
 
   // Pull mentor detail (university, title) so the thread header can
   // surface a richer subtitle like "Mentor · Yale NUS" instead of just
   // "Mentor". Only fetched when the conversation peer is actually a
   // mentor — skip otherwise to avoid a wasted call.
-  const { data: mentorDetail } = useGetMentorDetailQuery(
+  const { currentData: mentorDetail } = useGetMentorDetailQuery(
     { mentorId: conversation?.mentorId ?? '' },
     { skip: !otherIsMentor || !conversation?.mentorId },
   );
   const mentorUniversity = (mentorDetail as { mentorProfile?: { university?: string } } | undefined)
     ?.mentorProfile?.university;
 
-  const subtitle =
-    isAdminMentor
-      ? isMentorSide ? 'Mentor' : 'TopCoach Admin'
-      : conversation?.conversationType === 'PEER'
-      ? 'Peer · Study Buddy'
-      : threadId
-        ? 'Session thread'
-        : openToGeneralConversation
-          ? 'Full Support'
-          : isMentorSide
-            ? 'Student'
-            : mentorUniversity
-              ? `Mentor · ${mentorUniversity}`
-              : 'Mentor';
-  const peerLabels = (conversation as { peerOverlapLabels?: string[] } | undefined)?.peerOverlapLabels ?? [];
+  const subtitle = !isMentorChat
+    ? role
+    : threadId
+      ? 'Session thread'
+      : openToGeneralConversation
+        ? 'Full Support'
+        : otherIsMentor && mentorUniversity
+          ? `Mentor · ${mentorUniversity}`
+          : role;
 
   const avatarSrc = (() => {
     if (!otherUser || !conversation) return null;
@@ -113,7 +99,6 @@ const MessengerExperience: React.FC<MessengerExperienceProps> = ({
   };
 
   const handleHeaderClick = () => {
-    if (conversation?.conversationType === 'PEER') return;
     if (otherIsMentor && conversation?.mentorId) {
       navigate(`/mentors/${conversation.mentorId}`);
     }
@@ -194,7 +179,7 @@ const MessengerExperience: React.FC<MessengerExperienceProps> = ({
                   type="button"
                   className={`${styles.threadHeaderProfile} ${otherIsMentor ? styles.threadHeaderProfileClickable : ''}`}
                   onClick={handleHeaderClick}
-                  disabled={!otherIsMentor || conversation?.conversationType === 'PEER'}
+                  disabled={!otherIsMentor}
                 >
                   <div className={styles.threadHeaderAvatar}>
                     {avatarSrc ? (

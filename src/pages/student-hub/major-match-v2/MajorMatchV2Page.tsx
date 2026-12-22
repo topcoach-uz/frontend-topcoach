@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { message } from 'antd';
+import { LoadingMark } from 'src/components/loader';
 import { useTranslation } from 'react-i18next';
 
 import { useStudentProfile } from '../../../hooks/useStudentHub';
@@ -75,7 +76,7 @@ const MajorMatchV2Page: React.FC<MajorMatchV2PageProps> = ({
 
   const [analyseMm3, { isLoading: analysing }] = useAnalyseMm3Mutation();
 
-  const [readOnlyStep, setReadOnlyStep] = useState<MM3Step>('intro');
+  const [readOnlyStep, setReadOnlyStep] = useState<MM3Step>(readOnly && onExit ? 'results' : 'intro');
   const [answers, setAnswers] = useState<Record<string, MM3Answer>>({});
   const [resumeIndex, setResumeIndex] = useState(0);
   const [draftStep, setDraftStep] = useState<'questions' | 'review'>('questions');
@@ -90,7 +91,8 @@ const MajorMatchV2Page: React.FC<MajorMatchV2PageProps> = ({
     }
     setSearchParams(writeMm3Location(searchParams, nextStep, index, editPart), { replace });
   };
-  const [report, setReport] = useState<Mm3Report | null>(null);
+  const [sessionReport, setReport] = useState<Mm3Report | null>(null);
+  const report = readOnly ? storedReport : sessionReport;
   const [hasDraft, setHasDraft] = useState(false);
   const [prefilledSlugs, setPrefilledSlugs] = useState<readonly string[]>([]);
   const hydratedRef = useRef<string>();
@@ -102,7 +104,7 @@ const MajorMatchV2Page: React.FC<MajorMatchV2PageProps> = ({
   // nothing already took its place in-session (a just-finished/just-retaken
   // in-session report must never be clobbered by a stale stored fetch).
   useEffect(() => {
-    if (reportHydratedRef.current || report || !storedReport) return;
+    if (readOnly || reportHydratedRef.current || report || !storedReport) return;
     reportHydratedRef.current = true;
     setReport(storedReport);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -279,10 +281,11 @@ const MajorMatchV2Page: React.FC<MajorMatchV2PageProps> = ({
   // result is theirs to read; MM3 simply takes precedence when one exists.
   const legacyResult = useMemo(() => status?.latest ?? null, [status]);
 
-  if (profileLoading || (!readOnly && draftProfileKey && hydratedKey !== draftProfileKey)) {
+  const backToIntro = readOnly && onExit ? onExit : () => goToStep('intro');
+  if (profileLoading || (readOnly && (reportLoading || statusLoading)) || (!readOnly && draftProfileKey && hydratedKey !== draftProfileKey)) {
     return (
       <div className="applicant-page applicant-specialist-page mm2__state">
-        <span className="mm2__spinner" />
+        <LoadingMark size={34} />
       </div>
     );
   }
@@ -321,7 +324,7 @@ const MajorMatchV2Page: React.FC<MajorMatchV2PageProps> = ({
       )}
       {(statusLoading || statusFetching) && step === 'intro' && !status ? (
         <div className="mm2__state">
-          <span className="mm2__spinner" />
+          <LoadingMark size={34} />
         </div>
       ) : (
         <>
@@ -368,9 +371,9 @@ const MajorMatchV2Page: React.FC<MajorMatchV2PageProps> = ({
 
           {step === 'results' && !report && !legacyResult && (
             <div className="mm2__state">
-              {reportLoading || statusLoading ? <span className="mm2__spinner" /> : <>
+              {reportLoading || statusLoading ? <LoadingMark size={34} /> : <>
                 <p className="mm2__state-title">{t('majorMatch3.results.notReady', 'Your report is not ready yet')}</p>
-                <button className="mm2__btn mm2__btn--primary" onClick={() => goToStep('intro')}>{t('common.back', 'Back')}</button>
+                <button className="mm2__btn mm2__btn--primary" onClick={backToIntro}>{t('common.back', 'Back')}</button>
               </>}
             </div>
           )}
@@ -382,7 +385,7 @@ const MajorMatchV2Page: React.FC<MajorMatchV2PageProps> = ({
               access={status?.access}
               onRetake={startAssessment}
               onUnlock={handleUnlock}
-              onBack={() => goToStep('intro')}
+              onBack={backToIntro}
             />
           )}
 
@@ -396,7 +399,7 @@ const MajorMatchV2Page: React.FC<MajorMatchV2PageProps> = ({
               access={status?.access}
               onRetake={startAssessment}
               onUnlock={handleUnlock}
-              onBack={() => goToStep('intro')}
+              onBack={backToIntro}
             />
           )}
         </>

@@ -49,7 +49,8 @@ export const orgStudentActionsApi = RtkApi.injectEndpoints({
         method: "PATCH",
         body,
       }),
-      invalidatesTags: (_result, _error, { userId }) => [
+      invalidatesTags: (_result, _error, { userId, orgId }) => [
+        { type: "SchoolReviewInbox", id: orgId },
         { type: "StudentJourneyTasks", id: userId },
       ],
     }),
@@ -64,7 +65,8 @@ export const orgStudentActionsApi = RtkApi.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: (_result, _error, { userId }) => [
+      invalidatesTags: (_result, _error, { userId, orgId }) => [
+        { type: "SchoolReviewInbox", id: orgId },
         { type: "StudentJourneyTasks", id: userId },
       ],
     }),

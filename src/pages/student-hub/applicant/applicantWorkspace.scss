@@ -655,9 +655,6 @@
 .applicant-goal-prompt p {
   color: var(--tc-muted);
 }
-.applicant-loading-card {
-  min-height: 240px;
-}
 
 @media (max-width: 1199px) {
   // Tablet: rail stays on the left; the section links become a chip row above the content.
@@ -723,6 +720,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    // "My learning / IELTS prep / Academic": the slashes need room.
+    > span {
+      margin: 0 6px;
+      color: var(--tc-subtle);
+    }
   }
   .applicant-content .applicant-breadcrumb {
     display: none;

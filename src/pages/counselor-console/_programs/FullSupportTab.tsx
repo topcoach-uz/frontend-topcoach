@@ -6,7 +6,7 @@
    `programChrome` — this file owns the session timeline and the milestone
    checklist, which are Full Support's own forms. */
 import { useMemo, type ReactNode } from 'react';
-import { Skeleton } from 'antd';
+import { Link } from 'react-router-dom';
 import dayjs from 'dayjs';
 import {
   AlertTriangle,
@@ -21,6 +21,9 @@ import {
 } from 'lucide-react';
 
 import { useGetStudentFullSupportDetailQuery } from 'src/app/services/counselorConsoleApi';
+import { useGetCounselorMeetingsQuery } from 'src/app/services/orgMeetingsApi';
+import { confirmedSlot, slotLabel, splitMeetings } from 'src/lib/orgMeetings';
+import { studentSchoolLabel } from '../studentSchoolLabel';
 import type {
   FullSupportSession,
   StudentFullSupportDetail,
@@ -37,10 +40,9 @@ import {
   ProgramCard,
   ProgramMessage,
   ProgramRetry,
-  ProgramSkeletonCard,
-  ProgramSkeletonTiles,
   ProgramTab,
 } from './programChrome';
+import { LoaderBlock } from 'src/components/loader';
 import './FullSupportTab.scss';
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -123,8 +125,8 @@ export default function FullSupportTab({
   userId: string;
 }) {
   const {
-    data: detail,
-    isLoading,
+    currentData: detail,
+    isFetching,
     isError,
     refetch,
   } = useGetStudentFullSupportDetailQuery(
@@ -133,19 +135,22 @@ export default function FullSupportTab({
   );
 
   const {
-    data: tasksRes,
-    isLoading: tasksLoading,
+    currentData: tasksRes,
+    isFetching: tasksFetching,
     isError: tasksError,
   } = useGetStudentJourneyTasksQuery(userId, { skip: !userId });
 
   const tasks = tasksRes?.data ?? [];
+  const checkSchool = !!orgId && !!userId && detail?.enrolled && !detail.mentor;
+  const meetings = useGetCounselorMeetingsQuery(
+    { orgId, userId },
+    { skip: !checkSchool, refetchOnMountOrArgChange: true, pollingInterval: 60_000 },
+  );
 
-  if (isLoading) {
+  if ((isFetching && detail === undefined) || (checkSchool && meetings.isFetching && !meetings.currentData)) {
     return (
       <ProgramTab program="Full Support" className="cc-fs" busy>
-        <ProgramSkeletonCard rows={1} />
-        <ProgramSkeletonTiles count={2} />
-        <ProgramSkeletonCard rows={5} />
+        <LoaderBlock minHeight={540} />
       </ProgramTab>
     );
   }
@@ -176,13 +181,39 @@ export default function FullSupportTab({
     );
   }
 
+  const scoped = checkSchool && !meetings.isError ? (meetings.currentData ?? []).filter(
+    m => m.orgId === orgId && m.studentUserId === userId && m.counselorUserId && m.counselorName,
+  ) : [];
+  const { upcoming, pending, history } = splitMeetings(scoped);
+  const next = upcoming.find(m => confirmedSlot(m));
+  const slot = next && confirmedSlot(next);
+  const counselor = next ?? pending[0] ?? history.find(m => m.status === 'scheduled');
+  const displayLabel = studentSchoolLabel(userId);
   return (
     <ProgramTab program="Full Support" className="cc-fs">
-      <MentorSection detail={detail} />
-      <HoursSection detail={detail} />
-      <SessionsSection sessions={detail.sessions} />
-      <TasksSection tasks={tasks} loading={tasksLoading} error={tasksError} />
-      <MilestonesSection milestones={detail.milestones} />
+      {counselor ? (
+        <ProgramCard eyebrow="School support" title="Counselor"
+          meta={<Link className="cc-detail-link" to={'?org=' + encodeURIComponent(orgId) + '&tab=sessions'}>View sessions</Link>}>
+          <div className="cc-fs-mentor">
+            <CcAvatar name={displayLabel(counselor.counselorName)} size={44} />
+            <div>
+              <div className="cc-fs-mentor__name">{displayLabel(counselor.counselorName)}</div>
+              <div className="cc-fs-mentor__role">
+                {slot ? 'Next session · ' + slotLabel(slot) : pending.length ? 'Awaiting student reply' : displayLabel(counselor.organizationName)}
+              </div>
+            </div>
+          </div>
+        </ProgramCard>
+      ) : <MentorSection detail={detail} />}
+      {(!counselor || detail.sessions.length > 0 || detail.hours.logged > 0 || detail.hours.completed > 0) && <HoursSection detail={detail} />}
+      {(!counselor || detail.sessions.length > 0) && <SessionsSection sessions={detail.sessions} />}
+      <TasksSection
+        tasks={tasks}
+        total={tasksRes?.total ?? tasks.length}
+        loading={tasksFetching && !tasksRes}
+        error={tasksError}
+      />
+      {(!counselor || detail.milestones.length > 0) && <MilestonesSection milestones={detail.milestones} />}
       <PipelineSection pipeline={detail.pipeline} />
     </ProgramTab>
   );
@@ -222,35 +253,55 @@ function MentorSection({ detail }: { detail: StudentFullSupportDetail }) {
 
 /* ── 2. Hours ──────────────────────────────────────────────────────────────── */
 
-/**
- * Both figures are lifetime totals. The schema has no allocation column and the
- * query applies no date filter, so there is no honest way to say "this month"
- * or "allocated" here — `logged` is simply every session log ever created, and
- * `completed` is the subset marked done.
- */
+function sessionMinutes(raw: string): number | null {
+  const match = raw?.trim().match(/^(\d+(?:\.\d+)?)\s*h$/i);
+  return match ? Math.round(Number(match[1]) * 60) : null;
+}
+
+function formatMinutes(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h ? [`${h} h`, m && `${m} min`].filter(Boolean).join(' ') : `${m} min`;
+}
+
+// The API rounds totals to tenths of an hour. Use the complete session logs
+// for minute precision, preserving the reported totals for legacy free text.
+function sessionTotals({ sessions, hours }: StudentFullSupportDetail) {
+  const fallback = {
+    logged: Math.round(hours.logged * 60),
+    completed: Math.round(hours.completed * 60),
+  };
+  if (!sessions.length) return fallback;
+  let logged = 0;
+  let completed = 0;
+  for (const session of sessions) {
+    const minutes = sessionMinutes(session.duration);
+    if (minutes === null) return fallback;
+    logged += minutes;
+    if (session.done) completed += minutes;
+  }
+  return { logged, completed };
+}
+
 function HoursSection({ detail }: { detail: StudentFullSupportDetail }) {
-  const { completed, logged } = detail.hours;
+  const { completed, logged } = sessionTotals(detail);
   const pct = logged > 0 ? Math.round((completed / logged) * 100) : 0;
 
   return (
-    <ProgramCard
-      eyebrow="All time"
-      title="Mentoring hours"
-      sub="Lifetime totals, not a monthly figure."
-    >
+    <ProgramCard eyebrow="All time" title="Mentoring hours">
       <div className="cc-stat-grid cc-fs-stats">
         <CcStat
           icon={<Check size={14} />}
-          label="Hours completed"
-          value={`${completed}h`}
-          meta="Sessions marked done, all time"
+          label="Completed"
+          value={formatMinutes(completed)}
+          meta="Sessions marked done"
           tone="good"
         />
         <CcStat
           icon={<Timer size={14} />}
-          label="Hours logged"
-          value={`${logged}h`}
-          meta="Every session logged, done or not, all time"
+          label="Logged"
+          value={formatMinutes(logged)}
+          meta="All recorded sessions"
           tone="info"
         />
       </div>
@@ -260,21 +311,16 @@ function HoursSection({ detail }: { detail: StudentFullSupportDetail }) {
           <div className="cc-fs-ratio__head">
             <span className="cc-ptab-eyebrow">Completed vs logged</span>
             <span className="cc-fs-ratio__figure">
-              {completed}h of {logged}h · {pct}%
+              {formatMinutes(completed)} of {formatMinutes(logged)} · {pct}%
             </span>
           </div>
           <div
             className="cc-ptab-track"
             role="img"
-            aria-label={`${completed} of ${logged} logged hours completed, ${pct} percent, all time`}
+            aria-label={`${formatMinutes(completed)} of ${formatMinutes(logged)} logged time completed, ${pct} percent, all time`}
           >
             <div className="cc-ptab-track-fill" style={{ width: `${pct}%` }} />
           </div>
-          <p className="cc-ptab-fine">
-            Share of all logged session hours that have been marked done. There
-            is no hour allowance in the data, so this is a completion rate — not
-            progress against a target.
-          </p>
         </div>
       ) : (
         <Quiet>No session hours logged yet.</Quiet>
@@ -307,6 +353,7 @@ function SessionsSection({ sessions }: { sessions: FullSupportSession[] }) {
         <ol className="cc-fs-timeline">
           {sessions.map((s) => {
             const state = sessionState(s);
+            const minutes = sessionMinutes(s.duration);
             const canJoin = state === 'upcoming' && !!s.meetingLink;
             return (
               <li key={s.id} className={`cc-fs-tl cc-fs-tl--${state}`}>
@@ -317,7 +364,8 @@ function SessionsSection({ sessions }: { sessions: FullSupportSession[] }) {
                       {formatDateTime(s.dateTime)}
                     </time>
                     <span className="cc-fs-tl__dur">
-                      <Clock size={12} aria-hidden="true" /> {s.duration}
+                      <Clock size={12} aria-hidden="true" />
+                      {minutes === null ? s.duration : formatMinutes(minutes)}
                     </span>
                     {state === 'done' && <CcPill variant="success">Done</CcPill>}
                     {state === 'upcoming' && (
@@ -354,38 +402,38 @@ function SessionsSection({ sessions }: { sessions: FullSupportSession[] }) {
   );
 }
 
-/* ── 4. Tasks from the mentor ──────────────────────────────────────────────── */
+/* ── 4. Student tasks ──────────────────────────────────────────────────────── */
 
 function TasksSection({
   tasks,
+  total,
   loading,
   error,
 }: {
   tasks: StudentJourneyTask[];
+  total: number;
   loading: boolean;
   error: boolean;
 }) {
   return (
     <ProgramCard
-      eyebrow="Assigned work"
-      title="Tasks from the mentor"
+      eyebrow="All programs"
+      title="Student tasks"
       meta={
         !loading && !error && tasks.length > 0 ? (
           <span>
-            {tasks.length} task{tasks.length === 1 ? '' : 's'}
+            {tasks.length < total && `${tasks.length} of `}
+            {total} task{total === 1 ? '' : 's'}
           </span>
         ) : undefined
       }
     >
       {loading ? (
-        <Skeleton active paragraph={{ rows: 3 }} />
+        <LoaderBlock minHeight={160} />
       ) : error ? (
         <Quiet>Tasks didn’t load. Refresh the page to try again.</Quiet>
       ) : tasks.length === 0 ? (
-        <Quiet>
-          The mentor hasn’t assigned any tasks yet. Assigned work and its review
-          status appear here.
-        </Quiet>
+        <Quiet>No student tasks yet.</Quiet>
       ) : (
         <div className="cc-ptab-scroll">
           <table className="cc-ptab-table">
@@ -402,7 +450,9 @@ function TasksSection({
                 const overdue = isOverdue(t, status);
                 return (
                   <tr key={t.id}>
-                    <td className="cc-ptab-table-strong">{t.task}</td>
+                    <th scope="row" className="cc-ptab-table-strong">
+                      <TaskDetails task={t} />
+                    </th>
                     <td>{formatDay(t.deadline)}</td>
                     <td>
                       {overdue ? (
@@ -419,6 +469,29 @@ function TasksSection({
         </div>
       )}
     </ProgramCard>
+  );
+}
+
+function TaskDetails({ task }: { task: StudentJourneyTask }) {
+  const entries = [
+    ['Instructions', task.description],
+    ['Student submission', task.submissionText],
+    ['Feedback', task.feedback],
+  ].filter(([, value]) => value?.trim());
+
+  if (!entries.length) return <>{task.task}</>;
+  return (
+    <details className="cc-fs-task">
+      <summary>{task.task}</summary>
+      <dl>
+        {entries.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }
 

@@ -1,4 +1,4 @@
-import { Button, message, Modal, Radio, Skeleton, Input } from 'antd';
+import { Button, message, Modal, Radio, Input } from 'antd';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -6,6 +6,7 @@ import {
   useGetSessionPayOptionsQuery,
   usePaySessionWithSavedCardMutation,
 } from 'src/app/services/sessions';
+import { LoaderBlock } from 'src/components/loader';
 import styles from './sessionCheckout.module.scss';
 
 interface Props {
@@ -91,7 +92,7 @@ export default function SessionCheckoutSheet({
       destroyOnClose
       maskClosable={!paying}
     >
-      {isFetching && <Skeleton active paragraph={{ rows: 3 }} />}
+      {isFetching && <LoaderBlock minHeight={140} />}
 
       {isError && (
         <div className={styles.errorBlock}>

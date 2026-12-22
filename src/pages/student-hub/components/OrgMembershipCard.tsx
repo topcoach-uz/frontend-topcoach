@@ -9,6 +9,7 @@ import React from 'react';
 import { Card } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useGetMyOrgMembershipQuery } from '../../../app/services/student-hub/orgMembershipApi';
+import { useStudentSchoolLabel } from '../useStudentSchoolLabel';
 import './OrgMembershipCard.scss';
 
 interface OrgMembershipCardProps {
@@ -26,6 +27,7 @@ const initials = (name: string): string =>
     .join('');
 
 const OrgMembershipCard: React.FC<OrgMembershipCardProps> = ({ skip }) => {
+  const schoolName = useStudentSchoolLabel();
   const { t } = useTranslation();
   const {
     data: memberships,
@@ -68,7 +70,7 @@ const OrgMembershipCard: React.FC<OrgMembershipCardProps> = ({ skip }) => {
                   className="org-membership-logo"
                   src={org.logoUrl}
                   alt={t('studentHub.orgMembership.logoAlt', '{{orgName}} logo', {
-                    orgName: org.name,
+                    orgName: schoolName(org.name),
                   })}
                 />
               ) : (
@@ -76,12 +78,12 @@ const OrgMembershipCard: React.FC<OrgMembershipCardProps> = ({ skip }) => {
                   className="org-membership-logo org-membership-logo--fallback"
                   aria-hidden="true"
                 >
-                  {initials(org.name)}
+                  {initials(schoolName(org.name))}
                 </div>
               )}
 
               <div className="org-membership-text">
-                <p className="org-membership-title">{org.name}</p>
+                <p className="org-membership-title">{schoolName(org.name)}</p>
                 <p className="org-membership-subtitle">
                   {t(
                     'studentHub.orgMembership.subtitle',

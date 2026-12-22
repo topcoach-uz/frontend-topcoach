@@ -19,11 +19,11 @@ import {
   Input,
   Modal,
   Select,
-  Skeleton,
   Tag,
   Tabs,
   message,
 } from "antd";
+import { LoaderBlock, LoadingMark } from "src/components/loader";
 import {
   ArrowLeft,
   ArrowRight,
@@ -83,11 +83,13 @@ import {
 import ScholarshipManagement from "./ScholarshipManagement";
 import ApplicationRequirements from "./ApplicationRequirements";
 import ApplicationMentor from "./ApplicationMentor";
+import { SchoolCounselorCard, useCounselorOnly } from "./SchoolCounselor";
 import ApplicationTimeline from "../applications/components/ApplicationTimeline";
 import { NextStepCard } from "./NextStepCard";
 import { useApplicantOverview } from "./ApplicantOverviewContext";
 
 export default function ApplicantApplicationsPage() {
+  const counselor = useCounselorOnly();
   const [listParams, setListParams] = useSearchParams();
   const location = useLocation();
   const currentListPath = `${location.pathname}${location.search}`;
@@ -126,6 +128,7 @@ export default function ApplicantApplicationsPage() {
     useApplicantOverview().currentData?.profile?.targetDegree === "master";
   const shortlistMode = isMasters && listParams.get("view") === "shortlist";
   const applications = query.data?.data ?? [];
+  const counselorOnly = !!counselor && !applications.some((app) => app.mentorId);
   const collection =
     listParams.get("collection") === "saved" ? "saved" : "active";
   const collectionLens = useSegmentLens<HTMLElement>(".is-active", [
@@ -173,7 +176,8 @@ export default function ApplicantApplicationsPage() {
     const ids = checked
       ? [...new Set([...comparedIds, id])]
       : comparedIds.filter((item) => item !== id);
-    ids.length ? next.set("compare", ids.join(",")) : next.delete("compare");
+    if (ids.length) next.set("compare", ids.join(","));
+    else next.delete("compare");
     setListParams(next);
   };
   const milestones = buildApplicationMilestones(
@@ -182,6 +186,7 @@ export default function ApplicantApplicationsPage() {
     scholarships.data?.data ?? [],
     assignedTasks.data?.data ?? [],
     mentorPlans.data?.data ?? [],
+    counselorOnly,
   );
   const milestoneGroups = groupMilestones(
     milestones.filter(
@@ -214,6 +219,7 @@ export default function ApplicantApplicationsPage() {
       <ApplicationSummaryCard
         key={app.id}
         application={app}
+        hasCounselor={!!counselor && !app.mentorId}
         returnTo={currentListPath}
         task={nextTask}
         tasksLoading={tasks.isLoading}
@@ -351,7 +357,9 @@ export default function ApplicantApplicationsPage() {
             "Mentor work",
           ].map((value) => ({
             value,
-            label: value === "all" ? "All deadline types" : value,
+            label: value === "all"
+              ? "All deadline types"
+              : counselorOnly && value === "Mentor work" ? "Assigned work" : value,
           }))}
         />
         {!!timelineErrors.length && (
@@ -372,7 +380,7 @@ export default function ApplicantApplicationsPage() {
           />
         )}
         {timelineSources.some((source) => source.isLoading) && (
-          <Skeleton active title={false} paragraph={{ rows: 1 }} />
+          <LoaderBlock minHeight={48} size={28} />
         )}
         {Object.entries(milestoneGroups).map(
           ([group, entries]) =>
@@ -387,7 +395,7 @@ export default function ApplicantApplicationsPage() {
                     <summary>Past dates · {entries.length}</summary>
                     <div className="application-deadline-list">
                       {entries.map((milestone) => (
-                        <DeadlineRow key={milestone.id} milestone={milestone} />
+                        <DeadlineRow key={milestone.id} milestone={milestone} counselorOnly={counselorOnly} />
                       ))}
                     </div>
                   </details>
@@ -401,7 +409,7 @@ export default function ApplicantApplicationsPage() {
                     </h2>
                     <div className="application-deadline-list">
                       {entries.map((milestone) => (
-                        <DeadlineRow key={milestone.id} milestone={milestone} />
+                        <DeadlineRow key={milestone.id} milestone={milestone} counselorOnly={counselorOnly} />
                       ))}
                     </div>
                   </>
@@ -899,7 +907,7 @@ export default function ApplicantApplicationsPage() {
       {mentorPlans.isError && (
         <Alert
           type="warning"
-          message="Mentor plans are temporarily unavailable."
+          message={counselorOnly ? "Application plans are temporarily unavailable." : "Mentor plans are temporarily unavailable."}
           action={
             <Button onClick={() => void mentorPlans.refetch()}>Retry</Button>
           }
@@ -908,7 +916,7 @@ export default function ApplicantApplicationsPage() {
       {!!mentorPlans.data?.data.length && (
         <details className="applicant-panel application-details">
           <summary>
-            Mentor application plans · {mentorPlans.data.data.length}
+            {counselorOnly ? "Application plans" : "Mentor application plans"} · {mentorPlans.data.data.length}
           </summary>
           {mentorPlans.data.data.map((plan) => (
             <div key={plan.id} className="application-deadline-row">
@@ -927,14 +935,17 @@ export default function ApplicantApplicationsPage() {
 
 function DeadlineRow({
   milestone,
+  counselorOnly,
 }: {
+  counselorOnly: boolean;
   milestone: ReturnType<typeof buildApplicationMilestones>[number];
 }) {
+  const kind = milestoneType(milestone.id);
   return (
     <div className="application-deadline-row">
       <strong>{displayDate(milestone.date)}</strong>
       <div>
-        <Tag>{milestoneType(milestone.id)}</Tag>
+        <Tag>{counselorOnly && kind === "Mentor work" ? "Assigned work" : kind}</Tag>
         <strong>{milestone.title}</strong>
         <small>{milestone.detail}</small>
       </div>
@@ -1133,7 +1144,7 @@ function GraduateComparisonCard({
         <div className="application-comparison-field" key={label}>
           <strong>{label}</strong>
           {program.isLoading ? (
-            <Skeleton active paragraph={false} />
+            <LoadingMark size={18} />
           ) : (
             <p>{value}</p>
           )}
@@ -1150,6 +1161,7 @@ function GraduateComparisonCard({
 }
 
 export function ApplicantApplicationPage() {
+  const counselor = useCounselorOnly();
   const location = useLocation();
   const returnTo = applicationListReturnTo(location.state);
   const returnState = { applicationListReturnTo: returnTo };
@@ -1185,6 +1197,7 @@ export function ApplicantApplicationPage() {
   const [statusSnapshot, setStatusSnapshot] = useState<CollegeApplication>();
   const navigate = useNavigate();
   const app = query.data?.data;
+  const applicationCounselor = app?.mentorId ? null : counselor;
   const startApplication = async () => {
     if (!app || app.status !== "researching" || saving) return;
     try {
@@ -1505,7 +1518,7 @@ export function ApplicantApplicationPage() {
                         </Link>
                       </div>
                       {essays.isLoading ? (
-                        <Skeleton active paragraph={{ rows: 2 }} />
+                        <LoaderBlock minHeight={96} size={40} />
                       ) : essays.isError ? (
                         <Alert
                           type="warning"
@@ -1562,7 +1575,9 @@ export function ApplicantApplicationPage() {
                   children: (
                     <section
                       className="applicant-panel application-workspace-support"
-                      aria-label="Application notes, mentor and activity"
+                      aria-label={applicationCounselor
+                        ? "Application notes, school counselor and activity"
+                        : "Application notes, mentor and activity"}
                     >
                       <div className="application-workspace-plan-details">
                         <div className="application-workspace-section-heading">
@@ -1677,7 +1692,7 @@ export function ApplicantApplicationPage() {
                             )}
                             {app.sharedNotes && (
                               <>
-                                <h3>Shared with mentors</h3>
+                                <h3>{applicationCounselor ? "Shared notes" : "Shared with mentors"}</h3>
                                 <p className="application-workspace-note">
                                   {app.sharedNotes}
                                 </p>
@@ -1699,13 +1714,6 @@ export function ApplicantApplicationPage() {
                                   here.
                                 </p>
                               )}
-                          </section>
-                          <section
-                            className="application-workspace-saved-mentor"
-                            aria-label="Mentor support"
-                          >
-                            <h2>Mentor</h2>
-                            <ApplicationMentor key={app.id} application={app} />
                           </section>
                         </>
                       ) : (
@@ -1733,11 +1741,23 @@ export function ApplicantApplicationPage() {
                               </>
                             )}
                           </details>
-                          <details className="application-workspace-details application-workspace-mentor">
-                            <summary>Mentor</summary>
-                            <ApplicationMentor key={app.id} application={app} />
-                          </details>
                         </>
+                      )}
+                      {applicationCounselor ? (
+                        <SchoolCounselorCard key={app.id} counselor={applicationCounselor} />
+                      ) : isSaved ? (
+                        <section
+                          className="application-workspace-saved-mentor"
+                          aria-label="Mentor support"
+                        >
+                          <h2>Mentor</h2>
+                          <ApplicationMentor key={app.id} application={app} />
+                        </section>
+                      ) : (
+                        <details className="application-workspace-details application-workspace-mentor">
+                          <summary>Mentor</summary>
+                          <ApplicationMentor key={app.id} application={app} />
+                        </details>
                       )}
                       <details className="application-workspace-details">
                         <summary>Activity</summary>

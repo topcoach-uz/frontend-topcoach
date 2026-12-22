@@ -5,6 +5,7 @@
  */
 
 import React, { useMemo, useState } from "react";
+import { startTest } from "./satRunState";
 import { useNavigate } from "react-router-dom";
 import { Empty, Spin, message, Input } from "antd";
 import {
@@ -176,15 +177,7 @@ const SatTestPacksPage: React.FC = () => {
         message.warning("Pack is empty.");
         return;
       }
-      sessionStorage.setItem("sat-mock-test", JSON.stringify(result.items));
-      sessionStorage.setItem(
-        "sat-mock-test-meta",
-        JSON.stringify({
-          title: `${pack.domain} · ${cap(pack.difficulty)}`,
-          section: pack.section,
-          mode: "pack",
-        }),
-      );
+      startTest(result.items, { title: `${pack.domain} · ${cap(pack.difficulty)}`, section: pack.section, mode: "pack" });
       navigate("/student-hub/sat-prep/runner");
     } catch {
       message.error("Could not load pack.");

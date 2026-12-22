@@ -10,10 +10,12 @@ type Degree = 'bachelor' | 'master';
  */
 export default function DegreeChoice({
   value,
+  id,
   onChange,
   disabled = false,
 }: {
   value?: Degree;
+  id?: string;
   onChange?: (value: Degree) => void;
   disabled?: boolean;
 }) {
@@ -34,7 +36,7 @@ export default function DegreeChoice({
   ];
 
   return (
-    <div className="degree-choice" role="radiogroup">
+    <div id={id} className="degree-choice" role="radiogroup" aria-label={t('studentHub.profile.targetDegree', 'Degree you plan to pursue')}>
       {options.map(({ value: option, title, hint, Icon }) => {
         const selected = value === option;
         return (

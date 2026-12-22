@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SubscriptionTab from './index';
+vi.mock('src/app/store', () => ({ useTypedSelector: () => 'student' }));
 
 const fixture = vi.hoisted(() => ({ subscription: null as unknown }));
 vi.mock('react-router-dom', () => ({

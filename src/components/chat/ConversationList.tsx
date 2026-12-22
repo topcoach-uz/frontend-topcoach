@@ -1,12 +1,15 @@
 import React, { useMemo, useEffect, useState } from 'react';
 import { List, Avatar, Empty, Spin, Typography, Input } from 'antd';
+import { useSchoolSupportOnly } from 'src/hooks/useSchoolSupport';
 import { useSegmentLens } from 'src/hooks/useSegmentLens';
 import { User, Search } from 'lucide-react';
 import { useGetConversationsQuery, chatApi } from 'src/app/services/chat/chatApi';
 import {
   Conversation,
+  ConversationKind,
   isConversationArray,
 } from 'src/app/services/chat/types';
+import { otherParticipant, otherParticipantRole } from './conversationRole';
 import { useTypedSelector, useAppDispatch } from 'src/app/store';
 import { useSocket } from 'src/lib/socket';
 import { getLatestCreatedImg } from 'src/utils';
@@ -32,7 +35,7 @@ const ConversationList: React.FC<ConversationListProps> = ({
   selectedConversationId = null,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [segment, setSegment] = useState<'all' | 'mentors' | 'peers' | 'team'>('all');
+  const [segment, setSegment] = useState<'all' | ConversationKind | null>(null);
   const dispatch = useAppDispatch();
   const { data: conversationsData, isLoading } = useGetConversationsQuery(
     undefined,
@@ -108,35 +111,42 @@ const ConversationList: React.FC<ConversationListProps> = ({
     return merged;
   }, [conversationsData]);
 
-  const getOtherUser = (conversation: Conversation) => {
-    if (!currentUser?.id) return null;
-    if (conversation.mentorId === currentUser.id) {
-      return conversation.student;
-    }
-    return conversation.mentor;
-  };
-
-  // One glass thumb that springs between filters (iOS segmented control).
-  const segmentLens = useSegmentLens<HTMLDivElement>('[aria-selected="true"]', [segment]);
-  const segments = [
+  const kinds = new Set(conversations.map((c) => c.conversationType ?? 'MENTOR_STUDENT'));
+  const hasSchool = kinds.has('COUNSELOR_STUDENT');
+  // An old staff conversation can survive a role change. Only conversations
+  // on the student's side belong in their counselor filter.
+  const viewerId = currentUser?.id;
+  const hasStudentThread = !!viewerId && conversations.some(c => c.conversationType === 'COUNSELOR_STUDENT' && c.studentId === viewerId);
+  const schoolOnly = useSchoolSupportOnly(hasStudentThread);
+  const schoolStaff = !schoolOnly && conversations.some(c => c.conversationType === 'COUNSELOR_STUDENT' && c.mentorId === viewerId);
+  const selectedSchool = conversations.some(c => c.id === selectedConversationId && c.conversationType === 'COUNSELOR_STUDENT' && c.studentId === viewerId);
+  // Keep previous conversations available in All while opening the counselor's own inbox filter.
+  const requestedSegment = segment ?? (schoolOnly && selectedSchool ? 'COUNSELOR_STUDENT' : 'all');
+  const segments = ([
     { label: 'All', value: 'all' },
-    { label: 'Mentors', value: 'mentors' },
-    { label: 'Peers', value: 'peers' },
-    { label: 'Team', value: 'team' },
-  ] as const;
+    { label: schoolStaff || (kinds.size === 4 && !schoolOnly) ? 'School' : 'Counselors', value: 'COUNSELOR_STUDENT' },
+    { label: 'Mentors', value: 'MENTOR_STUDENT' },
+    { label: 'Peers', value: 'PEER' },
+    { label: 'Team', value: 'ADMIN_MENTOR' },
+  ] as const).filter(({ value }) =>
+    value === 'all' || (hasSchool ? kinds.has(value) && !(schoolOnly && value === 'MENTOR_STUDENT') : value !== 'COUNSELOR_STUDENT'),
+  );
+  const activeSegment = segments.some(({ value }) => value === requestedSegment) ? requestedSegment : 'all';
+  const segmentLens = useSegmentLens<HTMLDivElement>('[aria-selected="true"]', [activeSegment, segments.length, schoolStaff]);
 
   const roleFiltered = useMemo(() => {
-    if (segment === 'all') return conversations;
-    if (segment === 'team') return conversations.filter((c) => c.conversationType === 'ADMIN_MENTOR');
-    if (segment === 'peers') return conversations.filter((c) => c.conversationType === 'PEER');
-    return conversations.filter((c) => c.conversationType !== 'PEER' && c.conversationType !== 'ADMIN_MENTOR');
-  }, [conversations, segment]);
+    if (activeSegment === 'all') return conversations;
+    if (activeSegment === 'COUNSELOR_STUDENT' && schoolOnly) {
+      return conversations.filter(c => c.conversationType === activeSegment && c.studentId === viewerId);
+    }
+    return conversations.filter((c) => (c.conversationType ?? 'MENTOR_STUDENT') === activeSegment);
+  }, [conversations, activeSegment, schoolOnly, viewerId]);
 
   const filteredConversations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return roleFiltered;
     return roleFiltered.filter((c) => {
-      const other = getOtherUser(c);
+      const other = otherParticipant(c, currentUser?.id);
       const name = (other?.profile?.name || '').toLowerCase();
       const email = (other?.email || '').toLowerCase();
       const handle = (other?.profile?.username || '').toLowerCase();
@@ -145,7 +155,7 @@ const ConversationList: React.FC<ConversationListProps> = ({
   }, [roleFiltered, searchQuery, currentUser?.id]);
 
   const getOtherUserAvatar = (conversation: Conversation) => {
-    const otherUser = getOtherUser(conversation);
+    const otherUser = otherParticipant(conversation, currentUser?.id);
     if (!otherUser) return null;
     if (otherUser.profile?.media?.length) {
       const mediaImage = getLatestCreatedImg(otherUser.profile.media as any);
@@ -197,7 +207,7 @@ const ConversationList: React.FC<ConversationListProps> = ({
             key={item.value}
             type="button"
             role="tab"
-            aria-selected={segment === item.value}
+            aria-selected={activeSegment === item.value}
             className={styles.segment}
             onClick={() => setSegment(item.value)}
           >
@@ -244,7 +254,7 @@ const ConversationList: React.FC<ConversationListProps> = ({
       className={`${styles.conversationList} ${variant === 'messenger' ? styles.conversationListMessenger : ''}`}
       dataSource={filteredConversations}
       renderItem={(conversation) => {
-        const otherUser = getOtherUser(conversation);
+        const otherUser = otherParticipant(conversation, currentUser?.id);
         const unreadCount = getUnreadCount(conversation);
         const lastMessageTime = getLastMessagePreview(conversation);
         const isSelected = selectedConversationId === conversation.id;
@@ -294,9 +304,9 @@ const ConversationList: React.FC<ConversationListProps> = ({
                       {conversation.mentorId === currentUser?.id ? 'Mentor · Team chat' : 'TopCoach Admin'}
                     </Text>
                   )}
-                  {conversation.conversationType === 'PEER' && (
+                  {(conversation.conversationType === 'PEER' || conversation.conversationType === 'COUNSELOR_STUDENT') && (
                     <Text type="secondary" style={{ display: 'block', fontSize: 11, marginBottom: 2 }}>
-                      Peer · Study Buddy
+                      {otherParticipantRole(conversation, currentUser?.id)}
                     </Text>
                   )}
                   <Text type="secondary" className={styles.lastMessage}>
@@ -320,7 +330,7 @@ const ConversationList: React.FC<ConversationListProps> = ({
             <Empty description={emptyText} image={Empty.PRESENTED_IMAGE_SIMPLE} />
           </div>
         ) : (
-          <div key={segment} className={styles.messengerListBody}>
+          <div key={activeSegment} className={styles.messengerListBody}>
             {list}
           </div>
         )}
