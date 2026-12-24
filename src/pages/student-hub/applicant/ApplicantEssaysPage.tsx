@@ -66,6 +66,13 @@ import { countWords, ideasForEssay, essayWordLimit, formatSavedTime, limitLevel,
 import { SchoolEssayFeedback, CounselorReviewBadge } from "./SchoolEssayFeedback";
 import { useSchoolReviewList, useSchoolReviews } from "./useSchoolReviews";
 import { useSegmentThumb, SegmentThumb } from 'src/components/student-hub/ui/SegmentThumb';
+import { ViewTabs } from "src/components/student-hub/ui";
+import {
+  useGetLetterCounselorsQuery,
+  useGetStudentLettersQuery,
+} from "src/app/services/recommendationsApi";
+import { RecommendationsSection, type LetterEditing } from "./recommendations/RecommendationsSection";
+import { useCopy } from "./recommendations/useCopy";
 
 const essayTypes: Array<{ value: StudentEssay["essayType"]; label: string }> = [
   { value: "personal_statement", label: "Personal statement" },
@@ -178,21 +185,79 @@ export default function ApplicantEssaysPage() {
       );
     }
   };
+  const c = useCopy();
+  const [editingLetter, setEditingLetter] = useState<LetterEditing>(null);
+  const newDraftOpen = params.get("action") === "new" || location.pathname.endsWith("/new");
+  // Use the same active school and branch scope as request creation, even on deep links.
+  const counselors = useGetLetterCounselorsQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  });
+  const reviewers = counselors.currentData ?? [];
+  const canRequestLetters = reviewers.length > 0;
+  const letterLink = params.get("view") === "letters" || params.has("letter");
+  const lettersView = canRequestLetters && (Boolean(editingLetter) || (!newDraftOpen && letterLink));
+  const letters = useGetStudentLettersQuery(undefined, { skip: !lettersView });
+  useEffect(() => {
+    if (!counselors.isSuccess || canRequestLetters) return;
+    setEditingLetter(null);
+    if (letterLink) {
+      const next = new URLSearchParams(params);
+      next.delete("view");
+      next.delete("letter");
+      setParams(next, { replace: true });
+    }
+  }, [counselors.isSuccess, canRequestLetters, letterLink, params, setParams]);
+  const viewLink = (view?: "letters") => {
+    const next = new URLSearchParams(params);
+    ["view", "letter", "action"].forEach((key) => next.delete(key));
+    if (view) next.set("view", view);
+    const search = next.toString();
+    return `/student-hub/essays${search ? `?${search}` : ""}`;
+  };
+  const essaysSubtitle = isMasters
+    ? "Draft statements for graduate programs and keep each program’s prompt close at hand."
+    : "Draft, revise and review feedback without losing your place.";
+  const essaysAction = query.data?.data.length ? (
+    <Button type="primary" icon={<Plus size={16} />} onClick={open}>
+      New draft
+    </Button>
+  ) : undefined;
+  const lettersAction = letters.data?.length ? (
+    <Button type="primary" icon={<Plus size={16} />} onClick={() => setEditingLetter({ letter: null })}>
+      {c("newRequest")}
+    </Button>
+  ) : undefined;
   return (
     <ApplicantPage
       title="Your writing"
-      subtitle={isMasters
-        ? "Draft statements for graduate programs and keep each program’s prompt close at hand."
-        : "Draft, revise and review feedback without losing your place."}
-      actions={query.data?.data.length ? (
-        <Button type="primary" icon={<Plus size={16} />} onClick={open}>
-          New draft
-        </Button>
-      ) : undefined}
+      subtitle={lettersView ? c("intro") : essaysSubtitle}
+      actions={lettersView ? lettersAction : essaysAction}
     >
-      <Breadcrumb>Statements & essays</Breadcrumb>
-      <NextStepCard current="essays" />
-      <QueryState
+      <Breadcrumb>
+        {lettersView ? (
+          <>
+            <Link to={viewLink()}>Statements & essays</Link>
+            <span>/</span>
+            {c("tabLetters")}
+          </>
+        ) : "Statements & essays"}
+      </Breadcrumb>
+      {canRequestLetters && (
+        <ViewTabs
+          ariaLabel={c("views")}
+          value={lettersView ? "letters" : "essays"}
+          items={[
+            { key: "essays", label: c("tabEssays"), to: viewLink() },
+            { key: "letters", label: c("tabLetters"), to: viewLink("letters") },
+          ]}
+        />
+      )}
+      {!lettersView && <NextStepCard current="essays" />}
+      {lettersView ? (
+        <RecommendationsSection counselors={reviewers} editing={editingLetter} setEditing={setEditingLetter} />
+      ) : <QueryState
         loading={query.isLoading}
         error={query.isError}
         retry={query.refetch}
@@ -288,13 +353,11 @@ export default function ApplicantEssaysPage() {
             </button>
           </div>
         )}
-      </QueryState>
+      </QueryState>}
       <Modal
         rootClassName="applicant-modal"
         title="Start a new draft"
-        open={
-          params.get("action") === "new" || location.pathname.endsWith("/new")
-        }
+        open={newDraftOpen}
         onCancel={() =>
           location.pathname.endsWith("/new")
             ? navigate("/student-hub/essays")

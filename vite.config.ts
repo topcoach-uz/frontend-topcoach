@@ -1,5 +1,6 @@
 /// <reference types="vitest" />
-import { defineConfig, type Plugin } from 'vite';
+import { fileURLToPath, URL } from 'node:url';
+import { defineConfig, type Connect, type Plugin } from 'vite';
 import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react-swc';
 import tsconfigPaths from 'vite-tsconfig-paths';
@@ -8,6 +9,8 @@ import tsconfigPaths from 'vite-tsconfig-paths';
 // invalidates the browser's copy. Lets src/lib/i18n drop `cache: 'no-cache'`,
 // which was re-downloading the whole translation file on every single visit.
 const LOCALE_VERSION = Date.now().toString(36);
+
+const LETTER_PAGE = '/recommendation-letter/index.html';
 
 // Vite only writes <link rel="modulepreload"> for the entry's STATIC import
 // graph, so a route that is (correctly) lazy-loaded cannot start downloading
@@ -22,6 +25,7 @@ function preloadLandingChunk(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(html, ctx) {
+        if (ctx.path === LETTER_PAGE) return html;
         const bundle = ctx.bundle;
         if (!bundle) return html;
         const chunk = Object.values(bundle).find(
@@ -38,9 +42,71 @@ function preloadLandingChunk(): Plugin {
   };
 }
 
+// If a host serves the SPA shell for /recommendation-letter, move to the private
+// page before any analytics run. <plaintext> stops the rest of the shell from
+// being parsed while the browser navigates.
+const LETTER_GUARD =
+  "(function(){if(location.pathname.replace(/\\/+$/,'')!=='/recommendation-letter')return;" +
+  "var h=location.hash;history.replaceState(null,'',location.pathname);" +
+  `location.replace('${LETTER_PAGE}'+h);document.write('<plaintext hidden>')})()`;
+
+// Dev and preview: serve the private page at the emailed URL. Runs before Vite's
+// own middleware, so the SPA shell (fonts, analytics) is never sent for it.
+const serveLetterPage: Connect.NextHandleFunction = (req, res, next) => {
+  const [pathname, ...query] = (req.url ?? '').split('?');
+  const isLetterUrl = /^\/recommendation-letter\/*$/.test(pathname);
+  if (!isLetterUrl && pathname !== LETTER_PAGE) return next();
+
+  if (isLetterUrl) req.url = [LETTER_PAGE, ...query].join('?');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  // Vite sets "Cache-Control: no-cache" when it sends HTML; keep no-store.
+  const setHeader = res.setHeader.bind(res);
+  res.setHeader = (name, value) =>
+    setHeader(name, name.toLowerCase() === 'cache-control' ? 'no-store' : value);
+  next();
+};
+
+// See src/pages/recommendation-letter/README.md.
+function privateLetterPage(): Plugin {
+  let csp = '';
+  return {
+    name: 'private-letter-page',
+    // Return nothing: a returned function would run after the SPA fallback.
+    configureServer(server) {
+      server.middlewares.use(serveLetterPage);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(serveLetterPage);
+    },
+    configResolved(config) {
+      // The dev server needs inline scripts and styles, so builds only.
+      if (config.command !== 'build') return;
+      const apiHost: string = config.env.VITE_API_HOST ?? 'https://topcoachuni.com';
+      const connect = apiHost ? `'self' ${new URL(apiHost).origin}` : "'self'";
+      csp =
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; " +
+        `connect-src ${connect}; base-uri 'none'; form-action 'none'`;
+    },
+    transformIndexHtml(_html, ctx) {
+      if (ctx.path !== LETTER_PAGE) {
+        return [{ tag: 'script', children: LETTER_GUARD, injectTo: 'head-prepend' }];
+      }
+      if (!csp) return [];
+      return [
+        {
+          tag: 'meta',
+          attrs: { 'http-equiv': 'Content-Security-Policy', content: csp },
+          injectTo: 'head-prepend',
+        },
+      ];
+    },
+  };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), tsconfigPaths(), preloadLandingChunk()],
+  plugins: [react(), tsconfigPaths(), preloadLandingChunk(), privateLetterPage()],
   test: {
     // These two are node:test files, run by CI with `node --test`
     // (.github/workflows/dev.yml). Vitest has no node:test runner, so it
@@ -98,6 +164,12 @@ export default defineConfig({
     // Flag oversized chunks so they're obvious in CI output.
     chunkSizeWarningLimit: 700,
     rollupOptions: {
+      input: {
+        index: fileURLToPath(new URL('./index.html', import.meta.url)),
+        'recommendation-letter': fileURLToPath(
+          new URL('./recommendation-letter/index.html', import.meta.url),
+        ),
+      },
       output: {
         // Module workers need a JavaScript MIME type. Use a fresh .js URL so
         // cached octet-stream headers on an older .mjs URL cannot break PDFs.
