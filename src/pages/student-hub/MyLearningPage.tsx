@@ -53,8 +53,8 @@ export default function MyLearningPage() {
   const overview = useApplicantOverview();
   const masters = overview.currentData?.profile?.targetDegree === "master";
   const degreePending = overview.isLoading && !overview.currentData;
-  const { isCommunityEnrolled, isEntitlementLoading } = useJourneyExperience();
-  const canUseResearch = canUseResearchPrepLive(
+  const { isCommunityEnrolled, hasResearchProgramAccess, isEntitlementLoading } = useJourneyExperience();
+  const canUseResearch = hasResearchProgramAccess || canUseResearchPrepLive(
     user?.email,
     user?.managementRole,
     isCommunityEnrolled,

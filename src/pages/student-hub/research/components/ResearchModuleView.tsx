@@ -28,7 +28,7 @@ interface ResearchModuleViewProps {
   onSelectLesson: (lessonId: string) => void;
   nextWeek?: ResearchWeek;
   mySubmissions: ResearchSubmission[];
-  isFullSupport: boolean;
+  hasMentorReview: boolean;
   onBookMentorReview?: (submissionId: string) => void;
   /** Opens another week (used by the "Go to Week N" button). */
   onOpenWeek?: (weekNumber: number) => void;
@@ -41,7 +41,7 @@ const ResearchModuleView: React.FC<ResearchModuleViewProps> = ({
   onSelectLesson,
   nextWeek,
   mySubmissions,
-  isFullSupport,
+  hasMentorReview,
   onBookMentorReview,
   onOpenWeek,
 }) => {
@@ -69,7 +69,7 @@ const ResearchModuleView: React.FC<ResearchModuleViewProps> = ({
           assignment={week.assignment}
           lock={lock.assignment}
           submissions={mySubmissions.filter((s) => s.weekNumber === week.weekNumber)}
-          isFullSupport={isFullSupport}
+          hasMentorReview={hasMentorReview}
           onBookMentorReview={onBookMentorReview}
         />
       </div>

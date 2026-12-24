@@ -104,7 +104,7 @@ export type NavSection = {
 
 function useNavSections() {
   const { currentData: data } = useApplicantOverview();
-  const { isCommunityEnrolled, isEntitlementLoading } = useJourneyExperience();
+  const { isCommunityEnrolled, hasResearchProgramAccess, isEntitlementLoading } = useJourneyExperience();
   const communityLocked = !isEntitlementLoading && !isCommunityEnrolled;
   const programs = useGetMyMentoringProgramsQuery(undefined, {
     pollingInterval: 30000,
@@ -159,7 +159,7 @@ function useNavSections() {
   const learningLinks: NavLinkItem[] = [
     { key: 'myProgress', label: t('applicant.myLearning', 'My learning'), to: applicantLinks.learning, Icon: Target, active: matches(applicantLinks.learning) || matches(applicantLinks.sessions, true) },
     { key: 'admissions', label: t('applicant.admissions'), to: applicantLinks.admissions, Icon: GraduationCap, active: matches(applicantLinks.admissions), locked: locked(true) },
-    { key: 'researchPrep', label: t('applicant.researchPrepShort'), to: '/student-hub/research-prep', Icon: FlaskConical, active: matches('/student-hub/research-prep', true) || current.get('section') === 'research-program', locked: locked(true) },
+    { key: 'researchPrep', label: t('applicant.researchPrepShort'), to: '/student-hub/research-prep', Icon: FlaskConical, active: matches('/student-hub/research-prep', true) || current.get('section') === 'research-program', locked: locked(!hasResearchProgramAccess) },
     ...(degree === 'master'
       ? []
       : [{ key: 'satTestPrep', label: t('applicant.satTestPrep'), to: applicantLinks.satCourse, Icon: Target, active: matches(applicantLinks.satCourse) || matches(applicantLinks.satPrep, true), locked: locked(!canUseSat) }]),

@@ -27,14 +27,14 @@ import '../applicant/applicantPages.scss';
 import './research-prep.scss';
 
 interface ResearchPrepPageProps {
-  /** From the parent CommunityHub — drives the FS-vs-non-FS submission flow. */
   isFullSupport?: boolean;
+  hasResearchMentor?: boolean;
   /** Optional: caller can supply a way to leave the page entirely (e.g. back
    *  to the Community feed/dashboard). Defaults to navigating to /student-hub. */
   onExit?: () => void;
 }
 
-const ResearchPrepPage: React.FC<ResearchPrepPageProps> = ({ isFullSupport = false, onExit }) => {
+const ResearchPrepPage: React.FC<ResearchPrepPageProps> = ({ isFullSupport = false, hasResearchMentor = false, onExit }) => {
   const myLearningPath = useMyLearningPath();
   const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
@@ -173,7 +173,7 @@ const ResearchPrepPage: React.FC<ResearchPrepPageProps> = ({ isFullSupport = fal
             onSelectLesson={(lessonId) => setClassroom(openWeek.weekNumber, lessonId)}
             nextWeek={nextWeek}
             mySubmissions={mySubmissions ?? []}
-            isFullSupport={isFullSupport}
+            hasMentorReview={isFullSupport || hasResearchMentor}
             onBookMentorReview={handleBookMentorReview}
             onOpenWeek={handleOpenWeek}
           />
