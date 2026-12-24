@@ -1,0 +1,24 @@
+// Layout, type and surfaces come from .cc-er (CounselorEssayReview.scss).
+// Only what a recommendation request adds to an essay review lives here.
+.cc-profile .cc-rec {
+  &-question, &-noted {
+    display: block;
+    font: 600 .8125rem/1.5 system-ui, sans-serif;
+  }
+  &-question { color: var(--cc-text-secondary); }
+  &-noted { color: var(--cc-accent); }
+  blockquote p { margin: 2px 0 6px; }
+  // Lines feedback up with the answer text, past its number.
+  .cc-rec-answer blockquote { margin: 0 0 12px 30px; }
+  .cc-rec-letter {
+    .cc-er-line { justify-content: space-between; }
+    h3 svg { vertical-align: -2px; color: var(--cc-accent); }
+    article { max-width: 70ch; }
+  }
+}
+@media (max-width: 680px) {
+  .cc-profile .cc-rec-list .cc-detail-row {
+    .cc-detail-copy { flex: 1 1 100%; }
+    .ant-btn { margin-inline-start: auto; }
+  }
+}
