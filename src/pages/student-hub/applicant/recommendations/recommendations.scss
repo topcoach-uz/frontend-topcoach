@@ -1,0 +1,328 @@
+@use "/src/styles/liquid-glass" as lg;
+
+// The heading, tabs, grid and cards are the shared page styles (applicantPages.scss).
+// Only what differs for letters lives here.
+.rec-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+.rec-grid {
+  margin: 0;
+  list-style: none;
+
+  // Essay cards are links; these open a dialog, so they are buttons.
+  .applicant-writing-card { font: inherit; text-align: left; cursor: pointer; }
+}
+.applicant-shell .applicant-content .applicant-essay-grid.rec-grid {
+  // No delete button in the corner, so no room is kept for it.
+  .applicant-writing-card:not(.applicant-writing-card--new) { padding-right: 24px; }
+  // Phones hide the "new" tile (the page has its own button); hide its list item too, or it leaves a gap.
+  @media (max-width: 640px) {
+    .rec-grid__new { display: none; }
+  }
+}
+// Modals render outside the page shell, so these styles stand on their own.
+.rec-modal {
+  .ant-modal-body { display: grid; gap: 18px; min-width: 0; overflow-wrap: anywhere; color: var(--tc-text); }
+  .ant-modal-title { padding-right: 24px; overflow-wrap: anywhere; }
+  .ant-modal-body p { margin: 0; line-height: 1.55; }
+  [hidden] { display: none !important; }
+}
+// Opaque sheet that never outgrows the viewport: the body scrolls, the actions stay in reach.
+.rec-modal.applicant-modal {
+  --rec-gap: clamp(12px, 5vh, 48px);
+
+  .ant-modal {
+    top: 0;
+    max-width: calc(100vw - 24px);
+    margin: var(--rec-gap) auto;
+    padding-bottom: 0;
+  }
+  // !important: help.scss forces its own background and padding on every modal.
+  .ant-modal-content {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 2 * var(--rec-gap));
+    max-height: calc(100dvh - 2 * var(--rec-gap));
+    padding: 28px 32px 20px !important;
+    border-color: var(--tc-line);
+    background: var(--tc-surface) !important;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .ant-modal-header { flex: none; margin-bottom: 16px; }
+  .ant-modal-title { background: transparent !important; color: var(--tc-ink); }
+  .ant-modal-close svg { color: var(--tc-muted); }
+
+  // Flex, not grid: a sticky grid item cannot leave its own row.
+  .ant-modal-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    margin: 0 -8px;
+    padding: 4px 8px 0; // room for focus rings
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    color: var(--tc-ink);
+
+    > * { flex: none; }
+    > .rec-editor__foot,
+    > .applicant-actions--end {
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+      margin: 0 -8px;
+      padding: 12px 8px 4px;
+      border-top: 1px solid var(--tc-line);
+      background: var(--tc-surface);
+    }
+  }
+  .rec-editor__foot .applicant-actions { margin-top: 0; }
+  .applicant-actions .ant-btn-default {
+    border: 1px solid var(--tc-line-strong);
+    background: var(--tc-surface);
+  }
+  .ant-input::placeholder,
+  .ant-picker-input > input::placeholder,
+  .ant-select-selection-placeholder { color: var(--tc-muted); }
+
+  // Popups are mounted inside this root (see TeacherStep), beside the dialog.
+  .ant-select-dropdown,
+  .ant-picker-panel-container {
+    border: 1px solid var(--tc-line);
+    background: var(--tc-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .ant-select-item-option-content { white-space: normal; overflow-wrap: anywhere; }
+
+  @media (max-width: 640px) {
+    --rec-gap: 12px;
+    .ant-modal-content { padding: 20px 18px 14px !important; }
+    .applicant-actions .ant-btn { padding: 0 14px; }
+
+    // Letter details: three full labels don't fit in one row, so stack them.
+    .ant-modal-body > .applicant-actions {
+      flex-flow: column nowrap;
+      align-items: stretch;
+      gap: 8px;
+
+      > * { flex: none; }
+      .ant-btn {
+        width: 100%;
+        height: auto;
+        min-height: 44px;
+        padding: 10px 14px;
+        line-height: 1.3;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+    }
+  }
+  // Short screens (landscape phones): let the actions scroll instead of covering fields.
+  @media (max-height: 480px) {
+    .ant-modal-body > .rec-editor__foot,
+    .ant-modal-body > .applicant-actions--end { position: static; }
+  }
+}
+.rec-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 10px;
+}
+.rec-progress__current {
+  display: none;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+
+  strong { min-width: 0; font-size: var(--tc-text-body); font-weight: 600; }
+  span { flex: none; color: var(--tc-muted); font-size: var(--tc-text-small); font-variant-numeric: tabular-nums; }
+}
+// The workspace's segmented tabs (.applicant-tabs), which are only styled inside the page shell.
+.rec-steps {
+  @include lg.lg-segment-track;
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: var(--tc-radius-pill);
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar { display: none; }
+  button {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 16px;
+    border: 0;
+    border-radius: var(--tc-radius-pill);
+    background: transparent;
+    color: var(--tc-muted);
+    font: inherit;
+    font-size: var(--tc-text-body-sm);
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color var(--tc-dur-2) var(--tc-ease-fade), background-color var(--tc-dur-2) var(--tc-ease-fade);
+
+    .rec-steps__number { font-size: var(--tc-text-caption); font-variant-numeric: tabular-nums; }
+    &:hover { color: var(--tc-ink); }
+    &.is-active {
+      background: var(--tc-surface);
+      box-shadow: var(--tc-shadow-1);
+      color: var(--tc-ink);
+      font-weight: 600;
+
+      .rec-steps__number { color: var(--tc-brand); }
+    }
+    &:focus-visible { outline: 2px solid var(--tc-brand); outline-offset: -2px; }
+    em { color: var(--tc-danger); font-style: normal; font-weight: 700; }
+    @media (pointer: coarse) { min-height: 44px; }
+    @media (prefers-reduced-motion: reduce) { transition: none; }
+  }
+}
+// Four full names don't fit: equal numbered segments, with the current step named above them.
+@media (max-width: 760px) {
+  .rec-progress__current { display: flex; }
+  .rec-steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+
+    button { justify-content: center; padding: 8px; }
+    button .rec-steps__number { font-size: var(--tc-text-body-sm); }
+  }
+  // Hidden from view only: it is still the button's accessible name.
+  .rec-steps__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.rec-step { display: grid; gap: 20px; }
+.rec-answer { display: grid; gap: 10px; justify-items: start; > .rec-field { width: 100%; } }
+.rec-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+
+  label { font-weight: 600; font-size: var(--tc-text-body-sm); }
+}
+.rec-field__optional { color: var(--tc-muted); font-weight: 400; }
+.rec-modal .rec-field__hint { color: var(--tc-muted); font-size: var(--tc-text-small); }
+.rec-modal .rec-field__error { color: var(--tc-danger); font-size: var(--tc-text-small); }
+
+.rec-feedback {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 14px;
+  border-left: 3px solid var(--tc-brand);
+  background: var(--tc-surface-tonal);
+  font-size: var(--tc-text-body-sm);
+
+  p, blockquote { white-space: pre-wrap; }
+  blockquote { margin: 0; color: var(--tc-ink); }
+  small { color: var(--tc-muted); }
+}
+.rec-import {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid var(--tc-line);
+  border-radius: var(--tc-radius-sm);
+
+  .ant-checkbox-group { display: grid; gap: 10px; max-height: 240px; overflow-y: auto; }
+}
+.rec-editor__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--tc-line);
+
+  > span { color: var(--tc-muted); font-size: var(--tc-text-small); }
+}
+
+.rec-timeline {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  // One slim line, like the essay cards' word bar.
+  li {
+    position: relative;
+    padding-top: 12px;
+    color: var(--tc-muted);
+    font-size: var(--tc-text-caption);
+    line-height: 1.4;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 4px;
+      border-radius: var(--tc-radius-pill);
+      background: var(--tc-surface-sunk);
+    }
+    &.is-done::before, &.is-current::before { background: var(--tc-brand); }
+    &.is-current { color: var(--tc-ink); font-weight: 600; }
+  }
+}
+// Read out by screen readers; the bar shows it visually.
+.rec-timeline__state {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.rec-detail__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+
+  .applicant-writing-card__meta { margin: 0; padding: 0; font-size: var(--tc-text-small); }
+}
+// Same rhythm as the school feedback on essays.
+.rec-detail__section {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--tc-line);
+
+  h3 { margin: 0; font-size: var(--tc-text-h3); font-weight: 500; }
+  summary { min-height: 32px; font-size: var(--tc-text-body-sm); font-weight: 600; cursor: pointer; }
+  summary:focus-visible { outline: 2px solid var(--tc-brand); outline-offset: 2px; border-radius: var(--tc-radius-xs); }
+  dl { display: grid; gap: 14px; margin: 8px 0 0; }
+  dt { color: var(--tc-muted); font-size: var(--tc-text-small); }
+  dd { margin: 2px 0 0; white-space: pre-wrap; line-height: 1.55; }
+}
+
+@media (max-width: 640px) {
+  .rec-timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rec-editor__foot .applicant-actions { width: 100%; .ant-btn { flex: 1 1 auto; } }
+}
