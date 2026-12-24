@@ -205,6 +205,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
     const next = new URLSearchParams(params);
     next.delete('section');
     next.delete('essayId');
+    next.delete('recommendationId');
     next.delete('taskId');
     next.delete('documentId');
     next.set('tab', tab);
@@ -232,7 +233,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
   const ielts = useGetStudentIeltsDetailQuery(scope, { skip: active !== 'programs', refetchOnMountOrArgChange: 60 });
   const data = dashboard.currentData?.data;
   const pageReady = Boolean(data) && !programs.isLoading;
-  const essayId = params.get('essayId');
+  const openItemId = params.get('recommendationId') ?? params.get('essayId');
   useEffect(() => {
     if (!pageReady || (active !== 'programs' && active !== 'essays')) return;
     // Position the section before lazy program content changes the document height.
@@ -244,7 +245,7 @@ function StudentDetails({ orgId, userId, school }: { orgId: string; userId: stri
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [active, view, pageReady, essayId]);
+  }, [active, view, pageReady, openItemId]);
   const profile = data?.profile;
   const summary = programs.currentData;
   const studentName = data?.student?.name || profile?.profile?.name || data?.student?.email || 'Student';

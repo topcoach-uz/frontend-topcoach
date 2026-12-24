@@ -13,6 +13,7 @@ vi.mock('src/app/services/schoolDocumentReviewsApi', () => ({}));
 vi.mock('src/app/services/schoolEssayReviewsApi', () => ({}));
 vi.mock('./SchoolDocumentReviewPanel', () => ({}));
 vi.mock('./CounselorEssayReview', () => ({}));
+vi.mock('./StudentRecommendations', () => ({}));
 
 const award = {
   id: 'award', scholarshipName: 'Accessible Campuses', organization: 'Lakeshore College',

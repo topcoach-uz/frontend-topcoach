@@ -5,7 +5,8 @@ import { MemoryRouter } from 'react-router-dom';
 import type { InboxItem } from 'src/app/services/schoolReviewInboxApi';
 import ReviewInboxPage from './ReviewInboxPage';
 
-const { query, context } = vi.hoisted(() => ({ query: vi.fn(), context: vi.fn() }));
+const { query, context, letters } = vi.hoisted(() => ({ query: vi.fn(), context: vi.fn(), letters: vi.fn() }));
+vi.mock('src/app/services/recommendationsApi', () => ({ useCounselorLettersQuery: letters }));
 vi.mock('src/app/services/schoolReviewInboxApi', () => ({ useGetSchoolReviewInboxQuery: query }));
 vi.mock('../CounselorConsoleContext', () => ({ useCounselorConsole: context }));
 
@@ -24,6 +25,7 @@ const mount = (search = '') => render(
 beforeEach(() => {
   context.mockReturnValue({ ...scope, org: { name: 'School' } });
   query.mockReturnValue({ currentData: data });
+  letters.mockReturnValue({ currentData: [] });
 });
 afterEach(() => {
   cleanup();
@@ -72,6 +74,30 @@ describe('School review inbox', () => {
     query.mockReturnValue({ currentData: data, isError: true, refetch });
     mount();
     expect(screen.queryByText(item.title)).toBeNull();
+    fireEvent.click(screen.getByText('Try again'));
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+
+  it('adds assigned letters to the matching queue and links to the request', () => {
+    const letter = { id: 'letter', studentId: 'student', studentName: 'Alice', teacherName: 'Ms Rivera',
+      subject: 'Physics', dueDate: '2999-01-01', updatedAt: '2026-12-14', status: 'in_review' };
+    letters.mockReturnValue({ currentData: [letter, { ...letter, id: 'sent', teacherName: 'Mr Stone', status: 'with_teacher' }] });
+    mount('?kind=letter');
+    expect(query.mock.lastCall?.[1].skip).toBe(true);
+    expect(screen.queryByText('Mr Stone · Physics')).toBeNull();
+    const url = new URL(screen.getByRole('link').getAttribute('href')!, 'https://example.test');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      org: 'school', tab: 'essays', recommendationId: 'letter', from: 'reviews',
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Waiting 1/ }));
+    expect(screen.getByText('Mr Stone · Physics')).toBeTruthy();
+  });
+
+  it('keeps other work visible when letters fail and retries them separately', () => {
+    const refetch = vi.fn();
+    letters.mockReturnValue({ isError: true, refetch });
+    mount();
+    expect(screen.getByText(item.title)).toBeTruthy();
     fireEvent.click(screen.getByText('Try again'));
     expect(refetch).toHaveBeenCalledOnce();
   });

@@ -26,6 +26,8 @@
     button:hover { color: var(--cc-accent); }
     span { margin-left: 5px; font-variant-numeric: tabular-nums; }
   }
+  .cc-inbox-note { margin: 0 0 8px; color: var(--cc-text-secondary); font-size: .8125rem; }
+  > .ant-alert { margin-bottom: 18px; }
   .cc-inbox-list {
     list-style: none;
     border: 1px solid var(--cc-hairline);

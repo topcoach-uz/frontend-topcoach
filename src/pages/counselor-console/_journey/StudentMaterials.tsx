@@ -14,6 +14,7 @@ import { SchoolDocumentReviewPanel } from './SchoolDocumentReviewPanel';
 import { useGetSchoolDocumentReviewsQuery } from 'src/app/services/schoolDocumentReviewsApi';
 import { useGetSchoolEssayReviewsQuery } from 'src/app/services/schoolEssayReviewsApi';
 import { CounselorEssayReview, EssayReviewStatus } from './CounselorEssayReview';
+import { StudentRecommendations } from './StudentRecommendations';
 import { baseUrl } from 'src/app/services/api/const';
 import { isCssProfile } from 'src/lib/studentDocumentCategory';
 import { ACCESS_TOKEN } from 'src/constants/storage';
@@ -224,6 +225,17 @@ export function Essays({ userId, orgId, studentName }: {
     void reviews.refetch();
   }
 
+  const requestId = params.get('recommendationId');
+  const requests = <StudentRecommendations orgId={orgId} userId={userId} selectedId={requestId} onSelect={id => {
+    const next = new URLSearchParams(params);
+    next.set('tab', 'essays');
+    next.delete('essayId');
+    if (id) next.set('recommendationId', id);
+    else next.delete('recommendationId');
+    setParams(next, { preventScrollReset: true });
+  }} />;
+  if (requestId) return requests;
+
   const warning = reviews.isError && <Alert type="warning"
     message="Couldn’t load school review history. Feedback is temporarily unavailable."
     action={<Button size="small" onClick={refresh}>Try again</Button>} />;
@@ -274,7 +286,8 @@ export function Essays({ userId, orgId, studentName }: {
         </details>
       ))}
     </MaterialCard>
-    <MaterialCard title="Recommendation letters" query={docs}>
+    {requests}
+    <MaterialCard title="Uploaded recommendation letters" query={docs}>
       {letters.length ? <FileRows userId={userId} files={letters} /> :
         <CcEmpty title="No letters uploaded" icon={<FileText size={20} />} />}
     </MaterialCard>
