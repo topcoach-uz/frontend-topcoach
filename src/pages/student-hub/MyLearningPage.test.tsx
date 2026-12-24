@@ -14,6 +14,7 @@ import MyLearningPage from "./MyLearningPage";
 const mocks = vi.hoisted(() => ({
   degree: "bachelor",
   community: false,
+  researchAccess: false,
   admissionsAccess: false,
   satAccess: false,
   accessError: false,
@@ -73,6 +74,7 @@ vi.mock("./applicant/ApplicantOverviewContext", () => ({
 vi.mock("src/contexts/JourneyExperienceContext", () => ({
   useJourneyExperience: () => ({
     isCommunityEnrolled: mocks.community,
+    hasResearchProgramAccess: mocks.researchAccess,
     isEntitlementLoading: false,
   }),
 }));
@@ -133,6 +135,7 @@ beforeEach(() => {
   Object.assign(mocks, {
     degree: "bachelor",
     community: false,
+    researchAccess: false,
     admissionsAccess: false,
     satAccess: false,
     accessError: false,
@@ -143,6 +146,15 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("My Learning course access and actions", () => {
+  it("opens Research Prep alone for a student with a research mentor", () => {
+    mocks.researchAccess = true;
+    showPage();
+    const research = within(course("Research prep"));
+    expect(research.getByRole("link", { name: "Open course" }).getAttribute("href"))
+      .toBe("/student-hub/research-prep");
+    expect(screen.getByText("Watch free lessons")).toBeTruthy();
+    expect(screen.getByText("See what SAT covers")).toBeTruthy();
+  });
   it("offers usable IELTS practice and existing course previews without invented progress", () => {
     showPage();
     expect(

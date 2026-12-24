@@ -19,6 +19,7 @@ import { ENABLE_COMMUNITY_FEED } from './communityFeedFlags';
 import CommunityFeedEditorialView from './CommunityFeedEditorialView';
 import FullSupportStudentPage from '../full-support/FullSupportStudentPage';
 import ResearchPrepPage from '../research/ResearchPrepPage';
+import { useGetMyMentoringProgramsQuery } from 'src/app/services/studentProgramsApi';
 import CoursePreview from 'src/pages/learning/CoursePreview';
 // ResearchPrepLockedPreview is now imported by StudentHubRoutes for the
 // standalone /student-hub/research-prep surface (non-community users).
@@ -47,7 +48,6 @@ import {
   type AdmissionsYoutubePreviewSpec,
 } from 'src/constants/admissionsPreviewVideos';
 import { useTypedSelector } from 'src/app/store';
-import { canUseResearchPrepLive } from 'src/lib/researchPrepAccess';
 import { canUseMyRewards } from 'src/lib/myRewardsAccess';
 import MyRewardsEditorialView, { MyRewardsComingSoon } from '../MyRewardsEditorialView';
 import CommunityMentorsView from './CommunityMentorsView';
@@ -77,16 +77,22 @@ type CommunitySectionKey =
   // URLs: ?section=placement-profile, ?section=placement-roadmap
   | 'placementProfile'
   | 'placementRoadmap';
-/**
- * Wraps ResearchPrepPage and resolves the current user's Full Support
- * enrollment, which gates the "Book a mentor review" CTA on each
- * assignment submission card. FS students get auto-routed to their teacher;
- * non-FS students see the optional booking CTA.
- */
 function ResearchPrepSection() {
   const { data: enrollmentMe } = useGetEnrollmentMeQuery();
-  const isFullSupport = Boolean((enrollmentMe as any)?.data?.enrolled);
-  return <ResearchPrepPage isFullSupport={isFullSupport} />;
+  const { currentData } = useGetMyMentoringProgramsQuery(undefined, {
+    pollingInterval: 30_000,
+    refetchOnFocus: true,
+    refetchOnMountOrArgChange: true,
+  });
+  const hasResearchMentor = currentData?.data.programs.some(
+    program => program.state === 'active' && program.mentors.some(mentor => mentor.role === 'research'),
+  );
+  return (
+    <ResearchPrepPage
+      isFullSupport={Boolean(enrollmentMe?.data?.enrolled)}
+      hasResearchMentor={hasResearchMentor}
+    />
+  );
 }
 
 export default function CommunityHubMockPage() {
@@ -96,21 +102,13 @@ export default function CommunityHubMockPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const { isCommunityEnrolled } = useJourneyExperience();
+  const { isCommunityEnrolled, hasResearchProgramAccess, isEntitlementLoading } = useJourneyExperience();
   const profile = useTypedSelector((s) => s.auth.profile);
   const currentProfile = {
     name: displayName(profile?.profile?.name, profile?.email, t('common.user', 'User')),
     avatar: getLatestCreatedImg(profile?.profile?.media || []),
   };
-  const researchPrepLive = useMemo(
-    () =>
-      canUseResearchPrepLive(
-        profile?.email,
-        profile?.managementRole as string | undefined,
-        isCommunityEnrolled,
-      ),
-    [profile?.email, profile?.managementRole, isCommunityEnrolled],
-  );
+  const researchPrepLive = isCommunityEnrolled || hasResearchProgramAccess;
   // My Rewards editorial UI is gated to SuperAdmin/Owner during the
   // internal preview (see MY_REWARDS_SHOW_ALL). Everyone else sees the
   // "Coming soon" placeholder so the page stops feeling broken.
@@ -322,16 +320,13 @@ export default function CommunityHubMockPage() {
         case 'mentors':
           return 'community';
         case 'researchProgram':
-          return 'research-program';
+          return researchPrepLive || isEntitlementLoading ? null : 'research-program';
         default:
           return null;
       }
     }
-    if (activeSection === 'researchProgram' && !researchPrepLive) {
-      return 'research-prep-coming-soon';
-    }
     return null;
-  }, [isCommunityEnrolled, activeSection, accountTarget, researchPrepLive]);
+  }, [isCommunityEnrolled, activeSection, accountTarget, researchPrepLive, isEntitlementLoading]);
 
 
   const needsExtraSubtitleGap =
@@ -344,7 +339,7 @@ export default function CommunityHubMockPage() {
   // no max-width clamp. The page itself supplies a top bar with breadcrumb,
   // an Overview/Module switch, and a "Back to My learning" button.
   const isResearchFullBleed =
-    activeSection === 'researchProgram' && isCommunityEnrolled && researchPrepLive;
+    activeSection === 'researchProgram' && researchPrepLive;
   // Admissions Program also goes full-bleed for the editorial layout —
   // a breadcrumb at the top + cream-toned cards underneath.
   const isAdmissionsFullBleed = activeSection === 'admissionsProgram';
@@ -654,7 +649,7 @@ export default function CommunityHubMockPage() {
             </div>
           )}
 
-          {activeSection === 'researchProgram' && isCommunityEnrolled && researchPrepLive && (
+          {activeSection === 'researchProgram' && researchPrepLive && (
             <div className={styles.hubDashEmbed}>
               <ResearchPrepSection />
             </div>
@@ -668,12 +663,6 @@ export default function CommunityHubMockPage() {
               <CommunityMentorsView />
             </div>
           )}
-
-          {/* Non-community users never land in this in-hub branch for
-              `researchProgram` anymore — the sidebar button routes them
-              to the standalone `/student-hub/research-prep` surface
-              (edge-to-edge, no hub sidebar, full-width blurred preview
-              behind the unlock modal — same shape as SAT Prep). */}
 
           {activeSection === 'messages' && isCommunityEnrolled && (
             <div ref={fitMessenger} className={styles.messengerHubWrap}>
@@ -828,8 +817,6 @@ export default function CommunityHubMockPage() {
             )}
 
             {activeSection === 'satCourse' && <CoursePreview course="sat" />}
-
-            {activeSection === 'researchProgram' && isCommunityEnrolled && null}
           </div>
         </div>
       </div>
