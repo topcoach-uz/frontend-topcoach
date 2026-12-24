@@ -114,6 +114,12 @@ const ESSAY_STAGE_LABELS: Record<string, string> = {
 };
 
 export default function ApplicantEssaysPage() {
+  const studentId = useTypedSelector(state => state.auth.profile?.id) ?? "";
+  // Discard the previous account's open editor and selected draft on account changes.
+  return <WritingWorkspace key={studentId} studentId={studentId} />;
+}
+
+function WritingWorkspace({ studentId }: { studentId: string }) {
   const isMasters = useApplicantOverview().currentData?.profile?.targetDegree === "master";
   const writingTypes = isMasters ? masterEssayTypes : essayTypes;
   const defaultTitle = isMasters ? "Statement of purpose" : "Personal statement";
@@ -189,7 +195,8 @@ export default function ApplicantEssaysPage() {
   const [editingLetter, setEditingLetter] = useState<LetterEditing>(null);
   const newDraftOpen = params.get("action") === "new" || location.pathname.endsWith("/new");
   // Use the same active school and branch scope as request creation, even on deep links.
-  const counselors = useGetLetterCounselorsQuery(undefined, {
+  const counselors = useGetLetterCounselorsQuery(studentId, {
+    skip: !studentId,
     refetchOnMountOrArgChange: true,
     refetchOnFocus: true,
     refetchOnReconnect: true,
@@ -198,7 +205,7 @@ export default function ApplicantEssaysPage() {
   const canRequestLetters = reviewers.length > 0;
   const letterLink = params.get("view") === "letters" || params.has("letter");
   const lettersView = canRequestLetters && (Boolean(editingLetter) || (!newDraftOpen && letterLink));
-  const letters = useGetStudentLettersQuery(undefined, { skip: !lettersView });
+  const letters = useGetStudentLettersQuery(studentId, { skip: !lettersView });
   useEffect(() => {
     if (!counselors.isSuccess || canRequestLetters) return;
     setEditingLetter(null);
@@ -224,7 +231,7 @@ export default function ApplicantEssaysPage() {
       New draft
     </Button>
   ) : undefined;
-  const lettersAction = letters.data?.length ? (
+  const lettersAction = letters.currentData?.length ? (
     <Button type="primary" icon={<Plus size={16} />} onClick={() => setEditingLetter({ letter: null })}>
       {c("newRequest")}
     </Button>
@@ -256,7 +263,7 @@ export default function ApplicantEssaysPage() {
       )}
       {!lettersView && <NextStepCard current="essays" />}
       {lettersView ? (
-        <RecommendationsSection counselors={reviewers} editing={editingLetter} setEditing={setEditingLetter} />
+        <RecommendationsSection studentId={studentId} counselors={reviewers} editing={editingLetter} setEditing={setEditingLetter} />
       ) : <QueryState
         loading={query.isLoading}
         error={query.isError}

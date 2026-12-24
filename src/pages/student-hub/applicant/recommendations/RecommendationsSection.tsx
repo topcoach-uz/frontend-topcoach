@@ -18,16 +18,17 @@ import "./recommendations.scss";
 export type LetterEditing = { letter: Letter | null } | null;
 
 /** The letters view of "Your writing". The page owns the heading, the tabs and the main button. */
-export function RecommendationsSection({ counselors, editing, setEditing }: {
+export function RecommendationsSection({ studentId, counselors, editing, setEditing }: {
+  studentId: string;
   counselors: Counselor[];
   editing: LetterEditing;
   setEditing: (editing: LetterEditing) => void;
 }) {
   const c = useCopy();
-  const query = useGetStudentLettersQuery(undefined, { refetchOnMountOrArgChange: true });
+  const query = useGetStudentLettersQuery(studentId, { refetchOnMountOrArgChange: true });
   const [params, setParams] = useSearchParams();
 
-  const letters = sortLetters(query.data ?? []);
+  const letters = sortLetters(query.currentData ?? []);
   const selected = letters.find((row) => row.id === params.get("letter"));
   const select = (id?: string) => {
     const next = new URLSearchParams(params);
@@ -44,7 +45,7 @@ export function RecommendationsSection({ counselors, editing, setEditing }: {
     <section className="rec-section sentry-block ph-no-capture ph-block" data-sentry-block=""
       data-clarity-mask="true" aria-label={c("title")}>
       <QueryState loading={query.isLoading} error={query.isError}
-        hasData={Boolean(query.data)} retry={query.refetch}>
+        hasData={Boolean(query.currentData)} retry={query.refetch}>
         {!letters.length && (
           <div className="applicant-panel applicant-empty">
             <h2>{c("emptyTitle")}</h2>

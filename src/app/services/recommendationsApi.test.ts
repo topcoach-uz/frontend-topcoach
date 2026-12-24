@@ -59,11 +59,11 @@ const answer = async (method: string, reply: Reply) => {
   server.waiting.splice(index, 1)[0].reply(reply);
 };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-const cached = () => getStudentLetters.select()(store.getState()).data;
+const cached = () => getStudentLetters.select('student')(store.getState()).data;
 const rows = () => cached()?.map(({ id, version, status }) => [id, version, status]);
 
 const open = async (letters: Letter[]) => {
-  const list = store.dispatch(getStudentLetters.initiate());
+  const list = store.dispatch(getStudentLetters.initiate('student'));
   await answer('GET', { data: letters });
   await list;
   // The query handle is thenable, so returning it directly would unwrap it.
@@ -84,6 +84,20 @@ afterEach(() => {
 });
 
 describe('student letters cache', () => {
+  it('isolates the letters and pairing of two students in the same browser', async () => {
+    await open([letter(1)]);
+    const counselors = recommendationsApi.endpoints.getLetterCounselors;
+    const first = store.dispatch(counselors.initiate('student'));
+    await answer('GET', { data: [{ counselorId: 'staff' }] });
+    await first;
+    expect(counselors.select('peer')(store.getState()).data).toBeUndefined();
+    expect(getStudentLetters.select('peer')(store.getState()).data).toBeUndefined();
+    const second = store.dispatch(getStudentLetters.initiate('peer'));
+    await answer('GET', { data: [letter(1), letter(2, { id: 'two', studentId: 'peer' })] });
+    await expect(second.unwrap()).resolves.toMatchObject([{ id: 'two' }]);
+    expect(rows()).toEqual([['one', 1, 'revision']]);
+  });
+
   it('keeps the submitted version when the read between save and submit finishes late', async () => {
     await open([letter(3)]);
 

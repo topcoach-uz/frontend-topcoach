@@ -141,7 +141,7 @@ async function showSavedLetter(
   dispatch(
     recommendationsApi.util.updateQueryData(
       'getStudentLetters',
-      undefined,
+      saved.studentId,
       (letters) => {
         const index = letters.findIndex(({ id }) => id === saved.id);
         if (index >= 0) {
@@ -158,20 +158,21 @@ export const recommendationsApi = RtkApi.enhanceEndpoints({
   addTagTypes: [TAG],
 }).injectEndpoints({
   endpoints: (builder) => ({
-    getLetterCounselors: builder.query<Counselor[], void>({
+    // The ID separates browser caches. The API always uses the signed-in student.
+    getLetterCounselors: builder.query<Counselor[], string>({
       query: () => '/recommendations/counselors',
       keepUnusedDataFor: 0,
     }),
-    getStudentLetters: builder.query<Letter[], void>({
+    getStudentLetters: builder.query<Letter[], string>({
       // A conflict dialog can join a GET that started before the failed write.
       // Repeat inside the same query so every caller awaits the fresh response.
-      async queryFn(_, { signal }, _options, baseQuery) {
+      async queryFn(studentId, { signal }, _options, baseQuery) {
         while (true) {
           const startedAt = answeredWrites;
           const result = await baseQuery('/recommendations');
           if (!signal.aborted && startedAt !== answeredWrites) continue;
           if (result.error !== undefined) return { error: result.error };
-          return { data: result.data as Letter[] };
+          return { data: (result.data as Letter[]).filter(row => row.studentId === studentId) };
         }
       },
       providesTags: [TAG],
