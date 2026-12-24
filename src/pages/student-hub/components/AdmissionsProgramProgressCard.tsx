@@ -86,7 +86,8 @@ export default function AdmissionsProgramProgressCard({
   const { data: fullSupportSatProgress } = useGetMenteeSatProgressQuery(undefined, {
     skip: !!skip || !enrollmentMe?.data?.enrolled,
   });
-  const { isCommunityEnrolled } = useJourneyExperience();
+  const { isCommunityEnrolled, hasResearchProgramAccess } = useJourneyExperience();
+  const researchAccess = isCommunityEnrolled || hasResearchProgramAccess;
   // Funnel-aware Community CTA — routes through placement-test → profile
   // → roadmap → subscription rather than flipping the dev-mode flag.
   const communityGate = useCommunityAccessGate();
@@ -96,15 +97,15 @@ export default function AdmissionsProgramProgressCard({
       canUseResearchPrepLive(
         profile?.email,
         profile?.managementRole as string | undefined,
-        isCommunityEnrolled,
+        researchAccess,
       ),
-    [profile?.email, profile?.managementRole, isCommunityEnrolled],
+    [profile?.email, profile?.managementRole, researchAccess],
   );
-  // Research Prep: mentees only fetch when Community mode; mentors with program access still call API when live.
+  // Research Prep: mentees fetch with Community or program access; mentors with program access still call API when live.
   const skipResearchQuery =
     !!skip ||
     !researchPrepLive ||
-    (forContext === 'mentee' && !isCommunityEnrolled);
+    (forContext === 'mentee' && !researchAccess);
   const { data: researchSummary, isLoading: researchLoading } = useGetResearchProgressSummaryQuery(
     undefined,
     {
@@ -147,16 +148,16 @@ export default function AdmissionsProgramProgressCard({
   const showResearchTeaser =
     researchPrepLive &&
     forContext === 'mentee' &&
-    !isCommunityEnrolled &&
+    !researchAccess &&
     (hasAdmissions || hasSat);
   const showResearchComingSoonTeaser =
     !researchPrepLive &&
     forContext === 'mentee' &&
-    !isCommunityEnrolled &&
+    !researchAccess &&
     (hasAdmissions || hasSat);
   const showResearchComingSoonTile =
     !researchPrepLive &&
-    (forContext === 'mentor' || isCommunityEnrolled) &&
+    (forContext === 'mentor' || researchAccess) &&
     (hasAdmissions || hasSat);
 
   const embeddedBody = embedded || wrapWithMentorPanel;

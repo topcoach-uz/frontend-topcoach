@@ -96,22 +96,14 @@ const SatGate: React.FC<{ children: React.ReactElement }> = ({ children }) => {
   return <Navigate to="/student-hub?section=sat-course" replace />;
 };
 
-/**
- * Standalone Research Prep surface. Community-enrolled users get the
- * real ResearchPrepPage. Everyone else lands on the locked-preview
- * silhouette overlaid with the research-program community-lock modal.
- * No in-app hub sidebar — StudentHubLayout's `hideSidebar` covers
- * `/student-hub/research-prep` so the preview spans the full width
- * (matches the SAT Prep treatment).
- */
 const ResearchPrepLockedSurface: React.FC = () => {
-  const { isCommunityEnrolled } = useJourneyExperience();
-  if (isCommunityEnrolled) {
+  const { isCommunityEnrolled, hasResearchProgramAccess, isEntitlementLoading } = useJourneyExperience();
+  if (isCommunityEnrolled || hasResearchProgramAccess) {
     // Defer to a redirect into the in-hub research section, which has
     // the real ResearchPrepPage wired up with mentor/Full-Support context.
     return <Navigate to="/student-hub?section=research-program" replace />;
   }
-  return <ResearchIntroPreview />;
+  return isEntitlementLoading ? <RouteFallback /> : <ResearchIntroPreview />;
 };
 
 /**

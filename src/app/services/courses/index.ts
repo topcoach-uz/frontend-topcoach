@@ -30,6 +30,7 @@ export interface CourseEnrollmentStatusDto {
   enrollment?: CourseEnrollmentDto;
   canAccessLearning: boolean;
   communityIncluded?: boolean;
+  researchProgramAccess?: boolean;
 }
 
 export interface CoursePricingDto {

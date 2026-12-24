@@ -21,6 +21,7 @@ type JourneyExperienceValue = {
   unlockPremiumJourney: () => void;
   /** Community entitlement. Controls feed vs dashboard default and locked learning items. */
   isCommunityEnrolled: boolean;
+  hasResearchProgramAccess: boolean;
   setCommunityEnrolled: (value: boolean) => void;
   /**
    * True while preferences, subscription, organization membership, or program access are loading
@@ -145,16 +146,18 @@ export function JourneyExperienceProvider({ children }: { children: React.ReactN
     setCommunityEnrolled(true);
   }, [isSuperAdmin, setCommunityEnrolled]);
 
+  const hasResearchProgramAccess = learningAccess?.researchProgramAccess === true;
   const value = useMemo(
     () => ({
       hasPremiumJourney: isCommunityEnrolled,
       setPremiumJourney,
       unlockPremiumJourney,
       isCommunityEnrolled,
+      hasResearchProgramAccess,
       setCommunityEnrolled,
       isEntitlementLoading,
     }),
-    [isCommunityEnrolled, setCommunityEnrolled, setPremiumJourney, unlockPremiumJourney, isEntitlementLoading],
+    [isCommunityEnrolled, hasResearchProgramAccess, setCommunityEnrolled, setPremiumJourney, unlockPremiumJourney, isEntitlementLoading],
   );
 
   return <JourneyExperienceContext.Provider value={value}>{children}</JourneyExperienceContext.Provider>;
@@ -171,6 +174,7 @@ const FALLBACK_VALUE: JourneyExperienceValue = {
   setPremiumJourney: () => {},
   unlockPremiumJourney: () => {},
   isCommunityEnrolled: false,
+  hasResearchProgramAccess: false,
   setCommunityEnrolled: () => {},
   isEntitlementLoading: false,
 };

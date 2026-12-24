@@ -152,7 +152,7 @@ const MyProgressEditorialView: React.FC = () => {
   const { t } = useTranslation();
   const { data: me } = useGetMeQuery(undefined);
   const profile = useTypedSelector((s) => s.auth.profile);
-  const { isCommunityEnrolled } = useJourneyExperience();
+  const { isCommunityEnrolled, hasResearchProgramAccess } = useJourneyExperience();
   // Major-Match hero (non-Community dashboard) — knows whether the
   // student has already completed the assessment and where the CTA
   // should route (assessment start, or the community gate destination
@@ -211,7 +211,7 @@ const MyProgressEditorialView: React.FC = () => {
   );
   const { data: researchSummary, isLoading: researchLoading } =
     useGetResearchProgressSummaryQuery(undefined, {
-      skip: !researchPrepLive || !isCommunityEnrolled,
+      skip: !hasResearchProgramAccess && (!researchPrepLive || !isCommunityEnrolled),
     });
 
   // Enrollment/progress queries still in flight. While true (and no track
@@ -550,7 +550,7 @@ const MyProgressEditorialView: React.FC = () => {
           stays text-then-video (it collapses to a single stacked column
           on narrow viewports, text above video). Below the hero: Telegram
           faint program links. */}
-      {!isCommunityEnrolled ? (
+      {!isCommunityEnrolled && !hasResearchProgramAccess ? (
         <section className="myprog__tracks-section">
           {profileResolving ? (
             <article
@@ -657,7 +657,7 @@ const MyProgressEditorialView: React.FC = () => {
       {/* Your Learning Progress — only for Community-enrolled users.
           For non-community users the hero card above replaces it (an
           empty "0 programs enrolled" card was pure visual noise). */}
-      {isCommunityEnrolled ? (
+      {isCommunityEnrolled || hasResearchProgramAccess ? (
         <section className="myprog__tracks-section">
           <article className="myprog__card myprog__tracks applicant-panel">
             {!(tracksLoading && tracks.length === 0) && resumeTrack ? (

@@ -2,7 +2,7 @@
  * Step 3 of a week: the assignment.
  *   - Brief + drop-zone (drag & drop or browse) + optional text response
  *   - Once submitted: status, feedback when graded, and a "Book a mentor
- *     review" CTA for students outside Full Support
+ *     review" CTA for students without an assigned reviewer
  */
 
 import React, { useRef, useState } from "react";
@@ -33,7 +33,7 @@ interface AssignmentColumnProps {
   assignment: ResearchAssignment;
   lock: WeekLockState["assignment"];
   submissions: ResearchSubmission[];
-  isFullSupport: boolean;
+  hasMentorReview: boolean;
   onBookMentorReview?: (submissionId: string) => void;
 }
 
@@ -64,7 +64,7 @@ const AssignmentColumn: React.FC<AssignmentColumnProps> = ({
   assignment,
   lock,
   submissions,
-  isFullSupport,
+  hasMentorReview,
   onBookMentorReview,
 }) => {
   const [submit, { isLoading }] = useSubmitAssignmentMutation();
@@ -134,7 +134,7 @@ const AssignmentColumn: React.FC<AssignmentColumnProps> = ({
     assignment.allowText
       ? "A written response can go with or replace the file"
       : "A file is required",
-    isFullSupport
+    hasMentorReview
       ? "Your teacher grades it and replies here"
       : "Submitting completes the week",
   ];
@@ -244,14 +244,14 @@ const AssignmentColumn: React.FC<AssignmentColumnProps> = ({
                 </div>
               )}
 
-              {latest.status === "submitted" && isFullSupport && (
+              {latest.status === "submitted" && hasMentorReview && (
                 <p className="rp-notice">
                   <Clock size={14} aria-hidden /> Waiting for feedback from your
                   teacher.
                 </p>
               )}
 
-              {latest.status === "submitted" && !isFullSupport && (
+              {latest.status === "submitted" && !hasMentorReview && (
                 <div className="rp-mentor-cta">
                   <strong>Want a mentor to review this?</strong>
                   <p>
